@@ -158,7 +158,7 @@ public sealed class KeepAliveTests
         await tcp.ConnectAsync("127.0.0.1", host.App.PublicPort);
         var stream = tcp.GetStream();
         var request =
-            $"GET /api/ws?client=dead HTTP/1.1\r\nHost: localhost:{host.App.PublicPort}\r\nOrigin: {host.PublicUrl}\r\n" +
+            $"GET /api/ws?client=dead HTTP/1.1\r\nHost: 127.0.0.1:{host.App.PublicPort}\r\nOrigin: {host.PublicUrl}\r\n" +
             $"Cookie: {PublicServer.DeviceCookie}={host.PairDevice()}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
             "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: MDEyMzQ1Njc4OTAxMjM0NQ==\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(request));

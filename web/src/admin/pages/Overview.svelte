@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { call, type Status } from '../api';
+  import { t } from '../texts';
+
+  let { status, refresh }: { status: Status; refresh: () => Promise<void> } = $props();
+
+  type Tone = 'good' | 'warn' | 'bad' | 'none';
+
+  const rows = $derived.by((): { name: string; value: string; tone: Tone }[] => {
+    const { audio, bridge, tailscale, ports } = status;
+    return [
+      audio.error
+        ? { name: t('audioSource'), value: t('sourceError', audio.error), tone: 'bad' }
+        : { name: t('audioSource'), value: audio.cable ? t('sourceCable') : t('sourceLoopback'), tone: audio.cable ? 'good' : 'warn' },
+      { name: t('ffmpeg'), value: status.ffmpeg ?? t('missing'), tone: status.ffmpeg ? 'good' : 'bad' },
+      { name: t('videoEncoder'), value: status.encoder ?? t('encoderUnknown'), tone: 'none' },
+      bridge.error
+        ? { name: t('bridge'), value: bridge.error, tone: 'warn' }
+        : {
+            name: t('bridge'),
+            value: bridge.connected ? t('bridgeConnected') : ports.bridge ? t('bridgeWaiting', ports.bridge) : t('bridgeOff'),
+            tone: bridge.connected ? 'good' : 'none',
+          },
+      {
+        name: t('tailscale'),
+        value: !tailscale.installed
+          ? t('tsMissing')
+          : !tailscale.signedIn
+            ? t('tsSignedOut')
+            : tailscale.route === null
+              ? t('tsNoRoute')
+              : `${t('tsReady')}: ${tailscale.dnsName}`,
+        tone: tailscale.route === null ? 'warn' : 'good',
+      },
+    ];
+  });
+
+  async function toggleStreaming() {
+    await call('POST', `/streaming/${status.streamingPaused ? 'resume' : 'pause'}`);
+    await refresh();
+  }
+</script>
+
+<div class="page">
+  <div>
+    <p class="muted" data-testid="listeners">{status.listeners > 0 ? t('listening', status.listeners) : t('nobody')}</p>
+    <h1>{status.media.title ?? t('nothing')}</h1>
+    {#if status.media.artist}<p class="muted">{status.media.artist}</p>{/if}
+    {#if status.remoteView}<p class="warn">{t('remoteOpen')}</p>{/if}
+    {#if status.pausedByEarshot}<p class="warn">{t('pausedByEarshot')}</p>{/if}
+  </div>
+
+  <div class="row">
+    <button onclick={toggleStreaming}>{status.streamingPaused ? t('resumeStreaming') : t('pauseStreaming')}</button>
+  </div>
+
+  <dl class="group">
+    {#each rows as row (row.name)}
+      <div>
+        <dt>{row.name}</dt>
+        <dd class={row.tone}>{row.value}</dd>
+      </div>
+    {/each}
+  </dl>
+</div>
+
+<style>
+  dl {
+    margin: 0;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: 1rem;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .warn {
+    color: var(--warn);
+  }
+
+  .bad {
+    color: var(--bad);
+  }
+
+  .good {
+    color: var(--good);
+  }
+</style>

@@ -6,6 +6,7 @@
     <RootNamespace>Earshot.Host</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/earshot.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -27,6 +28,10 @@
     <InternalsVisibleTo Include="Earshot.Tests" />
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/tray-*.ico" LogicalName="icons/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The built web apps travel inside the exe. They are optional so that the host builds without Node. -->

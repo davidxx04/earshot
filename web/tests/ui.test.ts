@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { adminDictionaries } from '../src/admin/texts';
 import { dominantColor, makePalette, toHsl } from '../src/lib/color';
 import { dictionaries, pickLanguage, t } from '../src/lib/i18n';
 import { currentPosition, formatTime } from '../src/lib/time';
@@ -57,11 +58,14 @@ describe('makePalette', () => {
 });
 
 describe('texts', () => {
-  it('both languages have the same keys and the same gaps', () => {
-    expect(Object.keys(dictionaries.es).sort()).toEqual(Object.keys(dictionaries.en).sort());
-    for (const [key, text] of Object.entries(dictionaries.en)) {
+  it.each<[string, Record<'en' | 'es', Record<string, string>>]>([
+    ['phone', dictionaries],
+    ['admin', adminDictionaries],
+  ])('both languages have the same keys and the same gaps (%s)', (_, { en, es }) => {
+    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
+    for (const [key, text] of Object.entries(en)) {
       const gaps = (s: string) => s.match(/\{\d\}/g) ?? [];
-      expect(gaps(dictionaries.es[key as keyof typeof dictionaries.en]), key).toEqual(gaps(text));
+      expect(gaps(es[key]!), key).toEqual(gaps(text));
     }
   });
 

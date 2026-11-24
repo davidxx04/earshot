@@ -1,0 +1,125 @@
+:root {
+  color-scheme: dark;
+  --background: #14110f;
+  --panel: #1e1916;
+  --line: #3a302a;
+  --text: #f6f1ec;
+  --muted: #b3a79e;
+  --accent: #f5b483;
+  --on-accent: #1c120b;
+  --good: #7be08f;
+  --warn: #ffc857;
+  --bad: #ff8a7d;
+  --title: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --body: 'Sofia Sans Variable', system-ui, sans-serif;
+  --readout: 'Martian Mono Variable', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 400 1rem/1.5 var(--body);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font: 800 3.2rem/0.95 var(--title);
+}
+
+h2 {
+  font: 800 1.6rem/1.1 var(--title);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 0.8rem;
+  padding: 0.65rem 1.15rem;
+  background: var(--panel);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--line);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.primary:hover:not(:disabled) {
+  background: #ffc79e;
+}
+
+button.danger {
+  color: var(--bad);
+}
+
+input:not([type='checkbox']),
+select {
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--background);
+}
+
+input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.page {
+  display: grid;
+  gap: 1.6rem;
+  max-width: 46rem;
+}
+
+.group {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.3rem 1.5rem;
+  border-radius: 1.2rem;
+  background: var(--panel);
+}

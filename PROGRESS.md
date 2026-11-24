@@ -50,3 +50,16 @@ the automatic pause.
 | `dotnet test host/Earshot.sln` | 159 passed. Protocol, router, bridge with a fake player (every order, like both ways, several players, broken messages, covers, port in use), presence machine, output switching, and a dead phone noticed by the keep-alive |
 | `dotnet test --filter SystemMedia` | 2 passed: reads, pauses, plays and skips the session of `Earshot.TestPlayer`, our own player. No real session received any order |
 | `npx playwright test media.spec.ts` | 11 passed: like from the phone and back, refused like, every control, 12 s paused with the stream alive, lock screen handlers, interruption by the system, fallback without like, automatic pause explained and resumed |
+
+## M3. PC program and security: DONE
+
+Tray icon, settings panel on its own port, pairing with QR and code, device tokens, guards on every public endpoint, Tailscale
+detection and route creation (never run for real), start with Windows, power, output switching and "Undo setup".
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 301 passed. Without a token every endpoint answers 401, wrong origins and hosts 403/421, pairing (expiry, single use, attempts, rate limit), the three ports listen only on 127.0.0.1 and refuse connections to the LAN addresses, admin port closed to phones, routes, consent link, undo |
+| `npx playwright test admin.spec.ts` | 9 passed: token, QR and code pairing from a phone, revoking disconnects it, settings, assistant, log, offline screen |
+| `Earshot.exe --safe` with tray | Process alive, `/health` answers `{"status":"ok"}`, and Explorer registered one tray icon with the tooltip "Earshot: Nobody listening" |
+
+Real `tailscale serve`, `Run` key, power and output changes were **not** executed: they run against fakes. See TESTING.md.

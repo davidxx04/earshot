@@ -64,7 +64,8 @@ public sealed class TestHost : IAsyncDisposable
 
     public FakeMediaController Media => (FakeMediaController)App.MediaSessions!;
 
-    public string PublicUrl => $"http://localhost:{App.PublicPort}";
+    /// <summary>Not "localhost": resolving it tries IPv6 first, which takes two seconds to fail.</summary>
+    public string PublicUrl => $"http://127.0.0.1:{App.PublicPort}";
 
     public string AdminUrl => $"http://127.0.0.1:{App.AdminPort}";
 
@@ -108,7 +109,7 @@ public sealed class TestHost : IAsyncDisposable
         var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Cookie", $"{PublicServer.DeviceCookie}={token ?? PairDevice()}");
         socket.Options.SetRequestHeader("Origin", origin ?? PublicUrl);
-        await socket.ConnectAsync(new Uri($"ws://localhost:{App.PublicPort}{path}"), CancellationToken.None);
+        await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{App.PublicPort}{path}"), CancellationToken.None);
         return new TestSocket(socket);
     }
 

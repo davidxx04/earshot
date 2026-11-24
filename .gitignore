@@ -1,0 +1,23 @@
+# Private, never published
+CONTEXT.md
+.forbidden-words
+local/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+
+# Web
+node_modules/
+dist/
+dist-admin/
+playwright-report/
+test-results/
+
+# Build output
+artifacts/
+*.log

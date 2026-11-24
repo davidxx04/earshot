@@ -1,0 +1,77 @@
+# Decisions
+
+Each entry: what was decided, what was discarded, and why. Newest milestones at the bottom.
+
+## Setup
+
+### Repository
+- **Decision:** an empty private GitHub repository exists as `origin`, and nothing has been pushed to it. The owner asked
+  for the repository to be created. Pushing stays a manual step.
+- **Discarded:** no remote at all, which was the original working rule.
+
+### FFmpeg during development
+- **Finding:** FFmpeg, Tailscale and the virtual audio cable were not installed when development started.
+- **Decision:** nothing was installed on the system. Development and tests use an FFmpeg 6.1 binary that comes from an npm
+  package kept in the git-ignored `local/` folder, selected through `EARSHOT_FFMPEG`.
+- **Discarded:** adding that package to `web/package.json`. It would tie a GPL binary to an MIT project for no benefit,
+  because `scripts/setup-dev.ps1` installs FFmpeg properly.
+
+### winget id of Tailscale
+- `winget -e` compares ids case-sensitively, so the id used is `Tailscale.Tailscale` (checked with `winget show`).
+
+### Audio cable installer
+- The download page lists several packs, so the scripts read the page and take the highest `VBCABLE_Driver_PackNN.zip`. The
+  setup program is run elevated only if its Authenticode signature is valid and belongs to its author (checked:
+  `CN=BUREL VINCENT Entrepreneur individuel`, status `Valid`).
+- **Discarded:** undocumented silent switches. The normal installer window is shown.
+
+## M0 spikes
+
+### 1. Live audio in Chromium: MSE with fragmented MP4
+Tested with Playwright Chromium 151 and Chrome 158. One FFmpeg encoder per format, PCM on stdin, shared by all listeners,
+20 seconds per case.
+
+| Delivery | Sine | Silence |
+|---|---|---|
+| Ogg/Opus VBR in `<audio src>` | plays, 3 underruns in 20 s | **never starts** |
+| Ogg/Opus CBR in `<audio src>` | plays, 3 underruns | plays, 3 underruns |
+| Ogg/FLAC in `<audio src>` | plays, 3 underruns | **never starts** |
+| fMP4/Opus through MSE | no underruns | no underruns |
+| fMP4/FLAC through MSE | no underruns | one underrun at startup |
+
+- **Decision:** MSE with fMP4 (`audio/mp4; codecs="opus"` and `"flac"`) over a progressive HTTP response read with `fetch`.
+- **Why:** Chromium reads progressive media in large blocks. Silence compresses to 2–6 kbps, so a block never fills and
+  playback stops, which breaks the "keep the stream alive while paused" requirement. MSE also gives control over the buffer,
+  which the 2 s / 3 s target and the jump to live need.
+- **Also checked:** joining mid-stream works by sending the `ftyp`+`moov` header and then starting at a `moof`. Changing
+  codec with `SourceBuffer.changeType` in `sequence` mode gives one continuous buffer with no gap, so quality changes and
+  reconnections reuse the same `<audio>` element.
+
+### 2. Encoders
+`ffmpeg -encoders` lists `h264_nvenc`, `h264_qsv`, `h264_mf`, `libx264`, `libopus` and `flac`. The four H.264 encoders open
+on the development laptop.
+
+### 3. Window capture
+`Windows.Graphics.Capture` works from an unpackaged .NET 10 process: 484×392 frame of a test window, correct center pixel
+before and after a color change, borderless capture allowed, **0 frames in one second when nothing changes**.
+
+### 4. H.264 with WebCodecs
+
+| Encoder | First frame | Next frames | WebCodecs (Chrome) |
+|---|---|---|---|
+| `h264_nvenc` (`-tune ull -zerolatency 1 -delay 0`) | 114–310 ms | 5–6 ms | decodes 12/12 |
+| `h264_qsv` (`-async_depth 1`) | 325–645 ms | 6–9 ms | decodes 12/12 |
+| `libx264` (`-tune zerolatency`) | 25 ms | 5–6 ms | decodes 12/12 |
+| `h264_mf` | **no output after one frame** | – | – |
+
+- **Finding:** `-fflags nobuffer` makes FFmpeg drop the frame it used for probing, so the first frame is lost. Not used.
+- **Decision:** FFmpeg writes **FLV**, not raw H.264. FLV tags carry their length, so the host knows a frame is complete
+  without waiting for the next one, which matters when the window does not change for minutes. The host converts each tag
+  to Annex B before sending it to the phone.
+- **Discarded:** raw Annex B from FFmpeg. The end of a frame is only known when the next one starts.
+- **Decision:** the encoder probe feeds **one** frame and requires its output within a few seconds. `h264_mf` holds frames
+  back, so it is skipped on this machine, and `libx264` is used if no hardware encoder passes.
+
+### 5. Windows media controls
+`GlobalSystemMediaTransportControlsSessionManager.RequestAsync()` works from an unpackaged process (read only: sessions were
+listed, no command was sent).

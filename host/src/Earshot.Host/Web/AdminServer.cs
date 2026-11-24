@@ -1,0 +1,272 @@
+using System.Net;
+using Earshot.Core.Auth;
+using Earshot.Core.Config;
+using Earshot.Core.Media;
+using Earshot.Core.Setup;
+using Earshot.Host.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using QRCoder;
+
+namespace Earshot.Host.Web;
+
+/// <summary>
+/// The settings panel and the API that the MCP server uses. It has its own port, which Tailscale never points at, only
+/// listens on loopback, and needs a token that is in a file only this Windows user can read.
+/// </summary>
+public sealed class AdminServer : IAsyncDisposable
+{
+    private readonly HostApp _host;
+    private readonly ILogger<AdminServer> _logger;
+    private readonly WebApplication _app;
+    private readonly EmbeddedWeb _web = new("admin");
+
+    public AdminServer(HostApp host, int port)
+    {
+        _host = host;
+        _logger = host.Loggers.CreateLogger<AdminServer>();
+        Token = LoadToken();
+        _app = WebServer.Create(IPAddress.Loopback, port, host.Loggers);
+        _app.Use(GuardAsync);
+        _app.UseRouting();
+        _app.UseEndpoints(_ => { });
+        MapEndpoints();
+        _app.MapFallback("{*path}", ServePanelAsync);
+    }
+
+    public string Token { get; }
+
+    public int Port => WebServer.PortOf(_app);
+
+    public Task StartAsync() => _app.StartAsync();
+
+    public async ValueTask DisposeAsync() => await WebServer.StopAsync(_app);
+
+    private string LoadToken()
+    {
+        var path = _host.Paths.AdminToken;
+        if (File.Exists(path) && File.ReadAllText(path).Trim() is { Length: > 30 } saved)
+        {
+            return saved;
+        }
+        Directory.CreateDirectory(_host.Paths.Data);
+        var token = Tokens.New();
+        File.WriteAllText(path, token);
+        return token;
+    }
+
+    private async Task GuardAsync(HttpContext context, RequestDelegate next)
+    {
+        WebServer.SetSecurityHeaders(context);
+        var request = context.Request;
+        if (!RequestPolicy.IsHostAllowed(request.Host.Host, [])
+            || !RequestPolicy.IsOriginAllowed(request.Headers.Origin, request.Host.Value, required: false))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (request.Path.StartsWithSegments("/api"))
+        {
+            // A header, and not a cookie, so no other page can make the browser send it.
+            var header = request.Headers.Authorization.ToString();
+            if (!header.StartsWith("Bearer ", StringComparison.Ordinal) || !Tokens.AreEqual(header["Bearer ".Length..], Token))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            context.Response.Headers.CacheControl = "no-store";
+        }
+        await next(context);
+    }
+
+    private void MapEndpoints()
+    {
+        _app.MapGet("/api/status", StatusAsync);
+        _app.MapGet("/api/config", () => Results.Json(ReadConfig()));
+        _app.MapPut("/api/config", SaveConfig);
+        _app.MapGet("/api/devices", () => Results.Json(_host.Devices.List().Select(d => new { d.Id, d.Name, d.PairedAt, d.LastSeen })));
+        _app.MapDelete("/api/devices/{id}", (string id) => _host.Devices.Revoke(id) ? Results.NoContent() : Results.NotFound());
+        _app.MapPost("/api/pairing/link", CreateLinkAsync);
+        _app.MapPost("/api/pairing/code", CreateCode);
+        _app.MapGet("/api/windows", () => Results.Json(_host.RemoteView.ListWindows().Select(w => new { w.ProcessName, w.Title }).DistinctBy(w => w.ProcessName)));
+        _app.MapGet("/api/log", () => Results.Json(_host.RecentLog));
+        _app.MapGet("/api/setup", () => Results.Json(new { running = _host.Setup.IsRunning, steps = _host.Setup.Status }, WebServer.Json));
+        _app.MapPost("/api/setup/check", async () =>
+        {
+            await _host.Setup.CheckAsync();
+            return Results.NoContent();
+        });
+        _app.MapPost("/api/setup/run", RunSetup);
+        _app.MapPost("/api/setup/dry-run", async () => Results.Json(await _host.Setup.DryRunAsync()));
+        _app.MapPost("/api/setup/finish", () =>
+        {
+            _host.Config.Update(c => c.Setup.Completed = true);
+            return Results.NoContent();
+        });
+        _app.MapPost("/api/setup/undo", UndoAsync);
+        _app.MapPost("/api/streaming/{state}", SetStreaming);
+        _app.MapGet("/api/media/sessions", () => Results.Json(_host.MediaSessions?.Sessions ?? [], WebServer.Json));
+        _app.MapPost("/api/media/select", (SelectRequest request) =>
+        {
+            _host.MediaSessions?.SelectSession(request.Id);
+            return Results.NoContent();
+        });
+        _app.MapPost("/api/media/{command}", ExecuteAsync);
+    }
+
+    private async Task ServePanelAsync(HttpContext context)
+    {
+        if (!await _web.TryServeAsync(context, "/"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+
+    private async Task<IResult> StatusAsync()
+    {
+        var tailscale = await _host.Tailscale.ReadStatusAsync();
+        var route = tailscale.SignedIn ? await _host.Tailscale.FindRouteAsync(_host.PublicPort) : null;
+        return Results.Json(new
+        {
+            version = typeof(AdminServer).Assembly.GetName().Version?.ToString(3),
+            hostName = Environment.MachineName,
+            safe = _host.Options.Safe,
+            listeners = _host.Listeners.Count,
+            remoteView = _host.RemoteView.IsActive,
+            streamingPaused = _host.Audio.Paused,
+            setupCompleted = _host.Config.Read(c => c.Setup.Completed),
+            ports = new { @public = _host.PublicPort, admin = _host.AdminPort, bridge = _host.BridgePort },
+            audio = new { source = _host.Audio.SourceDescription, cable = _host.Output.HasCable, error = _host.Audio.Error },
+            ffmpeg = _host.Ffmpeg.Find(),
+            encoder = _host.RemoteView.EncoderName,
+            bridge = new { error = _host.BridgeError, connected = _host.BridgeHasPlayer },
+            tailscale = new { tailscale.Installed, tailscale.SignedIn, tailscale.DnsName, tailscale.HttpsEnabled, route },
+            startWithWindows = _host.System.Startup.IsEnabled,
+            pausedByEarshot = _host.Playback.PausedByEarshot,
+            media = _host.Media.Current,
+        }, WebServer.Json);
+    }
+
+    private PanelConfig ReadConfig() => _host.Config.Read(c => new PanelConfig(
+        c.Audio.SwitchOutput, c.Audio.FfmpegPath, c.Playback.AutoPause, c.Playback.GraceSeconds, c.Playback.ResumeWindowHours,
+        c.Power.PreventSleep, c.Power.KeepDisplayOn, c.Remote.TargetProcess, _host.System.Startup.IsEnabled));
+
+    private IResult SaveConfig(PanelConfig panel)
+    {
+        if (panel.GraceSeconds is < 5 or > 600 || panel.ResumeWindowHours is < 0 or > 48)
+        {
+            return Results.BadRequest();
+        }
+        _host.Config.Update(c =>
+        {
+            c.Audio.SwitchOutput = panel.SwitchOutput;
+            c.Audio.FfmpegPath = string.IsNullOrWhiteSpace(panel.FfmpegPath) ? null : panel.FfmpegPath;
+            c.Playback.AutoPause = panel.AutoPause;
+            c.Playback.GraceSeconds = panel.GraceSeconds;
+            c.Playback.ResumeWindowHours = panel.ResumeWindowHours;
+            c.Power.PreventSleep = panel.PreventSleep;
+            c.Power.KeepDisplayOn = panel.KeepDisplayOn;
+            c.Remote.TargetProcess = string.IsNullOrWhiteSpace(panel.TargetProcess) ? null : panel.TargetProcess;
+        });
+        if (_host.System.Startup.IsEnabled != panel.StartWithWindows)
+        {
+            _host.System.Startup.Set(panel.StartWithWindows);
+        }
+        return Results.Json(ReadConfig());
+    }
+
+    /// <summary>The QR of the link a phone has to open.</summary>
+    private async Task<IResult> CreateLinkAsync()
+    {
+        var status = await _host.Tailscale.ReadStatusAsync();
+        var route = status.SignedIn ? await _host.Tailscale.FindRouteAsync(_host.PublicPort) : null;
+        var baseUrl = route is { } port ? _host.Tailscale.PublicUrl(port) : null;
+        var (token, expires) = _host.Pairing.CreateLink();
+        // Without a route, the link only works on this PC, which is still useful to try the app.
+        var url = $"{baseUrl ?? $"http://localhost:{_host.PublicPort}"}/pair#{token}";
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
+        var svg = new SvgQRCode(data).GetGraphic(8, "#0b0d0f", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute);
+        return Results.Json(new { url, svg, expires, remote = baseUrl is not null });
+    }
+
+    private IResult CreateCode()
+    {
+        var (code, expires) = _host.Pairing.CreateCode();
+        return Results.Json(new { code, expires });
+    }
+
+    private IResult RunSetup(RunSetupRequest request)
+    {
+        if (_host.Setup.IsRunning)
+        {
+            return Results.Conflict();
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await (request.Step is { } step ? _host.Setup.RunOneAsync(step) : _host.Setup.RunAllAsync());
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Setup failed");
+            }
+        });
+        return Results.Accepted();
+    }
+
+    /// <summary>Puts the PC back as it was. Programs that were installed are left for the user to remove.</summary>
+    private async Task<IResult> UndoAsync()
+    {
+        var done = new List<string>();
+        if (_host.System.Startup.IsEnabled)
+        {
+            _host.System.Startup.Set(false);
+            done.Add("startup");
+        }
+        if (await _host.Tailscale.RemoveRouteAsync())
+        {
+            done.Add("route");
+        }
+        _host.Output.Restore();
+        done.Add("output");
+        _host.Devices.RevokeAll();
+        done.Add("devices");
+        _host.Config.Update(c => c.Setup.Completed = false);
+        _logger.LogInformation("Setup undone: {Done}", string.Join(", ", done));
+        return Results.Json(new { done });
+    }
+
+    private IResult SetStreaming(string state)
+    {
+        if (state is not ("pause" or "resume"))
+        {
+            return Results.BadRequest();
+        }
+        _host.Audio.Paused = state == "pause";
+        _host.State.Notify();
+        return Results.NoContent();
+    }
+
+    private async Task<IResult> ExecuteAsync(string command, CommandRequest? request)
+    {
+        if (MediaCommand.Parse(command, request?.Value) is not { } parsed)
+        {
+            return Results.BadRequest();
+        }
+        await _host.Media.ExecuteAsync(parsed);
+        return Results.NoContent();
+    }
+
+    private sealed record PanelConfig(
+        bool SwitchOutput, string? FfmpegPath, bool AutoPause, int GraceSeconds, int ResumeWindowHours, bool PreventSleep, bool KeepDisplayOn,
+        string? TargetProcess, bool StartWithWindows);
+
+    private sealed record RunSetupRequest(string? Step);
+
+    private sealed record SelectRequest(string? Id);
+
+    private sealed record CommandRequest(double? Value);
+}

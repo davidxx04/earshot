@@ -1,0 +1,301 @@
+import { checkSession, command, pair, selectSession, type PairResult } from '../lib/api';
+import { makePalette, type Palette } from '../lib/color';
+import { isMetered, isQualitySetting, resolveQuality, type QualityName, type QualitySetting } from '../lib/quality';
+import { currentPosition } from '../lib/time';
+import type { MediaSnapshot, PhoneState } from '../lib/types';
+import { AudioEngine, type EngineStatus } from './audioEngine';
+import { loadCover, type Cover } from './cover';
+import { clearMediaSession, updateMediaSession } from './mediaSession';
+import { StateSocket } from './stateSocket';
+
+export type Screen = 'loading' | 'pairing' | 'player' | 'offline';
+
+/** How long the screen believes the tap of the user before believing the PC again. */
+const OPTIMISTIC_MS = 2500;
+
+const QUALITY_KEY = 'earshot.quality';
+
+/** Chrome on Android tells the kind of connection. Other browsers do not. */
+interface NetworkInformation extends EventTarget {
+  type?: string;
+  saveData?: boolean;
+}
+
+function network(): NetworkInformation | undefined {
+  return (navigator as Navigator & { connection?: NetworkInformation }).connection;
+}
+
+/** Something the user just did, shown before the PC confirms it. */
+interface Optimistic<T> {
+  value: T;
+  until: number;
+}
+
+/** State of the whole app and what the user can do with it. The components only read from here and call it. */
+class EarshotApp {
+  screen = $state<Screen>('loading');
+  online = $state(false);
+  state = $state<PhoneState | null>(null);
+  cover = $state<Cover | null>(null);
+  engineStatus = $state<EngineStatus>('idle');
+  kbps = $state<number | null>(null);
+  bufferSeconds = $state(0);
+  setting = $state<QualitySetting>(readSetting());
+  metered = $state(isMetered(network()?.type, network()?.saveData));
+  remoteOpen = $state(false);
+  /** Advances while playing, so the progress bar moves. */
+  now = $state(Date.now());
+
+  private clockOffset = 0;
+  private optimisticLike = $state<Optimistic<boolean> | null>(null);
+  private optimisticPlaying = $state<Optimistic<boolean> | null>(null);
+  private engine!: AudioEngine;
+  private readonly socket = new StateSocket({
+    onState: (state) => this.onState(state),
+    onOnline: () => (this.online = true),
+    onOffline: () => (this.online = false),
+    onUnpaired: () => this.onUnpaired(),
+  });
+
+  readonly media = $derived<MediaSnapshot | null>(this.state && this.state.media.source !== 'none' ? this.state.media : null);
+  readonly listening = $derived(this.engineStatus !== 'idle');
+  readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.metered));
+  readonly palette = $derived<Palette>(this.cover?.palette ?? makePalette(null));
+
+  readonly playing = $derived.by(() => {
+    const actual = this.media?.state === 'playing';
+    return this.optimisticPlaying && this.optimisticPlaying.until > this.now ? this.optimisticPlaying.value : actual;
+  });
+
+  readonly liked = $derived.by(() => {
+    const actual = this.media?.liked ?? false;
+    return this.optimisticLike && this.optimisticLike.until > this.now ? this.optimisticLike.value : actual;
+  });
+
+  readonly position = $derived.by(() => {
+    const media = this.media;
+    if (!media || media.positionSeconds === null || media.positionAt === null || !media.durationSeconds) {
+      return null;
+    }
+    return currentPosition(
+      {
+        position: media.positionSeconds,
+        at: Date.parse(media.positionAt),
+        duration: media.durationSeconds,
+        playing: media.state === 'playing',
+      },
+      this.now + this.clockOffset,
+    );
+  });
+
+  async boot(audio: HTMLAudioElement): Promise<void> {
+    this.engine = new AudioEngine(audio, {
+      onChange: () => this.onEngineChange(),
+      onInterrupted: () => this.pause(),
+      onUnauthorized: () => this.onUnpaired(),
+    });
+    setInterval(() => (this.now = Date.now()), 500);
+    network()?.addEventListener('change', () => this.onNetworkChange());
+    addEventListener('online', () => this.engine.reconnect());
+
+    if (location.pathname === '/pair') {
+      const token = location.hash.slice(1);
+      history.replaceState(null, '', '/');
+      if (token && (await pair({ token })) === 'ok') {
+        this.enter();
+        return;
+      }
+    }
+    await this.retry();
+  }
+
+  /** Goes to the screen that corresponds to the situation. */
+  async retry(): Promise<void> {
+    this.screen = 'loading';
+    const session = await checkSession();
+    if (session === 'paired') {
+      this.enter();
+    } else {
+      this.screen = session === 'unpaired' ? 'pairing' : 'offline';
+    }
+  }
+
+  async pairWithCode(code: string): Promise<PairResult> {
+    const result = await pair({ code });
+    if (result === 'ok') {
+      this.enter();
+    }
+    return result;
+  }
+
+  /** The big button: starts listening, or plays and pauses the player of the PC. */
+  toggle(): void {
+    if (!this.listening) {
+      this.listen();
+    } else if (this.playing && !this.engine.isPaused) {
+      this.pause();
+    } else {
+      this.play();
+    }
+  }
+
+  listen(): void {
+    this.engine.start(this.quality);
+    this.socket.setListening(true);
+    if (this.media?.can.playPause && !this.playing) {
+      this.play();
+    }
+  }
+
+  stopListening(): void {
+    this.engine.stop();
+    this.socket.setListening(false);
+    clearMediaSession();
+  }
+
+  /** The stream stays open in pause, so the lock screen controls survive and resuming is immediate. */
+  play(): void {
+    this.engine.resume();
+    this.optimisticPlaying = this.optimistic(true);
+    void command('play');
+    this.updateMediaSession();
+  }
+
+  pause(): void {
+    this.optimisticPlaying = this.optimistic(false);
+    void command('pause');
+    this.updateMediaSession();
+  }
+
+  next(): void {
+    void command('next');
+  }
+
+  previous(): void {
+    void command('previous');
+  }
+
+  seek(seconds: number): void {
+    void command('seek', seconds);
+  }
+
+  setVolume(volume: number): void {
+    void command('volume', volume);
+  }
+
+  toggleShuffle(): void {
+    void command('shuffle');
+  }
+
+  toggleRepeat(): void {
+    void command('repeat');
+  }
+
+  toggleLike(): void {
+    this.optimisticLike = this.optimistic(!this.liked);
+    void command('like');
+  }
+
+  selectSession(id: string | null): void {
+    void selectSession(id);
+  }
+
+  setSetting(setting: QualitySetting): void {
+    this.setting = setting;
+    localStorage.setItem(QUALITY_KEY, setting);
+    this.applyQuality();
+  }
+
+  private enter(): void {
+    this.screen = 'player';
+    this.socket.connect();
+  }
+
+  private optimistic<T>(value: T): Optimistic<T> {
+    this.now = Date.now();
+    return { value, until: this.now + OPTIMISTIC_MS };
+  }
+
+  private onState(state: PhoneState): void {
+    const before = this.state?.media;
+    this.state = state;
+    this.clockOffset = Date.parse(state.now) - Date.now();
+    this.now = Date.now();
+    const media = state.media;
+    // The tap is forgotten as soon as the PC agrees with it, or when it was about another track.
+    const sameTrack = before?.title === media.title && before?.artist === media.artist;
+    if (!sameTrack || media.liked === this.optimisticLike?.value) {
+      this.optimisticLike = null;
+    }
+    if ((media.state === 'playing') === this.optimisticPlaying?.value) {
+      this.optimisticPlaying = null;
+    }
+    void this.updateCover(media.coverKey);
+    this.updateMediaSession();
+  }
+
+  private async updateCover(key: string | null): Promise<void> {
+    if (key === (this.cover?.key ?? null)) {
+      return;
+    }
+    const cover = key ? await loadCover(key) : null;
+    if (key !== (this.state?.media.coverKey ?? null)) {
+      return; // it changed again meanwhile
+    }
+    if (this.cover) {
+      URL.revokeObjectURL(this.cover.url);
+    }
+    this.cover = cover;
+    this.updateMediaSession();
+  }
+
+  private updateMediaSession(): void {
+    if (!this.listening || !this.state) {
+      return;
+    }
+    updateMediaSession(this.state.media, this.playing, this.position, this.cover, {
+      play: () => this.play(),
+      pause: () => this.pause(),
+      next: () => this.next(),
+      previous: () => this.previous(),
+      seek: (seconds) => this.seek(seconds),
+    });
+  }
+
+  private onEngineChange(): void {
+    const started = this.engineStatus !== 'playing' && this.engine.status === 'playing';
+    this.engineStatus = this.engine.status;
+    this.kbps = this.engine.kbps;
+    this.bufferSeconds = this.engine.bufferSeconds;
+    if (started) {
+      this.updateMediaSession();
+    }
+  }
+
+  private onNetworkChange(): void {
+    this.metered = isMetered(network()?.type, network()?.saveData);
+    this.applyQuality();
+    // From wifi to mobile data the old connection is dead, even if it does not know yet.
+    this.engine.reconnect();
+  }
+
+  private applyQuality(): void {
+    if (this.listening) {
+      this.engine.setQuality(this.quality);
+    }
+  }
+
+  private onUnpaired(): void {
+    this.socket.stop();
+    this.engine.stop();
+    this.remoteOpen = false;
+    this.screen = 'pairing';
+  }
+}
+
+function readSetting(): QualitySetting {
+  const saved = localStorage.getItem(QUALITY_KEY);
+  return isQualitySetting(saved) ? saved : 'auto';
+}
+
+export const app = new EarshotApp();

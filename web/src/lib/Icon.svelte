@@ -1,0 +1,55 @@
+<script module lang="ts">
+  /** Drawn on a 24x24 grid. Solid icons are filled, the rest are strokes. */
+  const solid = {
+    play: 'M7.5 4.6v14.8a1 1 0 0 0 1.53.85l11.6-7.4a1 1 0 0 0 0-1.7L9.03 3.75A1 1 0 0 0 7.5 4.6z',
+    pause: 'M6.5 4h3.2a.8.8 0 0 1 .8.8v14.4a.8.8 0 0 1-.8.8H6.5a.8.8 0 0 1-.8-.8V4.8a.8.8 0 0 1 .8-.8zm7.8 0h3.2a.8.8 0 0 1 .8.8v14.4a.8.8 0 0 1-.8.8h-3.2a.8.8 0 0 1-.8-.8V4.8a.8.8 0 0 1 .8-.8z',
+    next: 'M4.5 5.2v13.6a.9.9 0 0 0 1.4.74l9.6-6.4v5.36a.9.9 0 0 0 .9.9h1.7a.9.9 0 0 0 .9-.9V5.5a.9.9 0 0 0-.9-.9h-1.7a.9.9 0 0 0-.9.9v5.36l-9.6-6.4a.9.9 0 0 0-1.4.74z',
+    previous: 'M19.5 5.2v13.6a.9.9 0 0 1-1.4.74l-9.6-6.4v5.36a.9.9 0 0 1-.9.9H5.9a.9.9 0 0 1-.9-.9V5.5a.9.9 0 0 1 .9-.9h1.7a.9.9 0 0 1 .9.9v5.36l9.6-6.4a.9.9 0 0 1 1.4.74z',
+    heartFilled: 'M12 20.6c-.3 0-.6-.1-.8-.25C6.4 16.9 3 13.6 3 9.6A5.1 5.1 0 0 1 12 6.4a5.1 5.1 0 0 1 9 3.2c0 4-3.4 7.3-8.2 10.75-.2.15-.5.25-.8.25z',
+  } as const;
+  const stroke = {
+    heart: 'M12 19.8c-4.6-3.3-8-6.5-8-10.2a4.1 4.1 0 0 1 8-1.3 4.1 4.1 0 0 1 8 1.3c0 3.7-3.4 6.9-8 10.2z',
+    shuffle: 'M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M18 4l3 3-3 3M18 14l3 3-3 3M3 17h3.2c1.6 0 3-.8 3.9-2.1M13.9 9.1c.9-1.3 2.3-2.1 3.9-2.1H21',
+    repeat: 'M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3',
+    repeatOne: 'M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3M11 10.6l1.5-.9v4.8',
+    volume: 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4zM15.5 9a4 4 0 0 1 0 6M18 6.2a8 8 0 0 1 0 11.6',
+    window: 'M3.5 6.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM8.5 20.5h7M8 8.5l4.2 5 .5-2.3 2.3-.4z',
+    headphones: 'M4 17v-4.5a8 8 0 0 1 16 0V17M4 15.5a1.5 1.5 0 0 1 1.5-1.5h.5A1.5 1.5 0 0 1 7.5 15.5v3A1.5 1.5 0 0 1 6 20h-.5A1.5 1.5 0 0 1 4 18.5zM16.5 15.5A1.5 1.5 0 0 1 18 14h.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5H18a1.5 1.5 0 0 1-1.5-1.5z',
+    close: 'M6 6l12 12M18 6L6 18',
+    keyboard: 'M3.5 8a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M7 14h.01M17 14h.01M10 14h4',
+    enter: 'M19 6v5a3 3 0 0 1-3 3H5M9 10l-4 4 4 4',
+    backspace: 'M9.2 6H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9.2a2 2 0 0 1-1.5-.7L3 12l4.7-5.3A2 2 0 0 1 9.2 6zM12 9.7l4.6 4.6M16.6 9.7L12 14.3',
+    fit: 'M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15',
+    check: 'M5 12.5l4.5 4.5L19 7.5',
+    windows: 'M4 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9 4h9a2 2 0 0 1 2 2v7.5',
+  } as const;
+
+  export type IconName = keyof typeof solid | keyof typeof stroke;
+</script>
+
+<script lang="ts">
+  let { name, size = 24 }: { name: IconName; size?: number } = $props();
+  const path = $derived(name in solid ? solid[name as keyof typeof solid] : stroke[name as keyof typeof stroke]);
+  const filled = $derived(name in solid);
+</script>
+
+<svg
+  viewBox="0 0 24 24"
+  width={size}
+  height={size}
+  aria-hidden="true"
+  fill={filled ? 'currentColor' : 'none'}
+  stroke={filled ? 'none' : 'currentColor'}
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d={path} />
+</svg>
+
+<style>
+  svg {
+    display: block;
+    flex: none;
+  }
+</style>

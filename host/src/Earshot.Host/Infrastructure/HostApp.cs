@@ -1,0 +1,173 @@
+using Earshot.Core.Auth;
+using Earshot.Core.Config;
+using Earshot.Core.Media;
+using Earshot.Core.Playback;
+using Earshot.Core.Setup;
+using Earshot.Host.Audio;
+using Earshot.Host.Media;
+using Earshot.Host.Power;
+using Earshot.Host.Remote;
+using Earshot.Host.Setup;
+using Earshot.Host.Web;
+using Microsoft.Extensions.Logging;
+
+namespace Earshot.Host.Infrastructure;
+
+/// <summary>Builds every piece, connects them, and starts and stops them in order.</summary>
+public sealed class HostApp : IAsyncDisposable
+{
+    private readonly FileLoggerProvider _log;
+    private readonly PowerService _power;
+    private readonly SystemMediaController? _systemMedia;
+    private readonly PlayerBridge? _bridge;
+    private readonly PublicServer _public;
+    private readonly AdminServer _admin;
+    private readonly Timer _tailscaleRefresh;
+    private int _disposed;
+
+    public HostApp(HostOptions options, SystemServices? system = null)
+    {
+        Options = options;
+        Paths = new AppPaths(options.DataDirectory);
+        _log = new FileLoggerProvider(Paths.Logs);
+        Loggers = LoggerFactory.Create(logging => logging.AddProvider(_log)
+            .AddFilter("Microsoft", LogLevel.Warning)
+            .SetMinimumLevel(LogLevel.Information));
+        System = system ?? SystemServices.Create(options, Loggers);
+        Clock = System.Clock;
+        Config = new ConfigStore(Paths.Config);
+        var ports = Config.Read(c => c.Ports);
+
+        Ffmpeg = new FfmpegLocator(Config);
+        Devices = new DeviceRegistry(Config, Clock);
+        Pairing = new PairingService(Clock);
+        Listeners = new ListenerTracker();
+        Covers = new CoverCache(Loggers.CreateLogger<CoverCache>(), System.IsCoverAddressAllowed);
+        Audio = new AudioHub(System.AudioSources, Ffmpeg, Clock, Loggers.CreateLogger<AudioHub>());
+        Output = new OutputSwitchService(System.Output, Config, Loggers.CreateLogger<OutputSwitchService>());
+        _power = new PowerService(System.Power, Config);
+
+        // Media: the bridge is in charge while a player is connected to it, and the Windows controls the rest of the time.
+        var controllers = new List<IMediaController>();
+        var bridgePort = options.BridgePort ?? ports.Bridge;
+        if (bridgePort != 0 && Config.Read(c => c.Bridge.Enabled))
+        {
+            _bridge = new PlayerBridge(bridgePort, Config, Covers, Clock, Loggers);
+            controllers.Add(_bridge);
+        }
+        if (options.FakeMedia)
+        {
+            var fake = new FakeMediaController(Covers, Clock);
+            controllers.Add(fake);
+            MediaSessions = fake;
+        }
+        else
+        {
+            _systemMedia = new SystemMediaController(Config, Covers, Loggers.CreateLogger<SystemMediaController>());
+            controllers.Add(_systemMedia);
+            MediaSessions = _systemMedia;
+        }
+        Media = new MediaRouter(controllers);
+
+        Playback = new PlaybackCoordinator(Listeners, Media, Output, Config, Clock, Loggers.CreateLogger<PlaybackCoordinator>());
+        State = new StateHub(Media, MediaSessions, Audio, Listeners, Playback, Clock);
+        RemoteView = new RemoteViewService(this, _power);
+        State.IsRemoteViewActive = () => RemoteView.IsActive;
+        RemoteView.ActiveChanged += State.Notify;
+
+        Tailscale = new Tailscale(System.Commands, Config, Loggers.CreateLogger<Tailscale>(), System.FindTailscale);
+        Setup = new SetupRunner(SetupSteps.Create(new SetupContext(Config, Ffmpeg, Tailscale, Output, System, () => PublicPort, options.Safe)));
+        _public = new PublicServer(this, options.PublicPort ?? ports.Public);
+        _admin = new AdminServer(this, options.AdminPort ?? ports.Admin);
+        _tailscaleRefresh = new Timer(_ => _ = RefreshTailscaleAsync());
+    }
+
+    public HostOptions Options { get; }
+    public AppPaths Paths { get; }
+    public SystemServices System { get; }
+    public ILoggerFactory Loggers { get; }
+    public TimeProvider Clock { get; }
+    public ConfigStore Config { get; }
+    public FfmpegLocator Ffmpeg { get; }
+    public DeviceRegistry Devices { get; }
+    public PairingService Pairing { get; }
+    public ListenerTracker Listeners { get; }
+    public CoverCache Covers { get; }
+    public AudioHub Audio { get; }
+    public OutputSwitchService Output { get; }
+    public MediaRouter Media { get; }
+    public IMediaSessionList? MediaSessions { get; }
+    public PlaybackCoordinator Playback { get; }
+    public StateHub State { get; }
+    public RemoteViewService RemoteView { get; }
+    public Tailscale Tailscale { get; }
+    public SetupRunner Setup { get; }
+
+    public int PublicPort => _public.Port;
+    public int AdminPort => _admin.Port;
+    public int? BridgePort => _bridge?.ListeningPort;
+    public string? BridgeError => _bridge?.Error;
+    public bool BridgeHasPlayer => _bridge?.IsAvailable ?? false;
+    public string AdminToken => _admin.Token;
+
+    /// <summary>Address that opens the settings panel already signed in.</summary>
+    public string AdminUrl => $"http://127.0.0.1:{AdminPort}/#{AdminToken}";
+
+    public IReadOnlyList<string> RecentLog => _log.Recent();
+
+    public async Task StartAsync()
+    {
+        Output.Restore(); // in case the previous run ended badly
+        _power.Start();
+        if (_bridge is not null)
+        {
+            await _bridge.StartAsync();
+        }
+        if (_systemMedia is not null)
+        {
+            await _systemMedia.StartAsync();
+        }
+        await _public.StartAsync();
+        await _admin.StartAsync();
+        _tailscaleRefresh.Change(TimeSpan.Zero, TimeSpan.FromMinutes(1));
+        Loggers.CreateLogger<HostApp>().LogInformation(
+            "Earshot {Version} started. Public port {Public}, admin port {Admin}", typeof(HostApp).Assembly.GetName().Version, PublicPort, AdminPort);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+        await _tailscaleRefresh.DisposeAsync();
+        RemoteView.Dispose();
+        await _public.DisposeAsync();
+        await _admin.DisposeAsync();
+        await Playback.DisposeAsync(); // restores the audio output
+        Output.Restore();
+        Audio.Dispose();
+        if (_bridge is not null)
+        {
+            await _bridge.DisposeAsync();
+        }
+        _systemMedia?.Dispose();
+        State.Dispose();
+        Covers.Dispose();
+        _power.Dispose();
+        Loggers.Dispose();
+        _log.Dispose();
+    }
+
+    private async Task RefreshTailscaleAsync()
+    {
+        try
+        {
+            await Tailscale.ReadStatusAsync();
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException)
+        {
+            Loggers.CreateLogger<HostApp>().LogInformation("Tailscale status not available: {Message}", e.Message);
+        }
+    }
+}

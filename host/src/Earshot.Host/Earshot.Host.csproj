@@ -5,17 +5,33 @@
     <AssemblyName>Earshot</AssemblyName>
     <RootNamespace>Earshot.Host</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ServerGarbageCollection>false</ServerGarbageCollection>
+    <Description>Hear your PC from your phone.</Description>
+    <!-- WFO0003: DPI is set in the manifest because the remote view needs it before any window exists. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\Earshot.Core\Earshot.Core.csproj" />
-    <PackageReference Include="NAudio" Version="2.*" />
-    <PackageReference Include="Vortice.Direct3D11" Version="3.*" />
-    <PackageReference Include="QRCoder" Version="1.*" />
-    <PackageReference Include="ModelContextProtocol" Version="2.*" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Earshot.Tests" />
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <!-- The built web apps travel inside the exe. They are optional so that the host builds without Node. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\web\dist\**\*" LogicalName="app/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\web\dist-admin\**\*" LogicalName="admin/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

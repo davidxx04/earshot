@@ -1,0 +1,58 @@
+// Draws every icon from public/icons/icon.svg: PNGs for the PWA and .ico files for the Windows program.
+// Run it with "npm run icons" after changing the SVG. The results are committed.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const svg = await readFile(here('../public/icons/icon.svg'), 'utf8');
+
+// Maskable icons are cropped by the launcher, so the drawing is smaller and the background has no corners.
+const maskable = svg.replace('rx="116"', '').replace('<g ', '<g transform="translate(77 77) scale(.7)" ').replace('<circle ', '<circle transform="translate(77 77) scale(.7)" ');
+// The tray icon has no background: it goes straight on the taskbar.
+const tray = (color) => svg.replace(/<rect[^>]*>/, '').replaceAll('#f5b483', color).replace('viewBox="0 0 512 512"', 'viewBox="30 70 452 452"');
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+
+async function png(source, size) {
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${source}`);
+  return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+}
+
+/** An .ico is a list of PNGs with a small index. */
+async function ico(source) {
+  const sizes = [16, 20, 24, 32, 48, 64, 256];
+  const images = [];
+  for (const size of sizes) {
+    images.push(await png(source, size));
+  }
+  const header = Buffer.alloc(6 + 16 * sizes.length);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(sizes.length, 4);
+  let offset = header.length;
+  sizes.forEach((size, i) => {
+    const at = 6 + 16 * i;
+    header.writeUInt8(size % 256, at);
+    header.writeUInt8(size % 256, at + 1);
+    header.writeUInt16LE(1, at + 4);
+    header.writeUInt16LE(32, at + 6);
+    header.writeUInt32LE(images[i].length, at + 8);
+    header.writeUInt32LE(offset, at + 12);
+    offset += images[i].length;
+  });
+  return Buffer.concat([header, ...images]);
+}
+
+const web = here('../public/icons/');
+const host = here('../../host/src/Earshot.Host/Assets/');
+await mkdir(host, { recursive: true });
+await writeFile(`${web}icon-192.png`, await png(svg, 192));
+await writeFile(`${web}icon-512.png`, await png(svg, 512));
+await writeFile(`${web}icon-maskable-512.png`, await png(maskable, 512));
+await writeFile(`${host}earshot.ico`, await ico(svg));
+await writeFile(`${host}tray-idle.ico`, await ico(tray('#b9b2ac')));
+await writeFile(`${host}tray-listening.ico`, await ico(tray('#f5b483')));
+await writeFile(`${host}tray-remote.ico`, await ico(tray('#ff6b5e')));
+await browser.close();

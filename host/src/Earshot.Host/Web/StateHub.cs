@@ -1,0 +1,178 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using Earshot.Core.Media;
+using Earshot.Core.Playback;
+using Earshot.Host.Audio;
+using Earshot.Host.Infrastructure;
+using Earshot.Host.Media;
+
+namespace Earshot.Host.Web;
+
+/// <summary>Everything the phone needs to draw its screen.</summary>
+public sealed record PhoneState(
+    string Type, MediaSnapshot Media, IReadOnlyList<MediaSessionInfo> Sessions, AudioState Audio, bool PausedByEarshot, bool RemoteViewActive,
+    string HostName, DateTimeOffset Now);
+
+/// <param name="Loopback">There is no virtual cable, so the speakers of the PC sound too.</param>
+public sealed record AudioState(bool Loopback, string? Error, bool StreamingPaused, int Listeners);
+
+/// <summary>
+/// Pushes the state to every connected phone whenever something changes, and receives from them whether they are listening.
+/// The keep-alive of this WebSocket is what tells a dead phone from a live one.
+/// </summary>
+public sealed class StateHub : IDisposable
+{
+    public static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan KeepAliveTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>Sent when there is nothing else to say, so the phone notices a dead connection.</summary>
+    private const string Ping = """{"type":"ping"}""";
+
+    private const int MaxMessageBytes = 4096;
+
+    /// <summary>Changes come in bursts. They are sent together.</summary>
+    private static readonly TimeSpan Coalesce = TimeSpan.FromMilliseconds(60);
+
+    private readonly ConcurrentDictionary<Guid, Channel<string>> _clients = new();
+    private readonly IMediaController _media;
+    private readonly IMediaSessionList? _sessions;
+    private readonly AudioHub _audio;
+    private readonly ListenerTracker _listeners;
+    private readonly PlaybackCoordinator _playback;
+    private readonly TimeProvider _clock;
+    private readonly Timer _timer;
+    private int _pending;
+
+    public StateHub(
+        IMediaController media, IMediaSessionList? sessions, AudioHub audio, ListenerTracker listeners, PlaybackCoordinator playback, TimeProvider clock)
+    {
+        _media = media;
+        _sessions = sessions;
+        _audio = audio;
+        _listeners = listeners;
+        _playback = playback;
+        _clock = clock;
+        _timer = new Timer(_ => Push());
+        media.Changed += Notify;
+        listeners.CountChanged += _ => Notify();
+    }
+
+    /// <summary>Set by the remote view.</summary>
+    public Func<bool> IsRemoteViewActive { get; set; } = () => false;
+
+    public PhoneState Current => new(
+        "state",
+        _media.Current,
+        _sessions?.Sessions ?? [],
+        new AudioState(_audio.IsLoopback, _audio.Error, _audio.Paused, _listeners.Count),
+        _playback.PausedByEarshot,
+        IsRemoteViewActive(),
+        Environment.MachineName,
+        _clock.GetUtcNow());
+
+    /// <summary>Sends the new state soon.</summary>
+    public void Notify()
+    {
+        if (Interlocked.Exchange(ref _pending, 1) == 0)
+        {
+            _timer.Change(Coalesce, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Serves one phone until it disconnects.</summary>
+    public async Task RunAsync(WebSocket socket, string clientId, CancellationToken cancel)
+    {
+        var id = Guid.NewGuid();
+        // Only the last state matters, so a slow phone never accumulates old ones.
+        var outgoing = Channel.CreateBounded<string>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
+        _clients[id] = outgoing;
+        _listeners.SocketOpened(clientId);
+        outgoing.Writer.TryWrite(Serialize());
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var sending = SendAsync(socket, outgoing.Reader, stop.Token);
+        try
+        {
+            var buffer = new byte[MaxMessageBytes];
+            while (await WebServer.ReceiveTextAsync(socket, buffer, cancel) is { } message)
+            {
+                OnMessage(clientId, message);
+            }
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)
+        {
+            // Connection lost.
+        }
+        finally
+        {
+            _clients.TryRemove(id, out _);
+            _listeners.SocketClosed(clientId);
+            await stop.CancelAsync();
+            await sending;
+        }
+    }
+
+    public void Dispose() => _timer.Dispose();
+
+    private void OnMessage(string clientId, string message)
+    {
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<PhoneMessage>(message, WebServer.Json);
+            if (parsed?.Type == "listening")
+            {
+                _listeners.SetWantsToListen(clientId, parsed.Value);
+            }
+        }
+        catch (JsonException)
+        {
+            // Not ours.
+        }
+    }
+
+    private void Push()
+    {
+        Interlocked.Exchange(ref _pending, 0);
+        var state = Serialize();
+        foreach (var client in _clients.Values)
+        {
+            client.Writer.TryWrite(state);
+        }
+    }
+
+    private string Serialize() => JsonSerializer.Serialize(Current, WebServer.Json);
+
+    private static async Task SendAsync(WebSocket socket, ChannelReader<string> messages, CancellationToken cancel)
+    {
+        try
+        {
+            while (!cancel.IsCancellationRequested)
+            {
+                var message = await NextAsync(messages, cancel);
+                await socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, true, cancel);
+            }
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Connection lost.
+        }
+    }
+
+    private static async Task<string> NextAsync(ChannelReader<string> messages, CancellationToken cancel)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(KeepAliveInterval);
+        try
+        {
+            return await messages.ReadAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            return Ping;
+        }
+    }
+
+    private sealed record PhoneMessage(string? Type, bool Value);
+}

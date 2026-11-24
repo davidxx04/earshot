@@ -1,0 +1,232 @@
+using System.IO.Compression;
+using System.Text.RegularExpressions;
+using Earshot.Core.Config;
+using Earshot.Core.Setup;
+using Earshot.Host.Audio;
+using Earshot.Host.Infrastructure;
+using Microsoft.Extensions.Logging;
+
+namespace Earshot.Host.Setup;
+
+/// <summary>What the steps need. It can be built without a running host, for the dry run.</summary>
+internal sealed record SetupContext(
+    ConfigStore Config, FfmpegLocator Ffmpeg, Tailscale Tailscale, OutputSwitchService Output, SystemServices System, Func<int> PublicPort, bool Safe)
+{
+    /// <summary>Only reads: no servers, no files and no changes.</summary>
+    public static SetupContext ForDryRun(HostOptions options, ILoggerFactory loggers)
+    {
+        var config = new ConfigStore(new AppPaths(options.DataDirectory).Config);
+        var system = SystemServices.Create(options, loggers);
+        return new SetupContext(
+            config,
+            new FfmpegLocator(config),
+            new Tailscale(system.Commands, config, loggers.CreateLogger<Tailscale>(), system.FindTailscale),
+            new OutputSwitchService(system.Output, config, loggers.CreateLogger<OutputSwitchService>()),
+            system,
+            () => options.PublicPort ?? config.Read(c => c.Ports.Public),
+            options.Safe);
+    }
+}
+
+/// <summary>The steps of "Install everything", in order.</summary>
+internal static class SetupSteps
+{
+    public static IReadOnlyList<ISetupStep> Create(SetupContext setup) =>
+    [
+        new FfmpegStep(setup),
+        new TailscaleInstallStep(setup),
+        new TailscaleSignInStep(setup),
+        new StartupStep(setup),
+        new AudioCableStep(setup),
+        new ServeRouteStep(setup),
+    ];
+
+    /// <summary>winget with the options that avoid questions.</summary>
+    public static Task<CommandResult> WingetInstallAsync(ICommandRunner commands, string id) => commands.RunAsync(
+        "winget", ["install", "--id", id, "-e", "--accept-package-agreements", "--accept-source-agreements"], TimeSpan.FromMinutes(15));
+}
+
+internal sealed class FfmpegStep(SetupContext setup) : ISetupStep
+{
+    public string Id => "ffmpeg";
+    public string Title => "FFmpeg";
+    public string Plan => "Install Gyan.FFmpeg with winget";
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.Ffmpeg.Find() is { } path ? SetupOutcome.Done(path) : SetupOutcome.Missing("Not installed"));
+
+    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        report("Installing with winget");
+        var result = await SetupSteps.WingetInstallAsync(setup.System.Commands, "Gyan.FFmpeg");
+        var check = await CheckAsync(cancel);
+        return check.State == SetupState.Done ? check : SetupOutcome.Failed(LastLine(result.Output));
+    }
+
+    private static string LastLine(string output) => output.Trim().Split('\n')[^1].Trim();
+}
+
+internal sealed class TailscaleInstallStep(SetupContext setup) : ISetupStep
+{
+    public string Id => "tailscale";
+    public string Title => "Tailscale";
+    public string Plan => "Install Tailscale.Tailscale with winget";
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.Tailscale.FindExe() is { } path ? SetupOutcome.Done(path) : SetupOutcome.Missing("Not installed"));
+
+    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        report("Installing with winget. Accept the Windows prompt.");
+        var result = await SetupSteps.WingetInstallAsync(setup.System.Commands, "Tailscale.Tailscale");
+        var check = await CheckAsync(cancel);
+        return check.State == SetupState.Done ? check : SetupOutcome.Failed(result.Output.Trim().Split('\n')[^1].Trim());
+    }
+}
+
+internal sealed class TailscaleSignInStep(SetupContext setup) : ISetupStep
+{
+    private static readonly TimeSpan SignInTimeout = TimeSpan.FromMinutes(5);
+
+    public string Id => "tailscale-sign-in";
+    public string Title => "Tailscale session";
+    public string Plan => "Run \"tailscale up\", which opens the browser to sign in, and wait";
+
+    public async Task<SetupOutcome> CheckAsync(CancellationToken cancel)
+    {
+        var status = await setup.Tailscale.ReadStatusAsync();
+        return status switch
+        {
+            { Installed: false } => SetupOutcome.Missing("Tailscale is not installed yet"),
+            { SignedIn: false } => SetupOutcome.Missing("Not signed in"),
+            _ => SetupOutcome.Done(status.DnsName ?? "Signed in"),
+        };
+    }
+
+    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        if (setup.Tailscale.FindExe() is not { } exe)
+        {
+            return SetupOutcome.Failed("Tailscale is not installed");
+        }
+        report("Sign in in the browser window that opens");
+        string? opened = null;
+        await setup.System.Commands.RunAsync(exe, ["up"], SignInTimeout, stopWhen: output =>
+        {
+            // It opens the browser by itself on most PCs. If it only prints the link, open it here.
+            if (opened is null && TailscaleParser.FindConsentLink(output) is { } link)
+            {
+                opened = link;
+                setup.System.Commands.Open(link);
+            }
+            return false;
+        });
+        var check = await CheckAsync(cancel);
+        return check.State == SetupState.Done ? check : SetupOutcome.NeedsUser("Sign in to Tailscale and try again", opened);
+    }
+}
+
+internal sealed class StartupStep(SetupContext setup) : ISetupStep
+{
+    public string Id => "startup";
+    public string Title => "Start with Windows";
+    public string Plan => "Add Earshot to the Run key of this Windows user (no administrator rights)";
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.System.Startup.IsEnabled ? SetupOutcome.Done("Enabled") : SetupOutcome.Missing("Not enabled"));
+
+    public Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        setup.System.Startup.Set(true);
+        return CheckAsync(cancel);
+    }
+}
+
+/// <summary>
+/// The virtual audio cable is not in winget. It is downloaded from its official site, and its installer is run as administrator
+/// only if it is signed by its author.
+/// </summary>
+internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
+{
+    private const string Page = "https://vb-audio.com/Cable/";
+    private const long MaxDownloadBytes = 50 * 1024 * 1024;
+
+    public string Id => "cable";
+    public string Title => "Virtual audio cable";
+    public string Plan => "Download VB-CABLE from vb-audio.com, check its signature and open its installer as administrator";
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.Output.HasCable ? SetupOutcome.Done("CABLE Input found") : SetupOutcome.Missing("Not installed. The speakers of the PC would sound too."));
+
+    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        if (setup.Safe)
+        {
+            return SetupOutcome.Failed("Not available in safe mode");
+        }
+        var folder = Path.Combine(Path.GetTempPath(), "earshot-cable-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+
+        report("Downloading from vb-audio.com");
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = MaxDownloadBytes };
+        var url = NewestPack(await http.GetStringAsync(Page, cancel));
+        if (url is null)
+        {
+            return SetupOutcome.NeedsUser("Download it by hand, install it and come back", Page);
+        }
+        var zip = Path.Combine(folder, "cable.zip");
+        await File.WriteAllBytesAsync(zip, await http.GetByteArrayAsync(url, cancel), cancel);
+        await ZipFile.ExtractToDirectoryAsync(zip, folder, cancel);
+
+        var installer = Path.Combine(folder, "VBCABLE_Setup_x64.exe");
+        if (!Authenticode.IsSignedBy(installer, "BUREL VINCENT", "VB-AUDIO"))
+        {
+            return SetupOutcome.NeedsUser("The downloaded installer is not signed by its author, so it was not run. Install it by hand.", Page);
+        }
+        report("Accept the Windows prompt and press \"Install Driver\" in the window that opens");
+        var result = await setup.System.Commands.RunElevatedAsync(installer);
+        if (!result.Ok)
+        {
+            return SetupOutcome.Failed(result.Output);
+        }
+        var check = await CheckAsync(cancel);
+        return check.State == SetupState.Done
+            ? check
+            : SetupOutcome.NeedsUser("Restart Windows to finish installing the driver. Earshot will open this assistant again.");
+    }
+
+    /// <summary>Link to the pack with the highest number in the download page.</summary>
+    internal static string? NewestPack(string html) => PackLink().Matches(html)
+        .OrderByDescending(m => int.Parse(m.Groups[1].ValueSpan))
+        .Select(m => m.Value)
+        .FirstOrDefault();
+
+    [GeneratedRegex(@"https://download\.vb-audio\.com/Download_CABLE/VBCABLE_Driver_Pack(\d{1,6})\.zip")]
+    private static partial Regex PackLink();
+}
+
+internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep
+{
+    public string Id => "serve";
+    public string Title => "Remote access";
+    public string Plan => $"Run \"tailscale serve --bg --https=443 http://127.0.0.1:{setup.PublicPort()}\" (only inside your tailnet)";
+
+    public async Task<SetupOutcome> CheckAsync(CancellationToken cancel)
+    {
+        var status = await setup.Tailscale.ReadStatusAsync();
+        if (!status.SignedIn)
+        {
+            return SetupOutcome.Missing("Needs a Tailscale session");
+        }
+        return await setup.Tailscale.FindRouteAsync(setup.PublicPort()) is { } port
+            ? SetupOutcome.Done(setup.Tailscale.PublicUrl(port) ?? "Ready")
+            : SetupOutcome.Missing("Route not created");
+    }
+
+    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        report("Creating the route");
+        var outcome = await setup.Tailscale.CreateRouteAsync(setup.PublicPort());
+        return outcome.State == SetupState.Done ? await CheckAsync(cancel) : outcome;
+    }
+}

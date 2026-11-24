@@ -1,0 +1,132 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+
+namespace Earshot.Host.Infrastructure;
+
+public sealed record CommandResult(int ExitCode, string Output)
+{
+    public bool Ok => ExitCode == 0;
+}
+
+/// <summary>Runs other programs. The fake version makes sure that tests never do.</summary>
+public interface ICommandRunner
+{
+    /// <param name="exe">Program to run.</param>
+    /// <param name="arguments">One item per argument.</param>
+    /// <param name="timeout">The program is ended if it takes longer.</param>
+    /// <param name="stopWhen">Ends the program early when this returns true for the output so far.</param>
+    Task<CommandResult> RunAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout, Func<string, bool>? stopWhen = null);
+
+    /// <summary>Runs a program as administrator (Windows asks the user) and waits for it.</summary>
+    Task<CommandResult> RunElevatedAsync(string exe);
+
+    /// <summary>Opens a page or a file with its default program.</summary>
+    void Open(string target);
+}
+
+public sealed class CommandRunner : ICommandRunner
+{
+    public async Task<CommandResult> RunAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout, Func<string, bool>? stopWhen = null)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo(exe, arguments)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            },
+        };
+        var output = new StringBuilder();
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLine(object sender, DataReceivedEventArgs e)
+        {
+            if (e.Data is null)
+            {
+                return;
+            }
+            lock (output)
+            {
+                output.AppendLine(e.Data);
+                if (stopWhen?.Invoke(output.ToString()) == true)
+                {
+                    stopped.TrySetResult();
+                }
+            }
+        }
+        process.OutputDataReceived += OnLine;
+        process.ErrorDataReceived += OnLine;
+
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception e)
+        {
+            return new CommandResult(-1, e.Message);
+        }
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+
+        var exit = process.WaitForExitAsync();
+        var first = await Task.WhenAny(exit, stopped.Task, Task.Delay(timeout));
+        if (first != exit)
+        {
+            process.Kill(entireProcessTree: true);
+            await exit;
+        }
+        lock (output)
+        {
+            return new CommandResult(first == exit ? process.ExitCode : -1, output.ToString());
+        }
+    }
+
+    public async Task<CommandResult> RunElevatedAsync(string exe)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(exe) });
+            if (process is not null)
+            {
+                await process.WaitForExitAsync();
+            }
+            return new CommandResult(0, "");
+        }
+        catch (Win32Exception e)
+        {
+            return new CommandResult(-1, e.Message); // the user said no to the Windows prompt
+        }
+    }
+
+    public void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+}
+
+/// <summary>Remembers what it was asked to run, and runs nothing. For tests and --safe.</summary>
+public sealed class FakeCommandRunner : ICommandRunner
+{
+    /// <summary>Command lines, in order.</summary>
+    public List<string> Commands { get; } = [];
+
+    /// <summary>Decides the answer to each command line.</summary>
+    public Func<string, CommandResult> Answer { get; set; } = _ => new CommandResult(-1, "Not available in safe mode");
+
+    public Task<CommandResult> RunAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout, Func<string, bool>? stopWhen = null) =>
+        Record($"{Path.GetFileNameWithoutExtension(exe)} {string.Join(' ', arguments)}");
+
+    public Task<CommandResult> RunElevatedAsync(string exe) => Record($"elevated {Path.GetFileNameWithoutExtension(exe)}");
+
+    public void Open(string target) => Record($"open {target}");
+
+    private Task<CommandResult> Record(string command)
+    {
+        lock (Commands)
+        {
+            Commands.Add(command);
+        }
+        return Task.FromResult(Answer(command));
+    }
+}

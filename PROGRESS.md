@@ -11,11 +11,31 @@ Already there:  .NET SDK 10.0.400, Node.js v24.15.0, Git 2.48.1
 Missing:        FFmpeg, Tailscale, Virtual audio cable
 ```
 
-- The goal said this phase was finished. It was not: the folder only had the private context file, and the tools above were missing.
-- Done without touching the system: `scripts/setup-dev.ps1`, `docs/PLAYER-BRIDGE.md` (from the source of a real integration) and the private
-  scripts and notes in `local/`.
-- **Blocked:** installing FFmpeg, Tailscale and the cable, and enabling the player integration. Both need a person in front of the PC
-  (permission prompts, a driver, a browser sign-in, restarting the media app).
-- **Way forward used:** an FFmpeg binary from an npm package in `local/` (see DECISIONS.md), fakes for the cable, Tailscale and the player.
+- The goal said this phase was finished. It was not: the folder only had the private context file, and the tools above were
+  missing.
+- Done without touching the system: `scripts/setup-dev.ps1`, `docs/PLAYER-BRIDGE.md` (from the source of a real integration)
+  and the private scripts and notes in `local/`.
+- **Blocked:** installing FFmpeg, Tailscale and the cable, and enabling the player integration. They need a person in front
+  of the PC (permission prompts, a driver, a browser sign-in, restarting the media app).
+- **Way forward used:** an FFmpeg binary from an npm package in `local/` (see DECISIONS.md), and fakes for the cable,
+  Tailscale and the player.
 
-## M0. Base and spikes: in progress
+## M0. Base and spikes: DONE
+
+- Repository, `.gitignore`, forbidden words check with `pre-commit` and `commit-msg` hooks, CLAUDE.md, DECISIONS.md.
+- The check was tried both ways: a staged file and a commit message with a forbidden word fail (exit 1), a clean tree passes.
+- Five spikes, with their numbers in [docs/DECISIONS.md](docs/DECISIONS.md#m0-spikes).
+- `dotnet build host/Earshot.sln`: 0 warnings, 0 errors.
+
+## M1. Audio end to end: DONE
+
+Capture (cable, loopback or test source) → silence filler → one FFmpeg per quality → fMP4 fragments → every listener.
+Phone app with Media Source Extensions, quality selector, reconnection, jump to live and Media Session.
+
+| Command | Result |
+|---|---|
+| `scripts/build.ps1 -Test` | web: 28 tests passed. .NET: 44 tests passed. 0 warnings |
+| `npx playwright test audio.spec.ts` | 7 passed: 30 s of each quality with `currentTime` advancing every second and 0 `waiting` events, quality change, reconnection after losing the network, jump to live, stop |
+
+Measured in those tests: Maximum 3.4 s of buffer, High 200 kbps and 2.1 s, Saver 112 kbps and 2.1 s (the tone of the test source
+compresses far better than music in FLAC).

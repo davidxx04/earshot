@@ -1,0 +1,306 @@
+using System.Net;
+using Earshot.Core.Audio;
+using Earshot.Core.Auth;
+using Earshot.Core.Config;
+using Earshot.Core.Media;
+using Earshot.Core.Playback;
+using Earshot.Host.Audio;
+using Earshot.Host.Infrastructure;
+using Earshot.Host.Media;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Logging;
+
+namespace Earshot.Host.Web;
+
+/// <summary>
+/// The server that phones reach through Tailscale. It listens on loopback, but requests that come from Tailscale also come
+/// from loopback, so being local proves nothing: everything under /api needs the cookie of a paired device.
+/// </summary>
+public sealed class PublicServer : IAsyncDisposable
+{
+    public const string DeviceCookie = "__Host-earshot";
+
+    private const int MaxPairAttemptsPerMinute = 10;
+    private const string DeviceItem = "device";
+
+    private static readonly TimeSpan CookieLifetime = TimeSpan.FromDays(400);
+
+    /// <summary>A write that takes longer than this means that the phone is gone.</summary>
+    private static readonly TimeSpan StreamWriteTimeout = TimeSpan.FromSeconds(20);
+
+    private readonly HostApp _host;
+    private readonly ILogger<PublicServer> _logger;
+    private readonly WebApplication _app;
+    private readonly EmbeddedWeb _web = new("app");
+    private readonly CancellationTokenSource _closing = new();
+    private readonly Lock _pairLock = new();
+    private readonly Queue<DateTimeOffset> _pairAttempts = new();
+
+    public PublicServer(HostApp host, int port)
+    {
+        _host = host;
+        _logger = host.Loggers.CreateLogger<PublicServer>();
+        _app = WebServer.Create(IPAddress.Loopback, port, host.Loggers);
+        _app.UseWebSockets(new WebSocketOptions
+        {
+            KeepAliveInterval = StateHub.KeepAliveInterval,
+            KeepAliveTimeout = StateHub.KeepAliveTimeout,
+        });
+        _app.Use(GuardAsync);
+        _app.UseRouting();
+        _app.UseEndpoints(_ => { });
+        MapEndpoints();
+        _app.MapFallback("{*path}", ServeAppAsync);
+    }
+
+    public int Port => WebServer.PortOf(_app);
+
+    public Task StartAsync() => _app.StartAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _closing.CancelAsync();
+        await WebServer.StopAsync(_app);
+    }
+
+    private static DeviceRecord Device(HttpContext context) => (DeviceRecord)context.Items[DeviceItem]!;
+
+    /// <summary>Checks that apply to every request.</summary>
+    private async Task GuardAsync(HttpContext context, RequestDelegate next)
+    {
+        WebServer.SetSecurityHeaders(context);
+        var request = context.Request;
+
+        if (!RequestPolicy.IsHostAllowed(request.Host.Host, AllowedHosts()))
+        {
+            context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+            return;
+        }
+        var changesState = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method);
+        var needsOrigin = changesState || context.WebSockets.IsWebSocketRequest;
+        if (!RequestPolicy.IsOriginAllowed(request.Headers.Origin, request.Host.Value, needsOrigin))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (request.Path.StartsWithSegments("/api") && !request.Path.StartsWithSegments("/api/pair"))
+        {
+            var device = _host.Devices.Validate(request.Cookies[DeviceCookie]);
+            if (device is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+            context.Items[DeviceItem] = device;
+            context.Response.Headers.CacheControl = "no-store";
+        }
+        await next(context);
+    }
+
+    private IEnumerable<string> AllowedHosts()
+    {
+        var hosts = _host.Config.Read(c => c.Network.ExtraHosts.ToList());
+        if (_host.Tailscale.DnsName is { } name)
+        {
+            hosts.Add(name);
+        }
+        return hosts;
+    }
+
+    private void MapEndpoints()
+    {
+        _app.MapGet("/health", () => Results.Json(new { status = "ok" }));
+        _app.MapPost("/api/pair", PairAsync);
+        _app.MapGet("/api/session", (HttpContext context) => Results.Json(new { device = Device(context).Name }));
+        _app.MapGet("/api/state", () => Results.Json(_host.State.Current, WebServer.Json));
+        _app.MapGet("/api/ws", StateSocketAsync);
+        _app.MapGet("/api/stream", StreamAsync);
+        _app.MapGet("/api/cover/{key}", ServeCover);
+        _app.MapPost("/api/media/select", SelectSession);
+        _app.MapPost("/api/media/{command}", ExecuteAsync);
+        _app.MapPost("/api/unpair", Unpair);
+        _host.RemoteView.Map(_app, context => Device(context).Id, _closing.Token);
+    }
+
+    private async Task ServeAppAsync(HttpContext context)
+    {
+        if (!await _web.TryServeAsync(context, "/", "/pair"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+
+    private IResult PairAsync(HttpContext context, PairRequest request)
+    {
+        if (!AllowPairAttempt())
+        {
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+        }
+        var accepted = request switch
+        {
+            { Token: { Length: > 0 and < 200 } token } => _host.Pairing.RedeemLink(token),
+            { Code: { Length: 6 } code } => _host.Pairing.RedeemCode(code),
+            _ => false,
+        };
+        if (!accepted)
+        {
+            _logger.LogWarning("Pairing rejected");
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+        var (device, deviceToken) = _host.Devices.Add(request.Name);
+        context.Response.Cookies.Append(DeviceCookie, deviceToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+            MaxAge = CookieLifetime,
+        });
+        _logger.LogInformation("Phone paired: {Name}", device.Name);
+        return Results.Json(new { device = device.Name });
+    }
+
+    private bool AllowPairAttempt()
+    {
+        lock (_pairLock)
+        {
+            var now = _host.Clock.GetUtcNow();
+            while (_pairAttempts.TryPeek(out var oldest) && now - oldest > TimeSpan.FromMinutes(1))
+            {
+                _pairAttempts.Dequeue();
+            }
+            if (_pairAttempts.Count >= MaxPairAttemptsPerMinute)
+            {
+                return false;
+            }
+            _pairAttempts.Enqueue(now);
+            return true;
+        }
+    }
+
+    private IResult Unpair(HttpContext context)
+    {
+        _host.Devices.Revoke(Device(context).Id);
+        context.Response.Cookies.Delete(DeviceCookie, new CookieOptions { Secure = true, Path = "/" });
+        return Results.NoContent();
+    }
+
+    private async Task StateSocketAsync(HttpContext context)
+    {
+        if (!context.WebSockets.IsWebSocketRequest)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        using var socket = await context.WebSockets.AcceptWebSocketAsync();
+        using var stop = StopToken(context);
+        await _host.State.RunAsync(socket, ClientId(context), stop.Token);
+    }
+
+    /// <summary>
+    /// Fragmented MP4 that never ends. The phone reads it with fetch and feeds it to Media Source Extensions.
+    /// </summary>
+    private async Task StreamAsync(HttpContext context)
+    {
+        if (AudioProfile.ByName(context.Request.Query["quality"]) is not { } profile)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        var clientId = ClientId(context);
+        using var stop = StopToken(context);
+        void OnLost(string lost)
+        {
+            if (lost == clientId)
+            {
+                stop.Cancel();
+            }
+        }
+
+        context.Response.ContentType = "audio/mp4";
+        context.Response.Headers["X-Accel-Buffering"] = "no";
+        context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+
+        _host.Listeners.ClientLost += OnLost;
+        _host.Listeners.StreamOpened(clientId);
+        using var subscription = _host.Audio.Subscribe(profile.Quality);
+        try
+        {
+            await context.Response.StartAsync(stop.Token);
+            await foreach (var data in subscription.Reader.ReadAllAsync(stop.Token))
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                timeout.CancelAfter(StreamWriteTimeout);
+                await context.Response.Body.WriteAsync(data, timeout.Token);
+                await context.Response.Body.FlushAsync(timeout.Token);
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException)
+        {
+            context.Abort();
+        }
+        finally
+        {
+            _host.Listeners.StreamClosed(clientId);
+            _host.Listeners.ClientLost -= OnLost;
+        }
+    }
+
+    /// <summary>Cancelled when the phone disconnects, the program closes or the device is revoked.</summary>
+    private CancellationTokenSource StopToken(HttpContext context)
+    {
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _closing.Token);
+        var deviceId = Device(context).Id;
+        void OnRevoked(string revoked)
+        {
+            if (revoked == deviceId)
+            {
+                stop.Cancel();
+            }
+        }
+        _host.Devices.Revoked += OnRevoked;
+        stop.Token.Register(() => _host.Devices.Revoked -= OnRevoked);
+        return stop;
+    }
+
+    /// <summary>Each open page has its own id, so the same phone can have two.</summary>
+    private static string ClientId(HttpContext context)
+    {
+        var id = context.Request.Query["client"].ToString();
+        return $"{Device(context).Id}:{(id.Length is > 0 and <= 40 ? id : "default")}";
+    }
+
+    private IResult ServeCover(HttpContext context, string key)
+    {
+        if (_host.Covers.Get(key) is not { } image)
+        {
+            return Results.NotFound();
+        }
+        context.Response.Headers.CacheControl = "private, max-age=86400, immutable";
+        return Results.Bytes(image.Data, image.ContentType);
+    }
+
+    private async Task<IResult> ExecuteAsync(string command, CommandRequest? request)
+    {
+        if (MediaCommand.Parse(command, request?.Value) is not { } parsed)
+        {
+            return Results.BadRequest();
+        }
+        await _host.Media.ExecuteAsync(parsed);
+        return Results.NoContent();
+    }
+
+    private IResult SelectSession(SelectRequest request)
+    {
+        _host.MediaSessions?.SelectSession(request.Id);
+        return Results.NoContent();
+    }
+
+    private sealed record PairRequest(string? Token, string? Code, string? Name);
+
+    private sealed record CommandRequest(double? Value);
+
+    private sealed record SelectRequest(string? Id);
+}

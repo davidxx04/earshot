@@ -121,7 +121,7 @@ public sealed class PublicServer : IAsyncDisposable
         _app.MapPost("/api/media/select", SelectSession);
         _app.MapPost("/api/media/{command}", ExecuteAsync);
         _app.MapPost("/api/unpair", Unpair);
-        _host.RemoteView.Map(_app, StopToken);
+        _host.RemoteView.Map(_app, Lifetime);
     }
 
     private async Task ServeAppAsync(HttpContext context)
@@ -194,8 +194,8 @@ public sealed class PublicServer : IAsyncDisposable
             return;
         }
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
-        using var stop = StopToken(context);
-        await _host.State.RunAsync(socket, ClientId(context), stop.Token);
+        using var lifetime = Lifetime(context);
+        await _host.State.RunAsync(socket, ClientId(context), lifetime.Token);
     }
 
     /// <summary>
@@ -209,12 +209,13 @@ public sealed class PublicServer : IAsyncDisposable
             return;
         }
         var clientId = ClientId(context);
-        using var stop = StopToken(context);
+        using var lifetime = Lifetime(context);
+        var stop = lifetime.Token;
         void OnLost(string lost)
         {
             if (lost == clientId)
             {
-                stop.Cancel();
+                lifetime.Stop();
             }
         }
 
@@ -224,13 +225,13 @@ public sealed class PublicServer : IAsyncDisposable
 
         _host.Listeners.ClientLost += OnLost;
         _host.Listeners.StreamOpened(clientId);
-        using var subscription = _host.Audio.Subscribe(profile.Quality);
         try
         {
-            await context.Response.StartAsync(stop.Token);
-            await foreach (var data in subscription.Reader.ReadAllAsync(stop.Token))
+            using var subscription = _host.Audio.Subscribe(profile.Quality);
+            await context.Response.StartAsync(stop);
+            await foreach (var data in subscription.Reader.ReadAllAsync(stop))
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 timeout.CancelAfter(StreamWriteTimeout);
                 await context.Response.Body.WriteAsync(data, timeout.Token);
                 await context.Response.Body.FlushAsync(timeout.Token);
@@ -247,22 +248,7 @@ public sealed class PublicServer : IAsyncDisposable
         }
     }
 
-    /// <summary>Cancelled when the phone disconnects, the program closes or the device is revoked.</summary>
-    private CancellationTokenSource StopToken(HttpContext context)
-    {
-        var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _closing.Token);
-        var deviceId = Device(context).Id;
-        void OnRevoked(string revoked)
-        {
-            if (revoked == deviceId)
-            {
-                stop.Cancel();
-            }
-        }
-        _host.Devices.Revoked += OnRevoked;
-        stop.Token.Register(() => _host.Devices.Revoked -= OnRevoked);
-        return stop;
-    }
+    private ConnectionLifetime Lifetime(HttpContext context) => new(_host.Devices, Device(context).Id, context.RequestAborted, _closing.Token);
 
     /// <summary>Each open page has its own id, so the same phone can have two.</summary>
     private static string ClientId(HttpContext context)

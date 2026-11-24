@@ -1,6 +1,10 @@
 import { clientId, socketUrl } from '../../lib/api';
 import { Backoff } from '../../lib/backoff';
+import { SilenceWatch } from '../../lib/silence';
 import { readPacket, type Packet } from './screen';
+
+/** The PC sends at least a ping every 4 seconds. */
+const SILENCE_MS = 10_000;
 
 /** Why the PC ended the view. */
 export type CloseReason = 'windowClosed' | 'noWindow' | 'noCapture' | 'noEncoder' | 'taken' | 'closed';
@@ -8,7 +12,8 @@ export type CloseReason = 'windowClosed' | 'noWindow' | 'noCapture' | 'noEncoder
 export type HostMessage =
   | { type: 'started'; title: string; process: string }
   | { type: 'config'; codec: string; width: number; height: number }
-  | { type: 'closed'; reason: CloseReason };
+  | { type: 'closed'; reason: CloseReason }
+  | { type: 'ping' };
 
 export interface RemoteEvents {
   onStarted(title: string): void;
@@ -34,11 +39,14 @@ export class RemoteSocket {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private finished = false;
   private hidden = document.visibilityState === 'hidden';
+  private readonly silence = new SilenceWatch(SILENCE_MS);
+  private readonly watch: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly options: StartOptions,
     private readonly events: RemoteEvents,
   ) {
+    this.watch = setInterval(() => this.checkSilence(), 2000);
     this.connect();
   }
 
@@ -65,6 +73,7 @@ export class RemoteSocket {
 
   close(): void {
     this.finished = true;
+    clearInterval(this.watch);
     clearTimeout(this.retry);
     this.send({ type: 'stop' });
     this.socket?.close();
@@ -76,6 +85,7 @@ export class RemoteSocket {
     const socket = new WebSocket(socketUrl(`/api/remote/ws?client=${clientId}`));
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
+    this.silence.heard(performance.now());
     socket.onopen = () => {
       this.send({ type: 'start', ...this.options });
       if (this.hidden) {
@@ -83,6 +93,7 @@ export class RemoteSocket {
       }
     };
     socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
+      this.silence.heard(performance.now());
       if (typeof event.data === 'string') {
         this.onMessage(JSON.parse(event.data) as HostMessage);
       } else {
@@ -92,15 +103,27 @@ export class RemoteSocket {
       }
     };
     socket.onclose = () => {
-      if (this.socket !== socket) {
-        return;
-      }
-      this.socket = null;
-      if (!this.finished) {
-        this.events.onLost();
-        this.retry = setTimeout(() => this.connect(), this.backoff.next());
+      if (this.socket === socket) {
+        this.lost();
       }
     };
+  }
+
+  private checkSilence(): void {
+    if (this.socket && this.silence.isDead(performance.now())) {
+      const socket = this.socket;
+      this.lost();
+      socket.close();
+    }
+  }
+
+  private lost(): void {
+    this.socket = null;
+    this.silence.stop();
+    if (!this.finished) {
+      this.events.onLost();
+      this.retry = setTimeout(() => this.connect(), this.backoff.next());
+    }
   }
 
   private onMessage(message: HostMessage): void {
@@ -114,6 +137,7 @@ export class RemoteSocket {
         break;
       case 'closed':
         this.finished = true;
+        clearInterval(this.watch);
         this.events.onEnded(message.reason);
         break;
     }

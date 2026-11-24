@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Earshot.Core.Config;
 using Microsoft.Extensions.Logging;
 
@@ -10,48 +9,87 @@ namespace Earshot.Host.Audio;
 /// </summary>
 public sealed class OutputSwitchService(IAudioOutputSwitcher switcher, ConfigStore config, ILogger<OutputSwitchService> logger)
 {
-    public bool HasCable => Try(() => switcher.HasCable);
+    private static readonly SavedOutput Nothing = new(null, null, null);
 
-    public void Switch() => Try(() =>
+    private readonly Lock _lock = new();
+
+    public bool HasCable
     {
-        if (!switcher.HasCable || switcher.IsCableDefault())
+        get
         {
-            return false;
+            try
+            {
+                return switcher.CableId is not null;
+            }
+            catch (Exception e)
+            {
+                logger.LogInformation("Audio devices not available: {Message}", e.Message);
+                return false;
+            }
         }
-        if (switcher.GetDefaults() is not { } previous)
+    }
+
+    public void Switch() => Try("switched", () =>
+    {
+        if (switcher.CableId is not { } cable || switcher.GetDefaults() is not { } previous || previous.Multimedia == cable)
         {
-            return false;
+            return;
         }
         config.Update(c => c.Audio.PreviousOutput = previous);
-        switcher.SwitchToCable();
-        return true;
+        switcher.PrepareCable();
+        switcher.SetDefaults(new SavedOutput(cable, cable, cable));
+        logger.LogInformation("Default output: the virtual cable");
     });
 
-    public void Restore() => Try(() =>
+    public void Restore() => Try("restored", () =>
     {
         if (config.Read(c => c.Audio.PreviousOutput) is not { } previous)
         {
-            return false;
+            return;
         }
-        // If the user chose another output meanwhile, that choice wins.
-        if (switcher.IsCableDefault())
+        if (switcher.CableId is { } cable && switcher.GetDefaults() is { } current)
         {
-            switcher.Restore(previous);
+            // Only the roles that are still on the cable. If the user chose another output meanwhile, that choice wins.
+            var pending = OnCable(current, cable, previous);
+            if (pending != Nothing)
+            {
+                switcher.SetDefaults(pending);
+            }
+
+            // The previous output may have been unplugged. Any other is better than silence.
+            if (switcher.GetDefaults() is { } now && OnCable(now, cable, previous) is var stuck && stuck != Nothing)
+            {
+                var other = switcher.FindOther();
+                logger.LogWarning("The previous output is not available, using another one");
+                switcher.SetDefaults(new SavedOutput(
+                    stuck.Console is null ? null : other, stuck.Multimedia is null ? null : other, stuck.Communications is null ? null : other));
+            }
         }
         config.Update(c => c.Audio.PreviousOutput = null);
-        return true;
+        logger.LogInformation("Default output restored");
     });
 
-    private bool Try(Func<bool> action)
+    /// <summary>For each role that is on the cable and was not before, the device it has to go back to. Null for the rest.</summary>
+    private static SavedOutput OnCable(SavedOutput current, string cable, SavedOutput previous)
     {
-        try
+        string? Back(string? now, string? before) => now == cable && before != cable ? before : null;
+        return new SavedOutput(
+            Back(current.Console, previous.Console), Back(current.Multimedia, previous.Multimedia), Back(current.Communications, previous.Communications));
+    }
+
+    private void Try(string what, Action action)
+    {
+        lock (_lock)
         {
-            return action();
-        }
-        catch (COMException e)
-        {
-            logger.LogError("Audio output: {Message}", e.Message);
-            return false;
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                // Audio drivers and the config file can fail in many ways, and none of them should stop the program.
+                logger.LogError(e, "The audio output could not be {What}", what);
+            }
         }
     }
 }

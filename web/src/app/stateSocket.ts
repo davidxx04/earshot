@@ -5,6 +5,13 @@ import type { PhoneState } from '../lib/types';
 /** The PC sends something at least every 5 seconds. Silence for longer than this means that the connection is dead. */
 const SILENCE_MS = 12_000;
 
+/** A connection that takes longer than this to open is not going to. */
+const CONNECT_MS = 8000;
+
+/** When there is news about the network, less patience is needed: a bit more than the PC takes to speak, or to accept a connection. */
+const DOUBTFUL_OPEN_MS = 6500;
+const DOUBTFUL_CONNECT_MS = 2500;
+
 export interface SocketEvents {
   onState(state: PhoneState): void;
   onOnline(): void;
@@ -65,8 +72,11 @@ export class StateSocket {
     this.sendListening();
   }
 
+  /** Something about the network has changed, or the phone is being looked at again. */
   private connectNow(): void {
-    if (!this.stopped && this.socket?.readyState !== WebSocket.OPEN && this.socket?.readyState !== WebSocket.CONNECTING) {
+    const silent = performance.now() - this.lastMessage;
+    const limit = this.socket?.readyState === WebSocket.OPEN ? DOUBTFUL_OPEN_MS : DOUBTFUL_CONNECT_MS;
+    if (!this.stopped && (!this.socket || silent > limit)) {
       this.connect();
     }
   }
@@ -78,7 +88,8 @@ export class StateSocket {
   }
 
   private checkSilence(): void {
-    if (this.socket?.readyState === WebSocket.OPEN && performance.now() - this.lastMessage > SILENCE_MS) {
+    const limit = this.socket?.readyState === WebSocket.CONNECTING ? CONNECT_MS : SILENCE_MS;
+    if (this.socket && performance.now() - this.lastMessage > limit) {
       this.drop();
       void this.onClosed();
     }

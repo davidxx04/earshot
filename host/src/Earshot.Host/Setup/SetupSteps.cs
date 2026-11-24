@@ -191,9 +191,9 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.Failed(result.Output);
         }
-        if (output is not null && setup.System.Output.IsCableDefault())
+        if (output is not null)
         {
-            setup.System.Output.Restore(output);
+            setup.System.Output.SetDefaults(output);
         }
         var check = await CheckAsync(cancel);
         return check.State == SetupState.Done

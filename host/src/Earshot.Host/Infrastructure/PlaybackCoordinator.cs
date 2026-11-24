@@ -10,6 +10,9 @@ namespace Earshot.Host.Infrastructure;
 /// <summary>Feeds <see cref="PresenceMachine"/> with what happens and carries out what it decides.</summary>
 public sealed class PlaybackCoordinator : IAsyncDisposable
 {
+    /// <summary>A player that does not answer must not stop the rest.</summary>
+    private static readonly TimeSpan OrderTimeout = TimeSpan.FromSeconds(5);
+
     private readonly Lock _lock = new();
     private readonly PresenceMachine _machine;
     private readonly IMediaController _media;
@@ -30,7 +33,8 @@ public sealed class PlaybackCoordinator : IAsyncDisposable
         _logger = logger;
         _machine = new PresenceMachine(clock, ReadSettings());
         _worker = Task.Run(RunActionsAsync);
-        listeners.CountChanged += count => Do(() => _machine.OnListenersChanged(count), $"Listeners: {count}");
+        // The count is read inside the lock, because two changes can be notified in the wrong order.
+        listeners.CountChanged += _ => Do(() => _machine.OnListenersChanged(listeners.Count), "Listeners changed");
         media.Changed += OnMediaChanged;
         config.Changed += () => Do(() =>
         {
@@ -88,21 +92,34 @@ public sealed class PlaybackCoordinator : IAsyncDisposable
         await foreach (var action in _actions.Reader.ReadAllAsync())
         {
             _logger.LogInformation("{Action}", action);
-            switch (action)
+            try
             {
-                case PresenceAction.SwitchOutput:
-                    _output.Switch();
-                    break;
-                case PresenceAction.RestoreOutput:
-                    _output.Restore();
-                    break;
-                case PresenceAction.PauseSource:
-                    await _media.ExecuteAsync(new MediaCommand(MediaCommandType.Pause));
-                    break;
-                case PresenceAction.ResumeSource:
-                    await _media.ExecuteAsync(new MediaCommand(MediaCommandType.Play));
-                    break;
+                await RunAsync(action);
             }
+            catch (Exception e)
+            {
+                // Whatever goes wrong with one action, the next ones still have to happen.
+                _logger.LogError(e, "{Action} failed", action);
+            }
+        }
+    }
+
+    private async Task RunAsync(PresenceAction action)
+    {
+        switch (action)
+        {
+            case PresenceAction.SwitchOutput:
+                _output.Switch();
+                break;
+            case PresenceAction.RestoreOutput:
+                _output.Restore();
+                break;
+            case PresenceAction.PauseSource:
+                await _media.ExecuteAsync(new MediaCommand(MediaCommandType.Pause)).WaitAsync(OrderTimeout);
+                break;
+            case PresenceAction.ResumeSource:
+                await _media.ExecuteAsync(new MediaCommand(MediaCommandType.Play)).WaitAsync(OrderTimeout);
+                break;
         }
     }
 

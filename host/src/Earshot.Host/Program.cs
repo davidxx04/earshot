@@ -58,7 +58,7 @@ internal static class Program
             TrayApp.Run(host);
             return 0;
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException)
         {
             ConsoleOutput.WriteLine($"Earshot cannot start: {e.Message}");
             return 4;

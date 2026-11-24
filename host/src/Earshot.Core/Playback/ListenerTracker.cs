@@ -14,7 +14,7 @@ public sealed class ListenerTracker
     /// <summary>Raised when the number of listeners changes.</summary>
     public event Action<int>? CountChanged;
 
-    /// <summary>Raised when the WebSocket of a client dies, so its streams can be closed.</summary>
+    /// <summary>Raised when a client has no WebSocket left, so its streams can be closed.</summary>
     public event Action<string>? ClientLost;
 
     public int Count
@@ -36,15 +36,21 @@ public sealed class ListenerTracker
 
     public void SocketClosed(string clientId)
     {
+        var isLast = false;
         Change(clientId, c =>
         {
             c.Sockets--;
-            if (c.Sockets == 0)
+            isLast = c.Sockets == 0;
+            if (isLast)
             {
                 c.WantsToListen = false;
             }
         });
-        ClientLost?.Invoke(clientId);
+        // After changing network, the old socket dies later than the new one opens. The new streams are healthy.
+        if (isLast)
+        {
+            ClientLost?.Invoke(clientId);
+        }
     }
 
     /// <summary>The phone says whether it wants audio. It keeps saying yes while it reconnects.</summary>

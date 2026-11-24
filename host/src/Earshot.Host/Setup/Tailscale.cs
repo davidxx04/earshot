@@ -14,8 +14,11 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
     private static readonly TimeSpan Short = TimeSpan.FromSeconds(10);
     private TailscaleStatus _last = TailscaleStatus.NotInstalled;
 
-    /// <summary>MagicDNS name of this PC, from the last time it was read.</summary>
-    public string? DnsName => _last.DnsName;
+    /// <summary>
+    /// MagicDNS name of this PC. The last known one is kept while Tailscale is starting or does not answer, so the phones are not
+    /// rejected meanwhile.
+    /// </summary>
+    public string? DnsName { get; private set; }
 
     public TailscaleStatus LastStatus => _last;
 
@@ -28,7 +31,9 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
             return _last = TailscaleStatus.NotInstalled;
         }
         var result = await commands.RunAsync(exe, ["status", "--json"], Short);
-        return _last = TailscaleParser.ParseStatus(result.Output);
+        _last = TailscaleParser.ParseStatus(result.Output);
+        DnsName = _last.DnsName ?? DnsName;
+        return _last;
     }
 
     /// <summary>The HTTPS port that already leads to Earshot, or null.</summary>
@@ -72,20 +77,29 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
         return SetupOutcome.Done($"Route created on HTTPS port {port}");
     }
 
-    /// <summary>Removes the route, only if Earshot created it.</summary>
-    public async Task<bool> RemoveRouteAsync()
+    /// <summary>Removes the route, only if Earshot created it and it still leads to Earshot. False if it could not.</summary>
+    public async Task<bool> RemoveRouteAsync(int localPort)
     {
         var (created, port) = config.Read(c => (c.Setup.ServeRouteCreated, c.Setup.ServeHttpsPort));
-        if (!created || FindExe() is not { } exe)
+        if (!created)
+        {
+            return true;
+        }
+        if (FindExe() is not { } exe)
         {
             return false;
         }
-        var result = await commands.RunAsync(exe, ["serve", $"--https={port}", "off"], Short);
-        if (result.Ok)
+        if (TailscaleParser.FindRoute(await ReadRoutesAsync(), localPort) == port)
         {
-            config.Update(c => c.Setup.ServeRouteCreated = false);
+            var result = await commands.RunAsync(exe, ["serve", $"--https={port}", "off"], Short);
+            if (!result.Ok)
+            {
+                logger.LogWarning("The Tailscale route could not be removed: {Output}", result.Output.Trim());
+                return false;
+            }
         }
-        return result.Ok;
+        config.Update(c => c.Setup.ServeRouteCreated = false);
+        return true;
     }
 
     /// <summary>Address the phone uses, or null if Tailscale is not ready.</summary>

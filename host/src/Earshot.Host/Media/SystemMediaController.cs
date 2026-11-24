@@ -26,6 +26,7 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
     private readonly ConfigStore _config;
     private readonly CoverCache _covers;
     private readonly ILogger<SystemMediaController> _logger;
+    private readonly Lock _attaching = new();
     private readonly SemaphoreSlim _refreshing = new(1);
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
@@ -89,8 +90,9 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         {
             await ExecuteAsync(session, command);
         }
-        catch (COMException e)
+        catch (Exception e)
         {
+            // The app may have just closed, and each one fails in its own way.
             _logger.LogInformation("The media app did not accept {Command}: {Message}", command.Type, e.Message);
         }
     }
@@ -143,16 +145,20 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
     {
         var pinned = _config.Read(c => c.Playback.PinnedSession);
         var session = Try(() => _manager?.GetSessions().FirstOrDefault(s => s.SourceAppUserModelId == pinned) ?? _manager?.GetCurrentSession());
-        if (session?.SourceAppUserModelId != _session?.SourceAppUserModelId || session is null)
+        // Always attached again: an app that restarts has a new session with the same id.
+        lock (_attaching)
         {
             Detach();
-            _session = session;
-            if (session is not null)
+            _session = Try(() =>
             {
-                session.MediaPropertiesChanged += OnSessionChanged;
-                session.PlaybackInfoChanged += OnSessionChanged;
-                session.TimelinePropertiesChanged += OnSessionChanged;
-            }
+                if (session is not null)
+                {
+                    session.MediaPropertiesChanged += OnSessionChanged;
+                    session.PlaybackInfoChanged += OnSessionChanged;
+                    session.TimelinePropertiesChanged += OnSessionChanged;
+                }
+                return session;
+            });
         }
         RequestRefresh();
     }
@@ -189,7 +195,7 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
                 _refreshPending = 0;
                 Current = _session is { } session ? await ReadAsync(session) : MediaSnapshot.Empty;
             }
-            catch (Exception e) when (e is COMException or FileNotFoundException or ObjectDisposedException)
+            catch (Exception e)
             {
                 _logger.LogInformation("Could not read the media session: {Message}", e.Message);
             }
@@ -241,20 +247,29 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         };
     }
 
+    /// <summary>Null if there is no cover or it cannot be read, which must not spoil the rest of the information.</summary>
     private async Task<string?> ReadCoverAsync(IRandomAccessStreamReference? reference)
     {
         if (reference is null)
         {
             return null;
         }
-        using var stream = await reference.OpenReadAsync();
-        if (stream.Size is 0 or > CoverPolicy.MaxBytes)
+        try
         {
+            using var stream = await reference.OpenReadAsync();
+            if (stream.Size is 0 or > CoverPolicy.MaxBytes)
+            {
+                return null;
+            }
+            var data = new byte[stream.Size];
+            await stream.AsStreamForRead().ReadExactlyAsync(data);
+            return CoverPolicy.DetectContentType(data) is { } type ? _covers.Put(new CoverImage(data, type)) : null;
+        }
+        catch (Exception e)
+        {
+            _logger.LogInformation("Could not read the cover: {Message}", e.Message);
             return null;
         }
-        var data = new byte[stream.Size];
-        await stream.AsStreamForRead().ReadExactlyAsync(data);
-        return CoverPolicy.DetectContentType(data) is { } type ? _covers.Put(new CoverImage(data, type)) : null;
     }
 
     private static RepeatMode? ToRepeat(MediaPlaybackAutoRepeatMode? mode) => mode switch
@@ -281,7 +296,7 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         {
             return read();
         }
-        catch (COMException)
+        catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException or InvalidCastException)
         {
             return null;
         }

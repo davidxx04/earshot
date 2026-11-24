@@ -80,11 +80,50 @@ public sealed class PlaybackTests : IAsyncLifetime
     public async Task An_output_chosen_by_the_user_meanwhile_is_respected()
     {
         var socket = await ListenAsync();
-        _host.Output.Restore(new SavedOutput("tv", "tv", "tv")); // as if done from Windows
+        _host.Output.Output = new SavedOutput("tv", "tv", "tv"); // as if done from Windows
         await LoseAsync(socket);
         await AdvanceAsync(21);
         await TestHost.EventuallyAsync(() => _host.App.Config.Read(c => c.Audio.PreviousOutput) is null, "released");
         Assert.Equal("tv", _host.Output.GetDefaults()!.Multimedia);
+    }
+
+    [Fact]
+    public async Task If_the_previous_output_was_unplugged_another_one_is_used()
+    {
+        var socket = await ListenAsync();
+        _host.Output.Missing.Add("speakers");
+        await LoseAsync(socket);
+        await AdvanceAsync(21);
+        await TestHost.EventuallyAsync(() => _host.App.Config.Read(c => c.Audio.PreviousOutput) is null, "released");
+        Assert.Equal(new SavedOutput("other", "other", "headset"), _host.Output.Output);
+    }
+
+    [Fact]
+    public async Task Only_the_roles_that_are_still_on_the_cable_go_back()
+    {
+        var socket = await ListenAsync();
+        _host.Output.Output = _host.Output.Output with { Console = "tv", Multimedia = "tv" };
+        await LoseAsync(socket);
+        await AdvanceAsync(21);
+        await TestHost.EventuallyAsync(() => _host.App.Config.Read(c => c.Audio.PreviousOutput) is null, "released");
+        Assert.Equal(new SavedOutput("tv", "tv", "headset"), _host.Output.Output);
+    }
+
+    [Fact]
+    public async Task A_failure_of_windows_does_not_stop_the_rest()
+    {
+        await _host.Media.ExecuteAsync(new MediaCommand(MediaCommandType.Play));
+        _host.Output.Failure = new InvalidOperationException("The driver is not in the mood");
+        var socket = await ListenAsync(expectSwitch: false);
+        await TestHost.EventuallyAsync(() => _host.Output.Failure is null, "failed");
+        await LoseAsync(socket);
+        await AdvanceAsync(21);
+        await TestHost.EventuallyAsync(() => _host.Media.Current.State == PlaybackState.Paused, "paused");
+        using var again = await ListenAsync(expectSwitch: false);
+        await TestHost.EventuallyAsync(() => _host.Media.Current.State == PlaybackState.Playing, "resumed");
+        Assert.Equal(["switch"], _host.Output.Log);
+        await _host.App.DisposeAsync();
+        Assert.Equal(["switch", "restore"], _host.Output.Log);
     }
 
     [Fact]
@@ -117,7 +156,7 @@ public sealed class PlaybackTests : IAsyncLifetime
     private async Task<TestSocket> ListenAsync(bool expectSwitch = true)
     {
         var switches = _host.Output.Log.Count(l => l == "switch");
-        var isOnCable = _host.Output.IsCableDefault();
+        var isOnCable = _host.Output.IsCableDefault;
         var socket = await _host.OpenSocketAsync("/api/ws?client=phone");
         await socket.SendAsync("""{"type":"listening","value":true}""");
         await TestHost.EventuallyAsync(() => _host.App.Listeners.Count == 1, "listening");

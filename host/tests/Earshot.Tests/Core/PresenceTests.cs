@@ -275,5 +275,6 @@ public class ListenerTrackerTests
         _tracker.SocketOpened("a");
         _tracker.SocketClosed("a");
         Assert.Equal(1, _tracker.Count);
+        Assert.Empty(_lost); // the streams belong to the one that is alive
     }
 }

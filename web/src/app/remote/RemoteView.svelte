@@ -11,7 +11,7 @@
   import { Screen, supportsVideo } from './screen';
   import TextInput from './TextInput.svelte';
 
-  type Phase = 'choosing' | 'connecting' | 'live' | 'lost' | 'ended';
+  type Phase = 'choosing' | 'connecting' | 'live' | 'lost' | 'ended' | 'offline';
 
   let stage: HTMLDivElement;
   let canvas: HTMLCanvasElement;
@@ -30,6 +30,8 @@
   let screen: Screen;
   let ticking = false;
   let nextRipple = 0;
+  /** Changes with every attempt and when the view is closed, so what arrives late from a previous one is ignored. */
+  let attempt = 0;
 
   const reasons: Record<CloseReason, TextKey> = {
     windowClosed: 'remoteClosed',
@@ -41,11 +43,16 @@
   };
 
   async function open(window: string | null) {
+    const mine = ++attempt;
     socket?.close();
+    socket = null;
     phase = 'connecting';
     viewport.reset();
     place();
     const jpeg = !(await supportsVideo());
+    if (mine !== attempt) {
+      return;
+    }
     socket = new RemoteSocket(
       { window, metered: app.metered, jpeg },
       {
@@ -59,6 +66,9 @@
         onPicture: (packet) => screen.show(packet),
         onLost: () => (phase = 'lost'),
         onEnded: (reason) => {
+          if (mine !== attempt) {
+            return;
+          }
           if (reason === 'noWindow') {
             void choose();
           } else {
@@ -71,10 +81,44 @@
   }
 
   async function choose() {
+    const mine = ++attempt;
     socket?.close();
     socket = null;
     phase = 'choosing';
-    windows = await listWindows();
+    const list = await readWindows();
+    if (mine === attempt) {
+      windows = list ?? [];
+      if (!list) {
+        phase = 'offline';
+      }
+    }
+  }
+
+  /** Null if the PC cannot be reached. */
+  async function readWindows(): Promise<WindowInfo[] | null> {
+    try {
+      return await listWindows();
+    } catch {
+      return null;
+    }
+  }
+
+  /** Goes straight to the remembered program, or else asks. */
+  async function begin() {
+    const mine = ++attempt;
+    phase = 'connecting';
+    const list = await readWindows();
+    if (mine !== attempt) {
+      return;
+    }
+    windows = list ?? [];
+    if (!list) {
+      phase = 'offline';
+    } else if (list.some((w) => w.selected)) {
+      await open(null);
+    } else {
+      phase = 'choosing';
+    }
   }
 
   /** Puts the canvas where the viewport says. */
@@ -177,12 +221,10 @@
       () => undefined,
     );
 
-    void listWindows().then((list) => {
-      windows = list;
-      return list.some((w) => w.selected) ? open(null) : choose();
-    });
+    void begin();
 
     return () => {
+      attempt++;
       resize.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       void wakeLock?.release();
@@ -212,6 +254,11 @@
       {:else}
         <p>{t('noWindows')}</p>
       {/each}
+    </div>
+  {:else if phase === 'offline'}
+    <div class="panel">
+      <p>{t('offlineTitle')}</p>
+      <button class="window" onclick={begin}>{t('retry')}</button>
     </div>
   {:else if phase === 'ended'}
     <div class="panel">

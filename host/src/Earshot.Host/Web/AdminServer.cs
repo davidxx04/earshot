@@ -226,7 +226,8 @@ public sealed class AdminServer : IAsyncDisposable
             _host.System.Startup.Set(false);
             done.Add("startup");
         }
-        if (await _host.Tailscale.RemoveRouteAsync())
+        var routeRemoved = await _host.Tailscale.RemoveRouteAsync(_host.PublicPort);
+        if (routeRemoved)
         {
             done.Add("route");
         }
@@ -236,7 +237,7 @@ public sealed class AdminServer : IAsyncDisposable
         done.Add("devices");
         _host.Config.Update(c => c.Setup.Completed = false);
         _logger.LogInformation("Setup undone: {Done}", string.Join(", ", done));
-        return Results.Json(new { done });
+        return Results.Json(new { done, routeRemoved });
     }
 
     private IResult SetStreaming(string state)

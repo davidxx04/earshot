@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using Earshot.Core.Config;
@@ -136,11 +137,12 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
         {
             await app.StartAsync();
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or SocketException)
         {
+            // In use, or reserved by Windows for something else.
             if (Error is null)
             {
-                Error = $"Port {_port} is in use by another program, so players cannot connect. Using the Windows media controls only.";
+                Error = $"Port {_port} is not available (another program uses it), so players cannot connect. Using the Windows media controls only.";
                 _logger.LogWarning("{Error}", Error);
                 Changed?.Invoke();
             }
@@ -259,7 +261,7 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
                     await socket.SendAsync(Encoding.UTF8.GetBytes(message), WebSocketMessageType.Text, true, CancellationToken.None);
                 }
             }
-            catch (Exception e) when (e is WebSocketException or ObjectDisposedException)
+            catch (Exception e) when (e is WebSocketException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
             {
                 // It just closed.
             }

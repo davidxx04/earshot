@@ -52,6 +52,11 @@ class EarshotApp {
   private optimisticLike = $state<Optimistic<boolean> | null>(null);
   private optimisticPlaying = $state<Optimistic<boolean> | null>(null);
   private engine!: AudioEngine;
+  private connectionType = network()?.type;
+  /** There is a new version of the app, waiting for a moment when nobody is listening. */
+  private reloadPending = false;
+  /** The music stopped because the user said so here, so there is nothing to explain. */
+  private stoppedHere = $state(false);
   private readonly socket = new StateSocket({
     onState: (state) => this.onState(state),
     onOnline: () => (this.online = true),
@@ -68,6 +73,8 @@ class EarshotApp {
     const actual = this.media?.state === 'playing';
     return this.optimisticPlaying && this.optimisticPlaying.until > this.now ? this.optimisticPlaying.value : actual;
   });
+
+  readonly lostConnection = $derived((this.state?.pausedByEarshot ?? false) && !this.stoppedHere);
 
   readonly liked = $derived.by(() => {
     const actual = this.media?.liked ?? false;
@@ -143,6 +150,7 @@ class EarshotApp {
   }
 
   listen(): void {
+    this.stoppedHere = false;
     this.engine.start(this.quality);
     this.socket.setListening(true);
     this.playWhenKnown = true;
@@ -150,10 +158,18 @@ class EarshotApp {
   }
 
   stopListening(): void {
+    this.stoppedHere = true;
     this.playWhenKnown = false;
     this.engine.stop();
     this.socket.setListening(false);
     clearMediaSession();
+    this.reloadIfIdle();
+  }
+
+  /** A new version is ready. Reloading would stop the music, so it waits until nobody is listening. */
+  onNewVersion(): void {
+    this.reloadPending = true;
+    this.reloadIfIdle();
   }
 
   /** The stream stays open in pause, so the lock screen controls survive and resuming is immediate. */
@@ -214,6 +230,7 @@ class EarshotApp {
     if ((history.state as { remote?: boolean } | null)?.remote) {
       history.back();
     }
+    this.reloadIfIdle();
   }
 
   setSetting(setting: QualitySetting): void {
@@ -303,8 +320,18 @@ class EarshotApp {
   private onNetworkChange(): void {
     this.metered = isMetered(network()?.type, network()?.saveData);
     this.applyQuality();
-    // From wifi to mobile data the old connection is dead, even if it does not know yet.
-    this.engine.reconnect();
+    // This event also comes with every change of speed. Only another kind of network means that the old connection is dead.
+    const type = network()?.type;
+    if (type !== this.connectionType) {
+      this.connectionType = type;
+      this.engine.reconnect();
+    }
+  }
+
+  private reloadIfIdle(): void {
+    if (this.reloadPending && !this.listening && !this.remoteOpen) {
+      location.reload();
+    }
   }
 
   private applyQuality(): void {
@@ -314,8 +341,8 @@ class EarshotApp {
   }
 
   private onUnpaired(): void {
+    this.stopListening();
     this.socket.stop();
-    this.engine.stop();
     this.remoteOpen = false;
     this.screen = 'pairing';
   }

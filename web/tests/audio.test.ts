@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Backoff } from '../src/lib/backoff';
 import { jumpToLive, StallDetector } from '../src/lib/liveBuffer';
 import { isMetered, isQualitySetting, QUALITIES, resolveQuality } from '../src/lib/quality';
+import { SilenceWatch } from '../src/lib/silence';
 import { Throughput } from '../src/lib/throughput';
 
 describe('Backoff', () => {
@@ -57,6 +58,30 @@ describe('StallDetector', () => {
     expect(stall.check(1, 7100)).toBe(false);
     expect(stall.check(1, 12_099)).toBe(false);
     expect(stall.check(1, 12_100)).toBe(true);
+  });
+});
+
+describe('SilenceWatch', () => {
+  it('notices a connection that hangs', () => {
+    const watch = new SilenceWatch(6000);
+    watch.heard(1000);
+    expect(watch.isDead(6999)).toBe(false);
+    expect(watch.isDead(7000)).toBe(true);
+  });
+
+  it('every byte gives it more time', () => {
+    const watch = new SilenceWatch(6000);
+    watch.heard(0);
+    watch.heard(5000);
+    expect(watch.isDead(10_999)).toBe(false);
+  });
+
+  it('without a connection there is nothing to notice', () => {
+    const watch = new SilenceWatch(6000);
+    expect(watch.isDead(99_999)).toBe(false);
+    watch.heard(0);
+    watch.stop();
+    expect(watch.isDead(99_999)).toBe(false);
   });
 });
 

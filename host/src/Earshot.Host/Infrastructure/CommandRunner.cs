@@ -102,7 +102,17 @@ public sealed class CommandRunner : ICommandRunner
         }
     }
 
-    public void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+    public void Open(string target)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            // There is no program for it.
+        }
+    }
 }
 
 /// <summary>Remembers what it was asked to run, and runs nothing. For tests and --safe.</summary>

@@ -66,10 +66,10 @@ export class TestHost {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  /** Opens the app already paired, through a one-time link as the QR would. */
-  async open(page: Page): Promise<void> {
+  /** Opens the app already paired, through a one-time link as the QR would. With `port`, through something in between. */
+  async open(page: Page, port = this.publicPort): Promise<void> {
     const link = await this.admin<{ url: string }>('POST', '/pairing/link');
-    await page.goto(link.url);
+    await page.goto(link.url.replace(`:${this.publicPort}/`, `:${port}/`));
     await expect(page.getByTestId('status')).toBeVisible();
   }
 

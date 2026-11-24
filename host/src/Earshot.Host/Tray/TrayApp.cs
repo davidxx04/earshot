@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
@@ -89,8 +88,8 @@ internal sealed class TrayApp : ApplicationContext
         _pause.Text = _host.Audio.Paused ? "Resume streaming" : "Pause streaming";
     }
 
-    private void OpenPanel(string page) =>
-        Process.Start(new ProcessStartInfo($"{_host.AdminUrl}{(page.Length > 0 ? $"&{page}" : "")}") { UseShellExecute = true })?.Dispose();
+    // With the real runner, because opening a page is harmless and it is also needed in safe mode.
+    private void OpenPanel(string page) => new CommandRunner().Open($"{_host.AdminUrl}{(page.Length > 0 ? $"&{page}" : "")}");
 
     private static Icon LoadIcon(string name)
     {

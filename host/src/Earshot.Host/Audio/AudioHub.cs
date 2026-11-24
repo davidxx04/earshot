@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Earshot.Core.Audio;
 using Earshot.Host.Infrastructure;
 using Microsoft.Extensions.Logging;
@@ -40,6 +39,9 @@ public sealed class AudioHub : IDisposable
         _lanes = AudioProfile.All.ToDictionary(p => p.Quality, p => new AudioLane(p, clock, logger));
         _timer = new Timer(_ => Tick(), null, TickMilliseconds, TickMilliseconds);
     }
+
+    /// <summary>Raised when something that the phones show changes.</summary>
+    public event Action? Changed;
 
     /// <summary>Problem to show to the user, or null.</summary>
     public string? Error { get; private set; }
@@ -91,36 +93,56 @@ public sealed class AudioHub : IDisposable
         try
         {
             var source = _source ?? StartSource();
-            foreach (var lane in active.Where(l => !l.HasEncoder(source.SampleRate)))
+            foreach (var lane in active.Where(l => l.ShouldStart(source.SampleRate)))
             {
                 var ffmpeg = _ffmpeg.Find() ?? throw new InvalidOperationException("FFmpeg is not installed");
                 lane.StartEncoder(ffmpeg, source.SampleRate);
             }
-            Error = null;
             _lastFailure = 0;
+            SetError(active.Select(l => l.Error).FirstOrDefault(e => e is not null));
         }
-        catch (Exception e) when (e is COMException or InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+        catch (Exception e)
         {
-            if (Error != e.Message)
-            {
-                _logger.LogError("Audio cannot start: {Message}", e.Message);
-            }
-            Error = e.Message;
+            // Drivers fail in many ways, and this also runs in a timer, where an exception would end the program.
+            SetError(e.Message);
             _lastFailure = _clock.GetTimestamp();
             StopSource();
         }
     }
 
+    private void SetError(string? error)
+    {
+        if (Error == error)
+        {
+            return;
+        }
+        Error = error;
+        if (error is not null)
+        {
+            _logger.LogError("Audio cannot start: {Message}", error);
+        }
+        Changed?.Invoke();
+    }
+
     private IAudioSource StartSource()
     {
         var source = _sources.Create();
-        _silence = new SilenceFiller(_clock, source.SampleRate);
         source.Data += pcm => OnAudio(source, pcm);
         source.Stopped += () => OnSourceStopped(source);
-        source.Start();
+        try
+        {
+            source.Start();
+        }
+        catch
+        {
+            Task.Run(source.Dispose);
+            throw;
+        }
         _source = source;
+        _silence = new SilenceFiller(_clock, source.SampleRate);
         SourceDescription = source.Description;
         IsLoopback = source.IsLoopback;
+        Changed?.Invoke();
         _logger.LogInformation("Audio source: {Description}, {Rate} Hz", source.Description, source.SampleRate);
         return source;
     }

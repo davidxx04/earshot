@@ -190,6 +190,7 @@ public sealed class AdminTests : IAsyncLifetime
     {
         UseTailscale(route: null);
         await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort);
+        UseTailscale(route: 443);
         _host.Startup.Set(true);
         var token = _host.PairDevice();
         _host.App.Output.Switch();
@@ -198,10 +199,38 @@ public sealed class AdminTests : IAsyncLifetime
         await PostAsync("/api/setup/undo");
 
         Assert.False(_host.Startup.IsEnabled);
-        Assert.Equal(["tailscale serve --https=443 off"], _host.Commands.Commands);
+        Assert.Equal(["tailscale serve --https=443 off"], _host.Commands.Commands.Where(c => !c.Contains("status")));
         Assert.Null(_host.App.Devices.Validate(token));
         Assert.Equal("speakers", _host.Output.GetDefaults()!.Multimedia);
         Assert.False(_host.App.Config.Read(c => c.Setup.ServeRouteCreated));
+    }
+
+    [Fact]
+    public async Task Undo_does_not_touch_a_route_that_now_leads_somewhere_else()
+    {
+        UseTailscale(route: 443, target: 3000);
+        _host.App.Config.Update(c => c.Setup.ServeRouteCreated = true);
+        Assert.True((await PostAsync("/api/setup/undo")).GetProperty("routeRemoved").GetBoolean());
+        Assert.DoesNotContain(_host.Commands.Commands, c => c.Contains("off"));
+    }
+
+    [Fact]
+    public async Task Undo_says_when_the_route_could_not_be_removed()
+    {
+        _host.App.Config.Update(c => c.Setup.ServeRouteCreated = true); // and Tailscale is not there
+        Assert.False((await PostAsync("/api/setup/undo")).GetProperty("routeRemoved").GetBoolean());
+        Assert.True(_host.App.Config.Read(c => c.Setup.ServeRouteCreated));
+    }
+
+    [Fact]
+    public async Task The_name_of_the_pc_is_remembered_while_tailscale_does_not_answer()
+    {
+        UseTailscale(route: 443);
+        await _host.App.Tailscale.ReadStatusAsync();
+        _host.Commands.Answer = _ => new CommandResult(-1, "failed to connect to local tailscaled");
+        await _host.App.Tailscale.ReadStatusAsync();
+        Assert.Equal("laptop.tail1234.ts.net", _host.App.Tailscale.DnsName);
+        Assert.False(_host.App.Tailscale.LastStatus.SignedIn);
     }
 
     [Fact]

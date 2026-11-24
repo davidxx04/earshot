@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './host';
+import { FlakyProxy } from './proxy';
 
 interface AudioState {
   time: number;
@@ -65,14 +66,43 @@ test('changes quality without stopping', async ({ page, host }) => {
   await page.getByTestId('listen').click();
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
   await page.waitForTimeout(3000);
+  const waits = await page.locator('audio').evaluateHandle((audio: HTMLAudioElement) => {
+    const counter = { waiting: 0 };
+    audio.addEventListener('waiting', () => counter.waiting++);
+    return counter;
+  });
   for (const quality of ['max', 'saver', 'high']) {
     const before = await readAudio(page);
     await choose(page, quality);
     await page.waitForTimeout(4000);
     const after = await readAudio(page);
     expect(after.error).toBeNull();
-    expect(after.time - before.time).toBeGreaterThan(3);
+    expect(after.time - before.time).toBeGreaterThan(3.5);
   }
+  expect((await waits.jsonValue()).waiting).toBe(0);
+});
+
+test('recovers when the signal is lost without anything failing', async ({ page, host }) => {
+  const proxy = await FlakyProxy.start(host.publicPort);
+  await host.open(page, proxy.port);
+  await page.getByTestId('listen').click();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
+  await page.waitForTimeout(2000);
+
+  proxy.loseSignal();
+  await expect(page.getByTestId('status')).not.toHaveAttribute('data-status', 'live', { timeout: 12_000 });
+  // Long enough for several attempts to be hanging.
+  await page.waitForTimeout(15_000);
+  proxy.recoverSignal();
+
+  const start = Date.now();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live', { timeout: 30_000 });
+  console.log(`back ${((Date.now() - start) / 1000).toFixed(1)} s after the signal`);
+  const before = await readAudio(page);
+  await page.waitForTimeout(2000);
+  expect((await readAudio(page)).time - before.time).toBeGreaterThan(1.5);
+  await page.close();
+  await proxy.stop();
 });
 
 test('connects again by itself when the network is lost', async ({ page, host, context }) => {

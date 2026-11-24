@@ -94,6 +94,7 @@ const en = {
   undo: 'Undo setup',
   undoConfirm: 'Undo the setup of Earshot on this PC?',
   undone: 'Done.',
+  routeLeft: 'The Tailscale route could not be removed. Try again with Tailscale running.',
 };
 
 export type AdminKey = keyof typeof en;
@@ -192,6 +193,7 @@ const es: Record<AdminKey, string> = {
   undo: 'Deshacer la configuración',
   undoConfirm: '¿Deshacer la configuración de Earshot en este PC?',
   undone: 'Hecho.',
+  routeLeft: 'No se ha podido quitar la ruta de Tailscale. Inténtalo otra vez con Tailscale en marcha.',
 };
 
 export function t(key: AdminKey, ...values: (string | number)[]): string {

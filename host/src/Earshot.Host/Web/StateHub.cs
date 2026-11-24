@@ -8,6 +8,7 @@ using Earshot.Core.Playback;
 using Earshot.Host.Audio;
 using Earshot.Host.Infrastructure;
 using Earshot.Host.Media;
+using Microsoft.Extensions.Logging;
 
 namespace Earshot.Host.Web;
 
@@ -43,12 +44,15 @@ public sealed class StateHub : IDisposable
     private readonly ListenerTracker _listeners;
     private readonly PlaybackCoordinator _playback;
     private readonly TimeProvider _clock;
+    private readonly ILogger<StateHub> _logger;
     private readonly Timer _timer;
     private int _pending;
 
     public StateHub(
-        IMediaController media, IMediaSessionList? sessions, AudioHub audio, ListenerTracker listeners, PlaybackCoordinator playback, TimeProvider clock)
+        IMediaController media, IMediaSessionList? sessions, AudioHub audio, ListenerTracker listeners, PlaybackCoordinator playback, TimeProvider clock,
+        ILogger<StateHub> logger)
     {
+        _logger = logger;
         _media = media;
         _sessions = sessions;
         _audio = audio;
@@ -135,10 +139,18 @@ public sealed class StateHub : IDisposable
     private void Push()
     {
         Interlocked.Exchange(ref _pending, 0);
-        var state = Serialize();
-        foreach (var client in _clients.Values)
+        try
         {
-            client.Writer.TryWrite(state);
+            var state = Serialize();
+            foreach (var client in _clients.Values)
+            {
+                client.Writer.TryWrite(state);
+            }
+        }
+        catch (Exception e)
+        {
+            // An exception in a timer would end the program.
+            _logger.LogError(e, "The state cannot be read");
         }
     }
 

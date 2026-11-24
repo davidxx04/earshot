@@ -2,6 +2,7 @@ import { clientId } from '../lib/api';
 import { Backoff } from '../lib/backoff';
 import { jumpToLive, StallDetector } from '../lib/liveBuffer';
 import { QUALITIES, type QualityName } from '../lib/quality';
+import { SilenceWatch } from '../lib/silence';
 import { Throughput } from '../lib/throughput';
 
 export type EngineStatus = 'idle' | 'connecting' | 'playing' | 'reconnecting';
@@ -15,6 +16,9 @@ export interface EngineEvents {
 }
 
 const TICK_MS = 1000;
+
+/** The PC sends audio all the time, also in silence, so this long without any means that the connection is dead. */
+const SILENCE_MS = 6000;
 
 /** Seconds of already played audio to keep. */
 const KEEP_BEHIND = 10;
@@ -38,6 +42,8 @@ export class AudioEngine {
   private wake: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private selfPaused = false;
+  private connected = false;
+  private readonly silence = new SilenceWatch(SILENCE_MS);
   private readonly stall = new StallDetector();
   private readonly throughput = new Throughput();
 
@@ -129,11 +135,12 @@ export class AudioEngine {
     const backoff = new Backoff();
     while (generation === this.generation) {
       try {
-        await this.prepareBuffer();
         await this.download(generation, backoff);
       } catch {
         // Any problem is treated the same way: connect again.
       }
+      this.connected = false;
+      this.silence.stop();
       if (generation !== this.generation) {
         return;
       }
@@ -145,6 +152,7 @@ export class AudioEngine {
   private async download(generation: number, backoff: Backoff): Promise<void> {
     const request = new AbortController();
     this.request = request;
+    this.silence.heard(performance.now());
     const response = await fetch(`/api/stream?quality=${this.quality}&client=${clientId}`, {
       signal: request.signal,
       cache: 'no-store',
@@ -155,6 +163,9 @@ export class AudioEngine {
     if (!response.ok || !response.body) {
       throw new Error(`stream: ${response.status}`);
     }
+    // Only now, so what was buffered keeps playing while the connection is made.
+    await this.prepareBuffer();
+    this.connected = true;
     this.stall.reset(performance.now());
     const reader = response.body.getReader();
     for (;;) {
@@ -163,6 +174,7 @@ export class AudioEngine {
         return;
       }
       backoff.reset();
+      this.silence.heard(performance.now());
       this.throughput.add(value.length, performance.now());
       await this.append(value);
       if (this.status === 'reconnecting' && !this.audio.paused && this.bufferSeconds > 0.2) {
@@ -227,8 +239,13 @@ export class AudioEngine {
 
   private tick(): void {
     const now = performance.now();
+    if (this.silence.isDead(now)) {
+      // It is waiting for something that is not coming. Let the retry with backoff do its work.
+      this.silence.stop();
+      this.request?.abort();
+    }
     if (!this.audio.paused) {
-      if (this.status !== 'reconnecting' && this.stall.check(this.audio.currentTime, now)) {
+      if (this.connected && this.stall.check(this.audio.currentTime, now)) {
         this.stall.reset(now);
         this.reconnect();
       }

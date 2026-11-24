@@ -8,6 +8,11 @@ namespace Earshot.Host.Audio;
 /// <summary>One quality: its encoder and the listeners that share it.</summary>
 internal sealed class AudioLane(AudioProfile profile, TimeProvider clock, ILogger logger) : IDisposable
 {
+    /// <summary>An encoder that ends before this has failed, and is not started again at once.</summary>
+    private static readonly TimeSpan HealthyLife = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(10);
+
     /// <summary>PCM blocks waiting for the encoder.</summary>
     private const int EncoderQueue = 200;
 
@@ -22,6 +27,8 @@ internal sealed class AudioLane(AudioProfile profile, TimeProvider clock, ILogge
     private int _encoderRate;
     private byte[]? _header;
     private long _lastUsed;
+    private long _encoderStarted;
+    private int _failures;
 
     public AudioSubscription Subscribe()
     {
@@ -50,11 +57,33 @@ internal sealed class AudioLane(AudioProfile profile, TimeProvider clock, ILogge
         }
     }
 
-    public bool HasEncoder(int sampleRate)
+    /// <summary>Problem to show to the user, or null.</summary>
+    public string? Error
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _failures >= 2 ? $"FFmpeg cannot encode the {profile.Name} quality" : null;
+            }
+        }
+    }
+
+    /// <summary>True if it needs an encoder for that sample rate, and it is not too soon after a failure.</summary>
+    public bool ShouldStart(int sampleRate)
     {
         lock (_lock)
         {
-            return _encoder is not null && _encoderRate == sampleRate;
+            if (_encoder is not null && clock.GetElapsedTime(_encoderStarted) > HealthyLife)
+            {
+                _failures = 0;
+            }
+            if (_encoder is not null && _encoderRate == sampleRate)
+            {
+                return false;
+            }
+            var delay = _failures == 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_failures, 10)));
+            return clock.GetElapsedTime(_encoderStarted) >= (delay < MaxRetryDelay ? delay : MaxRetryDelay);
         }
     }
 
@@ -63,6 +92,7 @@ internal sealed class AudioLane(AudioProfile profile, TimeProvider clock, ILogge
         lock (_lock)
         {
             StopEncoder();
+            _encoderStarted = clock.GetTimestamp();
             // The splitter also identifies the encoder, to ignore what arrives late from a previous one.
             var splitter = _splitter = new Fmp4Splitter();
             _encoder = new FfmpegProcess(
@@ -144,7 +174,8 @@ internal sealed class AudioLane(AudioProfile profile, TimeProvider clock, ILogge
             if (splitter == _splitter)
             {
                 logger.LogWarning("Encoder ended unexpectedly: {Quality}", profile.Name);
-                StopEncoder(); // AudioHub starts another one in its next tick
+                _failures = clock.GetElapsedTime(_encoderStarted) < HealthyLife ? _failures + 1 : 1;
+                StopEncoder(); // AudioHub starts another one when it is time
             }
         }
     }

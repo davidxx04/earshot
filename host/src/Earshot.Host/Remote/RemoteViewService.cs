@@ -52,7 +52,7 @@ public sealed class RemoteViewService : IDisposable
 
     public IReadOnlyList<WindowInfo> ListWindows() => _windows.List();
 
-    public void Map(WebApplication app, Func<HttpContext, CancellationTokenSource> stopToken)
+    public void Map(WebApplication app, Func<HttpContext, ConnectionLifetime> createLifetime)
     {
         app.MapGet("/api/remote/windows", () =>
         {
@@ -77,8 +77,8 @@ public sealed class RemoteViewService : IDisposable
                 return;
             }
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
-            using var stop = stopToken(context);
-            await ServeAsync(socket, stop.Token);
+            using var lifetime = createLifetime(context);
+            await ServeAsync(socket, lifetime.Token);
         });
     }
 

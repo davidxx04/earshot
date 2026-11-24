@@ -145,6 +145,34 @@ public sealed class PublicPortTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Revoking_works_after_other_connections_of_the_phone_have_ended()
+    {
+        var token = _host.PairDevice();
+        for (var i = 0; i < 3; i++)
+        {
+            var closed = await _host.OpenSocketAsync("/api/ws?client=old", token);
+            await closed.ReceiveTextAsync();
+            await closed.Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
+            closed.Dispose();
+        }
+        using var alive = await _host.OpenSocketAsync("/api/ws?client=new", token);
+        await alive.ReceiveTextAsync();
+        _host.PairDevice();
+
+        _host.App.Devices.RevokeAll();
+
+        Assert.Empty(_host.App.Devices.List());
+        await TestHost.EventuallyAsync(() => _host.App.Listeners.Count == 0, "no listeners");
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+        {
+            while (await alive.ReceiveTextAsync() is not null)
+            {
+            }
+            throw new WebSocketException("closed");
+        });
+    }
+
+    [Fact]
     public async Task There_is_no_cors()
     {
         using var phone = _host.CreatePhone();

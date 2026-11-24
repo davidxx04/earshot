@@ -5,22 +5,23 @@ using NAudio.CoreAudioApi;
 
 namespace Earshot.Host.Audio;
 
-/// <summary>Changes the default audio output of Windows.</summary>
+/// <summary>Reads and changes the default audio output of Windows. It decides nothing: see <see cref="OutputSwitchService"/>.</summary>
 public interface IAudioOutputSwitcher
 {
-    /// <summary>True if the virtual cable is installed.</summary>
-    bool HasCable { get; }
+    /// <summary>Id of the virtual cable, or null if it is not installed.</summary>
+    string? CableId { get; }
 
     /// <summary>Default devices right now, or null if they cannot be read.</summary>
     SavedOutput? GetDefaults();
 
-    /// <summary>True if the virtual cable is the default output.</summary>
-    bool IsCableDefault();
+    /// <summary>Changes the default devices. The roles that are null are left alone.</summary>
+    void SetDefaults(SavedOutput output);
 
-    /// <summary>Makes the virtual cable the default output, at full volume and not muted.</summary>
-    void SwitchToCable();
+    /// <summary>Leaves the cable at full volume and not muted.</summary>
+    void PrepareCable();
 
-    void Restore(SavedOutput output);
+    /// <summary>Id of some output that works and is not the cable, or null if there is none.</summary>
+    string? FindOther();
 }
 
 /// <summary>
@@ -29,68 +30,58 @@ public interface IAudioOutputSwitcher
 /// </summary>
 public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : IAudioOutputSwitcher
 {
-    private static readonly Role[] Roles = [Role.Console, Role.Multimedia, Role.Communications];
-
-    public bool HasCable
+    public string? CableId
     {
         get
         {
             using var devices = new MMDeviceEnumerator();
-            return FindCable(devices) is not null;
+            return Outputs(devices).FirstOrDefault(IsCable)?.ID;
         }
     }
 
     public SavedOutput? GetDefaults()
     {
         using var devices = new MMDeviceEnumerator();
-        var ids = Roles.Select(role => DefaultId(devices, role)).ToArray();
-        return ids.All(id => id is null) ? null : new SavedOutput(ids[0], ids[1], ids[2]);
+        var output = new SavedOutput(DefaultId(devices, Role.Console), DefaultId(devices, Role.Multimedia), DefaultId(devices, Role.Communications));
+        return output is { Console: null, Multimedia: null, Communications: null } ? null : output;
     }
 
-    public bool IsCableDefault()
+    public void SetDefaults(SavedOutput output)
+    {
+        SetDefault(output.Console, Role.Console);
+        SetDefault(output.Multimedia, Role.Multimedia);
+        SetDefault(output.Communications, Role.Communications);
+    }
+
+    public void PrepareCable()
     {
         using var devices = new MMDeviceEnumerator();
-        return FindCable(devices) is { } cable && DefaultId(devices, Role.Multimedia) == cable.ID;
+        if (Outputs(devices).FirstOrDefault(IsCable) is { } cable)
+        {
+            cable.AudioEndpointVolume.Mute = false;
+            cable.AudioEndpointVolume.MasterVolumeLevelScalar = 1f;
+        }
     }
 
-    public void SwitchToCable()
+    public string? FindOther()
     {
         using var devices = new MMDeviceEnumerator();
-        if (FindCable(devices) is not { } cable)
-        {
-            return;
-        }
-        cable.AudioEndpointVolume.Mute = false;
-        cable.AudioEndpointVolume.MasterVolumeLevelScalar = 1f;
-        foreach (var role in Roles)
-        {
-            SetDefault(cable.ID, role);
-        }
-        logger.LogInformation("Default output: {Device}", cable.FriendlyName);
+        return Outputs(devices).FirstOrDefault(d => !IsCable(d))?.ID;
     }
 
-    public void Restore(SavedOutput output)
-    {
-        string?[] ids = [output.Console, output.Multimedia, output.Communications];
-        for (var i = 0; i < Roles.Length; i++)
-        {
-            if (ids[i] is { } id)
-            {
-                SetDefault(id, Roles[i]);
-            }
-        }
-        logger.LogInformation("Default output restored");
-    }
+    private static IEnumerable<MMDevice> Outputs(MMDeviceEnumerator devices) => devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
 
-    private static MMDevice? FindCable(MMDeviceEnumerator devices) =>
-        devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active)
-            .FirstOrDefault(d => d.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase));
+    private static bool IsCable(MMDevice device) => device.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase);
 
     private static string? DefaultId(MMDeviceEnumerator devices, Role role) =>
         devices.HasDefaultAudioEndpoint(DataFlow.Render, role) ? devices.GetDefaultAudioEndpoint(DataFlow.Render, role).ID : null;
 
-    private void SetDefault(string deviceId, Role role)
+    private void SetDefault(string? deviceId, Role role)
     {
+        if (deviceId is null)
+        {
+            return;
+        }
         var policy = (IPolicyConfig)new PolicyConfigClient();
         var result = policy.SetDefaultEndpoint(deviceId, role);
         if (result != 0)
@@ -125,29 +116,49 @@ public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : I
 /// <summary>Does nothing to the system. For tests and --safe.</summary>
 public sealed class FakeAudioOutputSwitcher : IAudioOutputSwitcher
 {
-    private static readonly SavedOutput Speakers = new("speakers", "speakers", "headset");
-    private static readonly SavedOutput Cable = new("cable", "cable", "cable");
+    private const string Cable = "cable";
 
-    public SavedOutput Output { get; private set; } = Speakers;
+    private readonly Lock _lock = new();
+
+    public SavedOutput Output { get; set; } = new("speakers", "speakers", "headset");
 
     /// <summary>What was done, in order.</summary>
     public List<string> Log { get; } = [];
 
     public bool HasCable { get; set; } = true;
 
+    /// <summary>Devices that are not connected any more. Windows refuses to use them.</summary>
+    public HashSet<string> Missing { get; } = [];
+
+    /// <summary>Thrown by the next change, to see what happens when Windows fails.</summary>
+    public Exception? Failure { get; set; }
+
+    public string? CableId => HasCable ? Cable : null;
+
+    public bool IsCableDefault => Output.Multimedia == Cable;
+
     public SavedOutput? GetDefaults() => Output;
 
-    public bool IsCableDefault() => Output == Cable;
-
-    public void SwitchToCable()
+    public void SetDefaults(SavedOutput output)
     {
-        Output = Cable;
-        Log.Add("switch");
+        lock (_lock)
+        {
+            if (Failure is { } failure)
+            {
+                Failure = null;
+                throw failure;
+            }
+            Output = new SavedOutput(
+                Pick(output.Console, Output.Console), Pick(output.Multimedia, Output.Multimedia), Pick(output.Communications, Output.Communications));
+            Log.Add(output.Multimedia == Cable ? "switch" : "restore");
+        }
     }
 
-    public void Restore(SavedOutput output)
+    public void PrepareCable()
     {
-        Output = output;
-        Log.Add("restore");
     }
+
+    public string? FindOther() => "other";
+
+    private string? Pick(string? wanted, string? current) => wanted is null || Missing.Contains(wanted) ? current : wanted;
 }

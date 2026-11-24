@@ -5,9 +5,10 @@ import './app.css';
 import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.svelte';
+import { app } from './store.svelte';
 import { language } from '../lib/i18n';
 
 document.documentElement.lang = language;
-registerSW({ immediate: true });
+registerSW({ immediate: true, onNeedReload: () => app.onNewVersion() });
 
 mount(App, { target: document.getElementById('app')! });

@@ -9,6 +9,7 @@
   let windows = $state<{ processName: string; title: string }[]>([]);
   let saved = $state(false);
   let undone = $state(false);
+  let routeLeft = $state(false);
   let remoteStep = $state<SetupStep | null>(null);
 
   async function save() {
@@ -33,7 +34,7 @@
 
   async function undo() {
     if (confirm(t('undoConfirm'))) {
-      await call('POST', '/setup/undo');
+      routeLeft = !(await call<{ routeRemoved: boolean }>('POST', '/setup/undo')).routeRemoved;
       config = await call<Config>('GET', '/config');
       undone = true;
       await refresh();
@@ -118,7 +119,7 @@
       <p class="muted">{t('undoHint')}</p>
       <div class="row">
         <button class="danger" data-testid="undo" onclick={undo}>{t('undo')}</button>
-        {#if undone}<span data-testid="undone">{t('undone')}</span>{/if}
+        {#if undone}<span data-testid="undone">{t('undone')} {routeLeft ? t('routeLeft') : ''}</span>{/if}
       </div>
     </section>
   </div>

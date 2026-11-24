@@ -157,3 +157,29 @@ the assistant continues. Each step looks at the real state, so nothing has to be
 
 ### Installing the cable
 Windows often makes a new device the default one. The assistant saves the outputs before and puts them back after.
+
+## M6 and M7
+
+### MCP without its own state
+`Earshot.exe mcp` asks the running host for everything through the admin API, so there is only one place that knows what is playing.
+
+### Connections that hang
+- **Finding (review):** inside a VPN without signal nothing fails. What was open goes silent, and new connections wait for minutes.
+- **Decision:** the PC always has something to say (audio all the time, a ping every 4–5 s on the WebSockets), so silence means dead: 6 s for the
+  audio, 12 s for the state, 10 s for the remote view. Tested with a proxy that goes silent.
+
+### Errors at the edges
+Drivers, COM, WinRT and other programs fail in many ways, so the code that talks to them catches any exception, shows or logs it, and goes on:
+the audio hub, the presence actions, the output switch, the media session and the closing of each piece. Everywhere else only the
+expected exceptions are caught.
+
+### Stopping by hand
+20 s after "Stop listening" the player is paused and the output restored, like after losing the connection, so the music does not jump to the
+speakers. The phone that stopped does not show "the connection was lost".
+
+### Updates of the app
+The service worker updates by itself, but the page only reloads when nobody is listening and the remote view is closed.
+
+### Not tested automatically
+Covers that fail, ports reserved by Windows, the reload after an update and the closing of the remote view at the wrong moment were fixed and
+read by hand: provoking them in a test would need more machinery than the fix.

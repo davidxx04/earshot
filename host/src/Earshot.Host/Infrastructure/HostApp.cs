@@ -70,8 +70,9 @@ public sealed class HostApp : IAsyncDisposable
         Media = new MediaRouter(controllers);
 
         Playback = new PlaybackCoordinator(Listeners, Media, Output, Config, Clock, Loggers.CreateLogger<PlaybackCoordinator>());
-        State = new StateHub(Media, MediaSessions, Audio, Listeners, Playback, Clock);
+        State = new StateHub(Media, MediaSessions, Audio, Listeners, Playback, Clock, Loggers.CreateLogger<StateHub>());
         RemoteView = new RemoteViewService(this, _power);
+        Audio.Changed += State.Notify;
         State.IsRemoteViewActive = () => RemoteView.IsActive;
         RemoteView.ActiveChanged += State.Notify;
 
@@ -140,23 +141,42 @@ public sealed class HostApp : IAsyncDisposable
         {
             return;
         }
-        await _tailscaleRefresh.DisposeAsync();
-        RemoteView.Dispose();
-        await _public.DisposeAsync();
-        await _admin.DisposeAsync();
-        await Playback.DisposeAsync(); // restores the audio output
-        Output.Restore();
-        Audio.Dispose();
+        // Every piece is closed even if another one fails: the PC must never be left on the silent cable.
+        await CloseAsync(_tailscaleRefresh.DisposeAsync);
+        await CloseAsync(RemoteView.Dispose);
+        await CloseAsync(_public.DisposeAsync);
+        await CloseAsync(_admin.DisposeAsync);
+        await CloseAsync(Playback.DisposeAsync);
+        await CloseAsync(Output.Restore);
+        await CloseAsync(Audio.Dispose);
         if (_bridge is not null)
         {
-            await _bridge.DisposeAsync();
+            await CloseAsync(_bridge.DisposeAsync);
         }
-        _systemMedia?.Dispose();
-        State.Dispose();
-        Covers.Dispose();
-        _power.Dispose();
+        await CloseAsync(() => _systemMedia?.Dispose());
+        await CloseAsync(State.Dispose);
+        await CloseAsync(Covers.Dispose);
+        await CloseAsync(_power.Dispose);
         Loggers.Dispose();
         _log.Dispose();
+    }
+
+    private Task CloseAsync(Action close) => CloseAsync(() =>
+    {
+        close();
+        return ValueTask.CompletedTask;
+    });
+
+    private async Task CloseAsync(Func<ValueTask> close)
+    {
+        try
+        {
+            await close();
+        }
+        catch (Exception e)
+        {
+            Loggers.CreateLogger<HostApp>().LogError(e, "Error while closing");
+        }
     }
 
     private async Task RefreshTailscaleAsync()

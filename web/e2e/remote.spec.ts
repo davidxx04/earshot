@@ -1,5 +1,6 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, test } from './host';
+import { FlakyProxy } from './proxy';
 import { TestWindow } from './testWindow';
 
 // These tests move the mouse and write for real, but only inside of a window of their own: the host refuses to see any other.
@@ -227,12 +228,14 @@ test('touching outside of the window does nothing', async ({ page, host }) => {
 test('sends nothing while the window does not change', async ({ page, host }) => {
   await host.open(page);
   await openRemote(page);
-  await page.waitForTimeout(2500); // the cursor of the text box may still be blinking
-  await tap(page, target.point('button'));
-  await page.waitForTimeout(2000);
-  const before = await frames(page);
-  await page.waitForTimeout(3000);
-  expect((await frames(page)) - before).toBeLessThanOrEqual(2);
+  await tap(page, target.point('button')); // takes the focus out of the text box, whose cursor blinks
+  // Windows itself can still change something (the color of a button that is not under the mouse any more, for example).
+  // After that, not a single picture.
+  await expect(async () => {
+    const before = await frames(page);
+    await page.waitForTimeout(3000);
+    expect((await frames(page)) - before).toBe(0);
+  }).toPass({ timeout: 25_000 });
 
   await target.do('red');
   await expect.poll(async () => (await color(page, target.point('pad')))[0]).toBeGreaterThan(200);
@@ -325,6 +328,20 @@ test('only one phone at a time', async ({ page, host, browser }) => {
   await waitLive(other);
   await expect(page.getByTestId('remote-ended')).toHaveText('Another device opened the remote view.');
   await other.close();
+});
+
+test('recovers when the signal is lost without anything failing', async ({ page, host }) => {
+  const proxy = await FlakyProxy.start(host.publicPort);
+  await host.open(page, proxy.port);
+  await openRemote(page);
+  proxy.loseSignal();
+  await expect(page.getByTestId('remote-view')).toHaveAttribute('data-phase', 'lost', { timeout: 20_000 });
+  proxy.recoverSignal();
+  await expect(page.getByTestId('remote-view')).toHaveAttribute('data-phase', 'live', { timeout: 30_000 });
+  await tap(page, target.point('button'));
+  await expect.poll(() => target.events('button').length).toBe(1);
+  await page.close();
+  await proxy.stop();
 });
 
 test('the back button closes it', async ({ page, host }) => {

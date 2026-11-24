@@ -20,7 +20,7 @@
     if (app.state?.audio.streamingPaused) {
       return t('streamingPaused');
     }
-    if (app.state?.pausedByEarshot) {
+    if (app.lostConnection) {
       return t('pausedByConnection');
     }
     return null;

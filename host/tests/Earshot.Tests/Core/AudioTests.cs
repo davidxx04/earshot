@@ -91,6 +91,16 @@ public class SilenceFillerTests
     }
 
     [Fact]
+    public void After_the_pc_has_been_asleep_it_does_not_fill_the_whole_night()
+    {
+        var filler = new SilenceFiller(_clock, Rate);
+        _clock.Advance(TimeSpan.FromHours(9));
+        Assert.InRange(filler.BytesOfSilenceNeeded() / 4.0 / Rate, 0.5, 1);
+        _clock.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.InRange(filler.BytesOfSilenceNeeded() / 4.0 / Rate, 0, 0.2);
+    }
+
+    [Fact]
     public void Always_writes_whole_samples()
     {
         var filler = new SilenceFiller(_clock, 44100);

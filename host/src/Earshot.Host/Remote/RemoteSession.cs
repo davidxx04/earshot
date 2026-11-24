@@ -32,6 +32,8 @@ internal sealed class RemoteSession : IDisposable
     private const int MaxCaptureAttempts = 4;
 
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(4);
+    private static readonly byte[] Ping = Encoding.UTF8.GetBytes("""{"type":"ping"}""");
 
     /// <summary>The encoder is never restarted more often than this, whatever the phone asks.</summary>
     private static readonly TimeSpan MinEncoderLife = TimeSpan.FromMilliseconds(500);
@@ -193,7 +195,7 @@ internal sealed class RemoteSession : IDisposable
         {
             // Closed.
         }
-        catch (Exception e) when (e is COMException or ArgumentException or InvalidOperationException or SharpGen.Runtime.SharpGenException)
+        catch (Exception e)
         {
             _logger.LogError(e, "The window cannot be captured");
             Close("noCapture");
@@ -352,15 +354,29 @@ internal sealed class RemoteSession : IDisposable
     {
         try
         {
-            await foreach (var (type, data) in _outgoing.Reader.ReadAllAsync())
+            while (await NextAsync() is { } message)
             {
-                await _socket.SendAsync(data, type, true, CancellationToken.None);
+                await _socket.SendAsync(message.Data, message.Type, true, CancellationToken.None);
             }
         }
         catch (Exception e) when (e is WebSocketException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
         {
             await _stop.CancelAsync();
         }
+    }
+
+    /// <summary>
+    /// The next message, or a ping if there is nothing to say for a while, so the phone can tell a window that does not change
+    /// from a dead connection. Null at the end.
+    /// </summary>
+    private async Task<(WebSocketMessageType Type, byte[] Data)?> NextAsync()
+    {
+        var waiting = _outgoing.Reader.WaitToReadAsync().AsTask();
+        if (await Task.WhenAny(waiting, Task.Delay(PingInterval)) != waiting)
+        {
+            return (WebSocketMessageType.Text, Ping);
+        }
+        return await waiting && _outgoing.Reader.TryRead(out var message) ? message : null;
     }
 
     private static byte[] ToJpeg(CapturedImage image)

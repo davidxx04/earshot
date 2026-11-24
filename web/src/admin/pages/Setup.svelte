@@ -8,6 +8,8 @@
   let steps = $state<SetupStep[]>([]);
   let running = $state(false);
   let showPlan = $state(false);
+  /** The user pressed the button in this visit, so when everything is ready the QR comes next by itself. */
+  let installing = false;
 
   const allDone = $derived(steps.length > 0 && steps.every((s) => s.state === 'done'));
 
@@ -24,6 +26,12 @@
     const setup = await call<{ running: boolean; steps: SetupStep[] }>('GET', '/setup');
     steps = setup.steps;
     running = setup.running;
+    if (installing && !running) {
+      installing = false;
+      if (allDone) {
+        await finish();
+      }
+    }
   }
 
   async function check() {
@@ -32,7 +40,7 @@
   }
 
   async function run(step: string | null) {
-    running = true;
+    running = installing = true;
     await call('POST', '/setup/run', { step });
     await load();
   }

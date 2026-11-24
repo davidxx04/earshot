@@ -1,0 +1,122 @@
+# How it works
+
+A plain explanation of every piece and of the path the data follows. Start here before reading the code.
+
+## The two halves
+
+- **The host** is one program on the PC (`Earshot.exe`). It captures, encodes, controls, and serves web pages.
+- **The phone app** is a web page that the host itself serves (a PWA). The phone installs nothing else, and does nothing heavy.
+
+They talk over three kinds of connection: plain HTTP requests (orders, covers, pairing), one HTTP response that never ends (the
+audio), and two WebSockets (the state of the player, and the remote view).
+
+## Getting from the street to the PC
+
+The host only listens on `127.0.0.1`, which is the PC itself. Tailscale joins your own devices in a private network, and
+`tailscale serve` puts an HTTPS address in front of the host *inside that network*. The phone opens that address. Nothing is
+open to the internet.
+
+A consequence worth remembering: requests that come from the phone reach the host **from 127.0.0.1**, because Tailscale
+forwards them. So "it comes from localhost" proves nothing, and every request is checked. It is also why the settings panel lives on
+a different port, which Tailscale is never pointed at.
+
+## The audio path
+
+```
+app → "CABLE Input" (default output) → "CABLE Output" → WASAPI capture → 16-bit PCM
+    → FFmpeg (one per quality in use) → fragmented MP4 → HTTP → fetch → Media Source Extensions → <audio>
+```
+
+1. **The virtual cable** is a fake sound card: what goes in one end comes out of the other as if it were a microphone. While
+   somebody listens, the host makes it the default output of Windows, so the apps play there and the speakers stay silent. It
+   saves the previous output first, and puts it back when nobody listens (`OutputSwitchService`).
+2. **Capture** (`AudioSources.cs`). If there is no cable, it records whatever the default output plays.
+3. **Silence filler** (`SilenceFiller`). Windows delivers *nothing* when nothing plays, and a stream with no data stalls the
+   phone. This adds exactly the silence that is missing so that time always advances.
+4. **Encoders** (`AudioHub`, `AudioLane`). One FFmpeg per quality, shared by all its listeners. Its output is cut into fragments
+   of 0.4 s (`Fmp4Splitter`), and each listener has its own queue. A new one gets the header and the last two seconds at once, so
+   its buffer starts full.
+5. **The phone** (`audioEngine.ts`) reads the stream with `fetch` and feeds it to Media Source Extensions. This gives full control
+   of the buffer: jump to live when it is late, join a new connection with the old one without a gap, and change quality without
+   stopping.
+
+Why not just `<audio src="...">`? Because Chromium reads in large blocks, and silence compresses so well that a block never
+fills: the player would stop. It was measured; see DECISIONS.md.
+
+## Now playing
+
+`IMediaController` is the interface of "something that knows what is playing and can control it". There are two real ones:
+
+- **Player bridge** (`PlayerBridge`): a small WebSocket server that speaks WebNowPlaying, a public protocol many players already
+  have an integration for. It is the only one that offers likes.
+- **Windows media controls** (`SystemMediaController`): what any app publishes in Windows. It is the fallback.
+
+`MediaRouter` picks: if a player is connected to the bridge, the bridge is in charge. The result is a `MediaSnapshot`, the
+same for everybody, with a list of what can be done (`MediaCapabilities`). The phone hides the rest.
+
+Every change is pushed to the phones by `StateHub` over a WebSocket. Orders go the other way as `POST /api/media/next` and so on.
+
+**Likes feel instant** because the phone shows the heart at once and corrects it later if the player says otherwise
+(`store.svelte.ts`, "optimistic").
+
+**The lock screen** works through the Media Session API. When you pause, the player of the PC pauses but the stream stays open with
+silence, so Android keeps showing the controls and resuming is immediate.
+
+## What happens when the signal is lost
+
+`PresenceMachine` is a small state machine with no Windows code at all, so it is tested with a fake clock:
+
+1. Somebody listens → switch the output to the cable.
+2. Nobody listens for 20 s and the player was playing → pause it and remember "I paused it", then put the output back.
+3. Somebody comes back within 6 h → switch the output **first**, then resume. If the user paused it, it stays paused.
+
+How does the host know that the phone is gone? A phone that loses its signal closes nothing. The WebSocket has protocol-level
+pings every 5 s that the browser answers by itself; if one is not answered in 10 s, the phone is gone, and its audio stream is closed
+too (`ListenerTracker`, `StateHub`).
+
+## The remote view
+
+```
+window → Windows.Graphics.Capture → crop to the client area → FFmpeg H.264 → FLV → Annex B → WebSocket → WebCodecs → canvas
+finger → gesture recognizer → WebSocket → checks → SendInput → window
+```
+
+- **Nothing runs until it is opened.** Opening it wakes the display (a window is not drawn while it is off), brings the window to the
+  front and starts capturing.
+- Windows only delivers a frame **when the window changes**. The phone acknowledges the pictures it receives, and the host keeps at
+  most four on their way (`FrameGate`), so a slow network lowers the frame rate instead of adding delay.
+- FFmpeg writes **FLV** only because its packets say how long they are, so a picture can be sent as soon as it is ready
+  (`FlvReader`). The phone decodes it with WebCodecs, or receives JPEG pictures if the browser has no WebCodecs.
+- **Gestures** (`gestures.ts`): two fingers move the view; one finger uses the window. A tap waits 250 ms to see if it becomes a
+  double tap.
+- **Coordinates** travel as numbers from 0 to 1 over the content of the window (`Viewport` on the phone, `CoordinateMapper` on the
+  PC). The process is "per-monitor DPI aware", so Windows gives real pixels and no scale factor is needed.
+- **Safety** (`InputInjector`): before every click, the point must be inside the window, the window must be in front, and that pixel
+  must really belong to it.
+
+## Pairing
+
+The panel shows a QR with a one-time token after the `#`, which browsers never send to a server. The app reads it, exchanges it for a
+permanent cookie, and removes it from the address. The PC stores only the hash of the cookie.
+
+## The assistant
+
+Each thing that has to be in place is an `ISetupStep`: it can *check*, *explain* what it would do, and *run*. "Install everything"
+is just running them in order (`SetupRunner`). Since they only look at the real state, it can be run again at any time, and it
+continues by itself after a restart. The dry run only checks and explains.
+
+## Everything dangerous is in one place
+
+`SystemServices` holds every object that can change something outside of Earshot: the audio output, the power state, the start with
+Windows, other programs. `--safe` and the tests replace all of them with fakes, so nothing on the PC can change.
+
+## Where to find things
+
+| If you want to change... | Look at |
+|---|---|
+| A rule or a calculation | `host/src/Earshot.Core` (and its test in `host/tests/Earshot.Tests/Core`) |
+| Something about Windows | `host/src/Earshot.Host/{Audio,Media,Remote,Power}` |
+| The API or who can enter | `host/src/Earshot.Host/Web` |
+| What the phone shows | `web/src/app` |
+| The settings panel | `web/src/admin` |
+| How everything is connected | `HostApp.cs`, the only file that knows all the others |

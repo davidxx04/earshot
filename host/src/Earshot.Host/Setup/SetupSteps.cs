@@ -183,11 +183,17 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.NeedsUser("The downloaded installer is not signed by its author, so it was not run. Install it by hand.", Page);
         }
+        // Windows often makes a device that has just been installed the default one. It should not be.
+        var output = setup.System.Output.GetDefaults();
         report("Accept the Windows prompt and press \"Install Driver\" in the window that opens");
         var result = await setup.System.Commands.RunElevatedAsync(installer);
         if (!result.Ok)
         {
             return SetupOutcome.Failed(result.Output);
+        }
+        if (output is not null && setup.System.Output.IsCableDefault())
+        {
+            setup.System.Output.Restore(output);
         }
         var check = await CheckAsync(cancel);
         return check.State == SetupState.Done

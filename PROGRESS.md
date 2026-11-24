@@ -78,3 +78,18 @@ display wake-up, and pause in the background.
 - **Zero events outside of the window:** checked after every test on the sentinel, including messages written by hand with coordinates outside.
 - Real display: 125 % DPI. Encoder chosen on this PC: `h264_nvenc`.
 - Waking a display that is off cannot be tested without a person: it is in TESTING.md.
+
+## M5. Packaging and first run: DONE
+
+`scripts/publish.ps1`, `install.ps1`, the assistant with "Install everything" and dry run, logs, README, HOW-IT-WORKS, ARCHITECTURE, SECURITY
+and TESTING.
+
+| Command | Result |
+|---|---|
+| `scripts/publish.ps1` | One `Earshot.exe` of 66.7 MB and its SHA-256. Smoke test: `/health` answers `{"status":"ok"}`, the phone app, manifest, service worker and panel are served, the API answers 401 without a token |
+| `Earshot.exe setup --dry-run` (inside publish.ps1) | Lists the 6 steps. `%APPDATA%\Earshot`, `%LOCALAPPDATA%\Earshot` and the `Run` key are compared before and after: nothing changed |
+| `install.ps1` against a local server, with stubs | Good hash: installed, shortcut and start. Wrong hash: stops and deletes the download |
+| Windows PowerShell 5.1 parser on every script | 0 syntax errors |
+
+"Install everything" was **not** run for real (it installs programs and a driver): see "Para Davinson". The one-line installer needs a
+published release.

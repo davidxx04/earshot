@@ -1,0 +1,82 @@
+# Testing
+
+## Automatic
+
+```powershell
+scripts/build.ps1 -Test        # unit and integration tests of the host and the web
+npm run e2e --prefix web       # real browser, real host in safe mode
+scripts/publish.ps1            # single exe and its smoke test
+scripts/check-forbidden-words.ps1
+```
+
+The end to end tests of the remote view move the mouse and write for a few seconds, always inside of a test window. Do not touch the
+mouse meanwhile.
+
+## By hand
+
+These need a person, a phone, or changes on the system that the tests never make. Tick them on a real PC.
+
+### Installation
+- [ ] `Earshot.exe` on a clean user: the assistant opens by itself.
+- [ ] **Install everything** installs FFmpeg, Tailscale and the cable, with clear messages at each Windows prompt.
+- [ ] If the driver asks for a restart, the assistant continues after it.
+- [ ] After installing the cable, the default output **and the default microphone** are still the ones you had. If Windows changed
+      the microphone, put it back in Settings → Sound.
+- [ ] If Tailscale asks to enable HTTPS or Serve, the link appears, and after accepting it the step works.
+- [ ] The QR appears at the end.
+- [ ] FFmpeg from winget (newer than the 6.1 used in development): the three qualities and the remote view work.
+
+### Pairing
+- [ ] Scan the QR with the camera: the app opens already paired. Scanning it again does not pair another phone.
+- [ ] The 6-digit code works, and expires after 5 minutes.
+- [ ] *Add to home screen*: it opens without browser bars, with its icon.
+- [ ] With the PC off: "Can't reach your PC", and *Try again* works when it is back.
+
+### Audio
+- [ ] The speakers of the PC go silent when the phone starts to listen, and come back 20 s after closing the app.
+- [ ] The media app follows the change of output **while it is playing** (most do; some need to be restarted once).
+- [ ] The default output is back after quitting Earshot from the tray, and after killing it in the Task Manager and opening it again.
+- [ ] Maximum, High and Saver sound right, for 10 minutes each.
+- [ ] The measured kbps and the buffer make sense (about 2 s in Opus, 3 s in FLAC).
+- [ ] Auto: Maximum on wifi. Turning wifi off changes to High.
+
+### In the street
+- [ ] Going from wifi to mobile data: the sound comes back by itself, with the **screen off**, in a few seconds.
+- [ ] Airplane mode for 10 s: it recovers. For 1 minute: the player pauses, and when the signal is back it resumes.
+- [ ] If you paused it yourself, it does not resume.
+- [ ] 1 hour with the screen off without stops.
+- [ ] Paused for 10 minutes with the screen off: the lock screen controls are still there, and play resumes at once.
+- [ ] A phone call pauses the player. Play resumes it afterwards. Same with unplugged or disconnected headphones.
+
+### Lock screen and headphones
+- [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.
+- [ ] The buttons of the Bluetooth headphones.
+
+### Player bridge
+- [ ] With the integration enabled, the title and the cover arrive, and the heart appears.
+- [ ] Like from the phone: it is liked in the player. Remove it: it is removed.
+- [ ] Skip, seek, shuffle, repeat and volume.
+- [ ] Some integrations only refresh the like on a track change: like a track **on the PC** and see when the phone notices.
+- [ ] With another WebNowPlaying program open, the panel says that the port is taken, and the rest works.
+- [ ] Without the integration, the fallback works (no heart).
+
+### Remote view
+- [ ] Choose the media app: it comes to the front, sharp with zoom.
+- [ ] Double tap plays a track from a list. Long press opens its menu. Scroll and zoom feel natural.
+- [ ] Search: tap the box, write with the keyboard of the phone (predictive text too), Enter.
+- [ ] With the display of the PC **off**: opening the view turns it on and the picture appears.
+- [ ] With the 4K monitor connected at its own scale: taps land where they should, on both monitors.
+- [ ] Unplug that monitor with the window on it: opening the view brings it to the laptop.
+- [ ] Switch to another app on the phone for a minute and come back: the picture is there at once.
+- [ ] On mobile data it uses less.
+
+### Power
+- [ ] The PC does not sleep with Earshot running. With the option off, it does.
+- [ ] The display turns off by itself while only listening.
+
+### Undo
+- [ ] **Undo setup**: no start with Windows, `tailscale serve status` has no route of Earshot (and keeps the others), no phones, and the
+      output is the usual one.
+
+### MCP
+- [ ] `claude mcp add earshot -- "<path>\Earshot.exe" mcp`, then ask "what is playing?" and "next track".

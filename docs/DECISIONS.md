@@ -144,3 +144,16 @@ If Windows still considers it connected, the window is captured normally. If it 
 ### Safe mode and the remote view
 `--safe` hides every window from the remote view unless `--remote-only <process>` names one. The tests use it, so they cannot even see
 the windows of other programs.
+
+## M5
+
+### One exe
+Self-contained, single file, compressed: 66.7 MB, nothing next to it. No trimming, because WinForms, COM and WinRT rely on reflection, and the
+risk is not worth the megabytes.
+
+### Order of the assistant
+Start with Windows goes before the audio driver, so if the driver asks for a restart, Earshot opens by itself afterwards and
+the assistant continues. Each step looks at the real state, so nothing has to be remembered.
+
+### Installing the cable
+Windows often makes a new device the default one. The assistant saves the outputs before and puts them back after.

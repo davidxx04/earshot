@@ -59,7 +59,7 @@ class EarshotApp {
   private stoppedHere = $state(false);
   private readonly socket = new StateSocket({
     onState: (state) => this.onState(state),
-    onOnline: () => (this.online = true),
+    onOnline: () => this.onOnline(),
     onOffline: () => (this.online = false),
     onUnpaired: () => this.onUnpaired(),
   });
@@ -305,6 +305,14 @@ class EarshotApp {
       previous: () => this.previous(),
       seek: (seconds) => this.seek(seconds),
     });
+  }
+
+  private onOnline(): void {
+    this.online = true;
+    // If this connection works, the audio does not have to wait for its next attempt.
+    if (this.engineStatus === 'reconnecting') {
+      this.engine.reconnect();
+    }
   }
 
   private onEngineChange(): void {

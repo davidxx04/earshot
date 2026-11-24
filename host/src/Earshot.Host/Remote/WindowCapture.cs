@@ -23,6 +23,12 @@ internal sealed class WindowCapture : IDisposable
     private const int Buffers = 2;
     private const int BytesPerPixel = 4;
 
+    /// <summary>
+    /// While a window is being restored or resized, frames of the old size still arrive. They would show only a part of it, and the
+    /// taps would land in the wrong place. If it goes on for longer than this, the window is strange, and it is shown as it is.
+    /// </summary>
+    private static readonly TimeSpan MaxMismatch = TimeSpan.FromSeconds(1);
+
     private static readonly Guid CaptureItemId = new("79C3F95B-31F7-4EC2-A464-632EF5D30760");
 
     private readonly Lock _lock = new();
@@ -35,6 +41,7 @@ internal sealed class WindowCapture : IDisposable
     private Direct3D11CaptureFrame? _pending;
     private ID3D11Texture2D? _staging;
     private SizeInt32 _poolSize;
+    private long? _mismatchSince;
     private bool _disposed;
 
     public WindowCapture(TargetWindow window)
@@ -143,12 +150,12 @@ internal sealed class WindowCapture : IDisposable
         var client = _window.ClientArea;
         var content = new PixelRect(0, 0, Math.Min((int)description.Width, frame.ContentSize.Width), Math.Min((int)description.Height, frame.ContentSize.Height));
         var crop = new PixelRect(client.Left - bounds.Left, client.Top - bounds.Top, client.Width, client.Height).Intersect(content);
-        // H.264 needs even sizes.
-        crop = crop with { Width = crop.Width & ~1, Height = crop.Height & ~1 };
-        if (crop.IsEmpty)
+        if (crop.Width < 2 || crop.Height < 2 || !IsComplete(crop, client))
         {
             return null;
         }
+        // H.264 needs even sizes.
+        crop = crop with { Width = crop.Width & ~1, Height = crop.Height & ~1 };
 
         var staging = EnsureStaging(description);
         var context = _device.ImmediateContext;
@@ -169,6 +176,18 @@ internal sealed class WindowCapture : IDisposable
         {
             context.Unmap(staging, 0);
         }
+    }
+
+    /// <summary>True if the frame has the whole client area.</summary>
+    private bool IsComplete(PixelRect crop, PixelRect client)
+    {
+        if (crop.Width == client.Width && crop.Height == client.Height)
+        {
+            _mismatchSince = null;
+            return true;
+        }
+        _mismatchSince ??= TimeProvider.System.GetTimestamp();
+        return TimeProvider.System.GetElapsedTime(_mismatchSince.Value) > MaxMismatch;
     }
 
     private ID3D11Texture2D EnsureStaging(Texture2DDescription description)

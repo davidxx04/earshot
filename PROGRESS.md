@@ -101,3 +101,88 @@ published release.
 | Command | Result |
 |---|---|
 | `dotnet test --filter Mcp` | 4 passed, against the real `Earshot.exe mcp`: `initialize`, `tools/list` (8 tools), `get_status`, every order reaching the fake player, sessions, and a clear error when the host is not running |
+
+## M7. Final review: DONE
+
+A subagent with a clean context reviewed everything against the specification. It found no forbidden words and nothing harmful out of scope,
+and reported 5 high, 9 medium and 10 low findings. All of them were correctness problems, and all were fixed:
+
+| Finding | Fix | Test |
+|---|---|---|
+| Removing a phone could leave it connected after an earlier connection had ended, and abort "Undo setup" | `ConnectionLifetime` unsubscribes when each connection ends | `Revoking_works_after_other_connections_of_the_phone_have_ended` |
+| Some device errors (microphone privacy, for example) ended the program from a timer | Any error is caught, shown and retried, and the failed device is released | `AudioHubTests` |
+| One failure in the output or the player disabled the automatic pause and the output restore for good, also on exit | Each action and each step of closing is independent | `A_failure_of_windows_does_not_stop_the_rest` |
+| Connections that hang instead of failing were never retried (what happens inside a VPN without signal) | Silence watch on the audio, the state and the remote view | `recovers when the signal is lost without anything failing`, with a proxy that goes silent |
+| Reconnections threw away audio that could still be played, and happened with every change of speed of the network | The buffer is replaced when the new connection answers, and only another kind of network reconnects | `changes quality without stopping`: 0 interruptions |
+| After a suspend, hours of silence were generated | At most one second | `After_the_pc_has_been_asleep...` |
+| A cover that cannot be read discarded the whole update (title and state) | It only loses the cover | Read by hand |
+| FFmpeg that ends at once was started all the time, without a visible error | Backoff and error | `An_ffmpeg_that_ends_at_once...` |
+| An output that was unplugged left the PC on the silent cable, and roles chosen by the user were ignored | Another output, and role by role | `If_the_previous_output_was_unplugged...`, `Only_the_roles...` |
+| A bridge port reserved by Windows stopped the program | Same fallback as a port in use | Read by hand |
+| A new version of the app reloaded the page while listening | It waits until nobody listens | Read by hand |
+| An old WebSocket dying closed the new streams | Only when it is the last one | `With_two_sockets...` |
+| The remote view could stay open without a screen, or opening for ever | Attempts are numbered, and errors have a screen | Read by hand |
+| After losing the pairing, the phone still counted as a listener | It stops listening | Read by hand |
+| Low: new session of the same app, order of notifications, uncaught errors in the remote view, MagicDNS name while Tailscale starts, errors not pushed, misleading notice after stopping by hand, route that leads somewhere else, no default browser | Fixed | Where it made sense |
+
+Final run of everything, after the fixes:
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 383 passed, 0 failed, 0 skipped |
+| `npm run build --prefix web` | 433 files checked, 0 errors, 0 warnings; both apps built |
+| `npm test --prefix web` | 62 passed |
+| `npm run e2e --prefix web` | audio 8, media 11, admin 9 and remote view 22: 50 passed |
+| `scripts/publish.ps1` | `Earshot.exe` of 66.7 MB, smoke test passed, dry run changes nothing |
+| `scripts/check-forbidden-words.ps1` | passed |
+
+About the end to end tests of the remote view: in some passes one or two failed while somebody was using the PC. A trace showed the test window
+being dragged across the screen, which no test does. One of those failures (the minimized window) also led to a change: frames that do not have the
+whole client area are now skipped, so taps cannot land in the wrong place while a window is being restored. With the final code and nobody using the
+PC, 22 of 22 passed, and `remembers`, `outside of every monitor` and `changes size` passed 10 times in a row each.
+
+Also measured: after a signal that was lost without anything failing, the audio is back 1.9–6.5 s after it returns.
+
+## Para Davinson
+
+### Antes de nada: la fase S no estaba hecha
+El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca
+el sistema. Lo que queda necesita que estés delante (permisos, un driver, iniciar sesión):
+
+1. `powershell -ExecutionPolicy Bypass -File scripts\setup-dev.ps1` y acepta los avisos. Reinicia si lo pide el driver.
+   O bien abre `artifacts\publish\Earshot.exe` y pulsa **Instalar todo**, que así pruebas el asistente de verdad.
+2. Después de instalar el cable, mira que la salida **y el micrófono** predeterminados sean los tuyos (Windows a veces los cambia).
+3. Activa la integración de tu reproductor y comprueba que llegan los datos: ver notas personales (`local/PERSONAL-NOTES.md`).
+4. En el móvil: Tailscale con la misma cuenta, escanea el QR y «Añadir a pantalla de inicio».
+5. **Guarda una copia privada de `CONTEXT.md` y de `local/`**: no están en git.
+
+### Qué probar a mano
+La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me interesa que confirmes, porque no se puede probar sin ti:
+
+- Que la música sigue el cambio de salida **mientras suena**, y que los altavoces vuelven al dejar de escuchar.
+- De wifi a datos con la **pantalla apagada**, y una hora seguida sin cortes.
+- En pausa 10 minutos con la pantalla apagada: ¿siguen los controles en la pantalla de bloqueo?
+- El **me gusta** con tu reproductor real. La integración está leída y cubre todo, pero nadie la ha ejecutado.
+- La vista remota con la pantalla del portátil apagada, y con el monitor 4K a otro escalado.
+- Los tres formatos de audio y la vista remota con el FFmpeg de winget (yo he usado el 6.1 y ahora instala uno más nuevo).
+
+### Bloqueado
+| Qué | Por qué | Qué hace falta |
+|---|---|---|
+| Fase S: instalar FFmpeg, Tailscale y el cable, y activar la integración | Permisos, driver y sesión | Los pasos de arriba |
+| Captura real por el cable, cambio real de salida y `tailscale serve` real | No hay cable ni Tailscale, y en la sesión desatendida no se cambia el sistema | Probarlo después de instalar. La captura real en loopback sí está comprobada |
+| Instalador de una línea (`irm ... \| iex`) | Necesita una release publicada y el repositorio público | Subir el repositorio y crear una release con `Earshot.exe` y `Earshot.exe.sha256` |
+| Capturas del README | Mejor con tu música y tu móvil | Cuatro imágenes en `docs/images` |
+
+### Decisiones que deberías saber
+- **Repositorio de GitHub:** me lo pediste tú, aunque las reglas del otro chat decían no crear remotos. Existe `davidxx04/earshot`, **privado y vacío**. No he
+  hecho push. Para subirlo: `git push -u origin main`. Los commits llevan el correo de tu configuración global de git.
+- **FFmpeg para los tests:** un binario que viene dentro de un paquete npm, en `local/tools` (ignorado). Puedes borrarlo cuando instales FFmpeg.
+- **Si estabas en el PC esta noche:** las ventanas de prueba que aparecían encima eran los tests de la vista remota. Vi en una traza que alguien las apartaba;
+  a partir de ahí esperé a que el PC estuviera inactivo. Perdona si te robaron el foco. No uses el ratón mientras corren.
+- El audio va por Media Source Extensions y no por `<audio src>` directo: con silencio, Chrome se quedaba parado. Está medido en DECISIONS.md.
+
+### Siguientes pasos posibles
+1. Los pasos de instalación y la lista de TESTING.md.
+2. Capturas, hacer público el repositorio y crear la primera release.
+3. Si la integración de tu reproductor falla con el me gusta, hacer la extensión propia (ver notas personales).

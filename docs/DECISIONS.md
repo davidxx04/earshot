@@ -183,3 +183,7 @@ The service worker updates by itself, but the page only reloads when nobody is l
 ### Not tested automatically
 Covers that fail, ports reserved by Windows, the reload after an update and the closing of the remote view at the wrong moment were fixed and
 read by hand: provoking them in a test would need more machinery than the fix.
+
+### Frames that do not match
+While a window is restored or resized, frames of the old size still arrive. They are skipped (for a second at most), because 0–1 coordinates only make
+sense over the whole client area.

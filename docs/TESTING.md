@@ -9,8 +9,8 @@ scripts/publish.ps1            # single exe and its smoke test
 scripts/check-forbidden-words.ps1
 ```
 
-The end to end tests of the remote view move the mouse and write for a few seconds, always inside of a test window. Do not touch the
-mouse meanwhile.
+The end to end tests of the remote view move the mouse and write for a couple of minutes, always inside of a test window. Do not use the
+PC meanwhile: moving that window, or the mouse over it, makes them fail.
 
 ## By hand
 

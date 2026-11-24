@@ -47,6 +47,8 @@ class EarshotApp {
   now = $state(Date.now());
 
   private clockOffset = 0;
+  /** The user asked to listen before the PC had said what is playing. */
+  private playWhenKnown = false;
   private optimisticLike = $state<Optimistic<boolean> | null>(null);
   private optimisticPlaying = $state<Optimistic<boolean> | null>(null);
   private engine!: AudioEngine;
@@ -142,12 +144,12 @@ class EarshotApp {
   listen(): void {
     this.engine.start(this.quality);
     this.socket.setListening(true);
-    if (this.media?.can.playPause && !this.playing) {
-      this.play();
-    }
+    this.playWhenKnown = true;
+    this.playIfAsked();
   }
 
   stopListening(): void {
+    this.playWhenKnown = false;
     this.engine.stop();
     this.socket.setListening(false);
     clearMediaSession();
@@ -206,6 +208,17 @@ class EarshotApp {
     this.applyQuality();
   }
 
+  /** Listening also starts the player of the PC. */
+  private playIfAsked(): void {
+    if (!this.playWhenKnown || !this.state) {
+      return;
+    }
+    this.playWhenKnown = false;
+    if (this.media?.can.playPause && !this.playing) {
+      this.play();
+    }
+  }
+
   private enter(): void {
     this.screen = 'player';
     this.socket.connect();
@@ -231,6 +244,7 @@ class EarshotApp {
       this.optimisticPlaying = null;
     }
     void this.updateCover(media.coverKey);
+    this.playIfAsked();
     this.updateMediaSession();
   }
 

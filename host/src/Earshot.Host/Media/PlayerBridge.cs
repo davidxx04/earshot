@@ -95,7 +95,20 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
 
     public async Task ExecuteAsync(MediaCommand command)
     {
-        if (Active is { } connection && WnpProtocol.Format(command, Current) is { } message)
+        if (Active is not { } connection)
+        {
+            return;
+        }
+        string? message;
+        lock (connection)
+        {
+            message = WnpProtocol.Format(command, Current with { State = connection.Player.ExpectedState });
+            if (message == WnpProtocol.Toggle)
+            {
+                connection.Player.OnToggleSent();
+            }
+        }
+        if (message is not null)
         {
             await connection.SendAsync(message);
         }

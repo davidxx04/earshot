@@ -6,6 +6,7 @@ namespace Earshot.Core.Media;
 public static class WnpProtocol
 {
     public const string Handshake = "ADAPTER_VERSION 1.0.0;WNPRLIB_REVISION 1";
+    public const string Toggle = "TOGGLE_PLAYING";
     public const int MaxMessageBytes = 8 * 1024;
     public const int MaxTextLength = 500;
 
@@ -40,9 +41,9 @@ public static class WnpProtocol
     public static string? Format(MediaCommand command, MediaSnapshot current) => command.Type switch
     {
         // The protocol only has a toggle, so it is sent only when the state is not already the wanted one.
-        MediaCommandType.Play => current.State == PlaybackState.Playing ? null : "TOGGLE_PLAYING",
-        MediaCommandType.Pause => current.State == PlaybackState.Playing ? "TOGGLE_PLAYING" : null,
-        MediaCommandType.TogglePlayPause => "TOGGLE_PLAYING",
+        MediaCommandType.Play => current.State == PlaybackState.Playing ? null : Toggle,
+        MediaCommandType.Pause => current.State == PlaybackState.Playing ? Toggle : null,
+        MediaCommandType.TogglePlayPause => Toggle,
         MediaCommandType.Next => "NEXT",
         MediaCommandType.Previous => "PREVIOUS",
         MediaCommandType.Seek => FormatSeek(command.Value ?? 0, current.DurationSeconds),

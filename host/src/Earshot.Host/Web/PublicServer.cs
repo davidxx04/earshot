@@ -22,7 +22,7 @@ public sealed class PublicServer : IAsyncDisposable
 {
     public const string DeviceCookie = "__Host-earshot";
 
-    private const int MaxPairAttemptsPerMinute = 10;
+    private const int MaxPairFailuresPerMinute = 10;
     private const string DeviceItem = "device";
 
     private static readonly TimeSpan CookieLifetime = TimeSpan.FromDays(400);
@@ -36,7 +36,7 @@ public sealed class PublicServer : IAsyncDisposable
     private readonly EmbeddedWeb _web = new("app");
     private readonly CancellationTokenSource _closing = new();
     private readonly Lock _pairLock = new();
-    private readonly Queue<DateTimeOffset> _pairAttempts = new();
+    private readonly Queue<DateTimeOffset> _pairFailures = new();
 
     public PublicServer(HostApp host, int port)
     {
@@ -134,7 +134,7 @@ public sealed class PublicServer : IAsyncDisposable
 
     private IResult PairAsync(HttpContext context, PairRequest request)
     {
-        if (!AllowPairAttempt())
+        if (TooManyPairFailures())
         {
             return Results.StatusCode(StatusCodes.Status429TooManyRequests);
         }
@@ -147,6 +147,10 @@ public sealed class PublicServer : IAsyncDisposable
         if (!accepted)
         {
             _logger.LogWarning("Pairing rejected");
+            lock (_pairLock)
+            {
+                _pairFailures.Enqueue(_host.Clock.GetUtcNow());
+            }
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
         var (device, deviceToken) = _host.Devices.Add(request.Name);
@@ -162,21 +166,16 @@ public sealed class PublicServer : IAsyncDisposable
         return Results.Json(new { device = device.Name });
     }
 
-    private bool AllowPairAttempt()
+    private bool TooManyPairFailures()
     {
         lock (_pairLock)
         {
             var now = _host.Clock.GetUtcNow();
-            while (_pairAttempts.TryPeek(out var oldest) && now - oldest > TimeSpan.FromMinutes(1))
+            while (_pairFailures.TryPeek(out var oldest) && now - oldest > TimeSpan.FromMinutes(1))
             {
-                _pairAttempts.Dequeue();
+                _pairFailures.Dequeue();
             }
-            if (_pairAttempts.Count >= MaxPairAttemptsPerMinute)
-            {
-                return false;
-            }
-            _pairAttempts.Enqueue(now);
-            return true;
+            return _pairFailures.Count >= MaxPairFailuresPerMinute;
         }
     }
 

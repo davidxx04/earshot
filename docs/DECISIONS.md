@@ -75,3 +75,30 @@ before and after a color change, borderless capture allowed, **0 frames in one s
 ### 5. Windows media controls
 `GlobalSystemMediaTransportControlsSessionManager.RequestAsync()` works from an unpackaged process (read only: sessions were
 listed, no command was sent).
+
+## M1 and M2
+
+### The encoder starts with silence
+The first listener has no backlog, so its buffer started at 0.4 s. The encoder now receives the length of the target buffer
+in silence when it starts. Measured after that: 2.1 s (Opus) and 3.4 s (FLAC), as asked.
+
+### Who is a listener
+- **Decision:** a phone with an audio stream open, or with a live WebSocket that says it wants to listen. The WebSocket uses
+  protocol pings (every 5 s, 10 s to answer), which the browser answers even if the page is frozen. When it dies, the
+  streams of that phone are closed as well.
+- **Discarded:** trusting the TCP connection. Behind a local proxy, a dead stream can look open for minutes.
+
+### Slow connections
+If a listener falls about 8 s behind, the host closes its stream and the phone connects again from live, instead of dropping
+pieces in the middle.
+
+### Play and pause on a protocol that only has a toggle
+The bridge remembers what it has just asked for (2 s at most). Otherwise the automatic resume and the phone could both send a
+toggle and cancel each other. Found by an end to end test.
+
+### The bridge always wins
+While a player is connected to the bridge, the session selector is hidden. A pinned Windows session only applies when there is
+no player on the bridge.
+
+### When the system pauses the phone
+A call or unplugged headphones pause the `<audio>` element. The player of the PC is paused too, so nothing is missed.

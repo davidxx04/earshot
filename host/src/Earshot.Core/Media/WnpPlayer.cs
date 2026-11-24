@@ -17,6 +17,10 @@ public sealed class WnpPlayer(TimeProvider clock)
         Like = true,
     };
 
+    /// <summary>How long a play or pause is taken for granted while the player has not confirmed it.</summary>
+    private static readonly TimeSpan ConfirmationTime = TimeSpan.FromSeconds(2);
+
+    private (PlaybackState State, DateTimeOffset Until)? _expected;
     private double? _position;
     private DateTimeOffset _positionAt;
     private double? _duration;
@@ -32,8 +36,18 @@ public sealed class WnpPlayer(TimeProvider clock)
     public RepeatMode? Repeat { get; private set; }
     public bool? Shuffle { get; private set; }
 
+    /// <summary>
+    /// The state it will have when it obeys what it was just told. The protocol only has a toggle, so without this two
+    /// orders to play in a row (the phone and the automatic resume) would cancel each other.
+    /// </summary>
+    public PlaybackState ExpectedState => _expected is { } expected && clock.GetUtcNow() < expected.Until ? expected.State : State;
+
     /// <summary>When it last started playing. The last one to do so is in charge.</summary>
     public DateTimeOffset StartedPlayingAt { get; private set; }
+
+    /// <summary>Call it after sending an order to toggle.</summary>
+    public void OnToggleSent() => _expected =
+        (ExpectedState == PlaybackState.Playing ? PlaybackState.Paused : PlaybackState.Playing, clock.GetUtcNow() + ConfirmationTime);
 
     /// <summary>Applies one message. Returns true if something visible changed.</summary>
     public bool Apply(string message)
@@ -117,6 +131,7 @@ public sealed class WnpPlayer(TimeProvider clock)
             StartedPlayingAt = clock.GetUtcNow();
         }
         State = state;
+        _expected = null;
     }
 
     private static string? Text(string value)

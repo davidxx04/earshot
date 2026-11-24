@@ -39,3 +39,14 @@ Phone app with Media Source Extensions, quality selector, reconnection, jump to 
 
 Measured in those tests: Maximum 3.4 s of buffer, High 200 kbps and 2.1 s, Saver 112 kbps and 2.1 s (the tone of the test source
 compresses far better than music in FLAC).
+
+## M2. Now playing and controls: DONE
+
+Player bridge, Windows media controls, router, likes, covers, sessions, Media Session handlers, keep-alive while paused, and
+the automatic pause.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 159 passed. Protocol, router, bridge with a fake player (every order, like both ways, several players, broken messages, covers, port in use), presence machine, output switching, and a dead phone noticed by the keep-alive |
+| `dotnet test --filter SystemMedia` | 2 passed: reads, pauses, plays and skips the session of `Earshot.TestPlayer`, our own player. No real session received any order |
+| `npx playwright test media.spec.ts` | 11 passed: like from the phone and back, refused like, every control, 12 s paused with the stream alive, lock screen handlers, interruption by the system, fallback without like, automatic pause explained and resumed |

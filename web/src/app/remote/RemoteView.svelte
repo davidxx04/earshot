@@ -1,13 +1,388 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { listWindows } from '../../lib/api';
+  import { GestureRecognizer, type GestureEvent, type Point } from '../../lib/gestures';
+  import Icon from '../../lib/Icon.svelte';
+  import { t, type TextKey } from '../../lib/i18n';
+  import type { WindowInfo } from '../../lib/types';
+  import { Viewport } from '../../lib/viewport';
   import { app } from '../store.svelte';
+  import { RemoteSocket, type CloseReason } from './remoteSocket';
+  import { Screen, supportsVideo } from './screen';
+  import TextInput from './TextInput.svelte';
+
+  type Phase = 'choosing' | 'connecting' | 'live' | 'lost' | 'ended';
+
+  let stage: HTMLDivElement;
+  let canvas: HTMLCanvasElement;
+  let textInput: TextInput;
+
+  let phase = $state<Phase>('connecting');
+  let windows = $state<WindowInfo[]>([]);
+  let endReason = $state<CloseReason>('closed');
+  let zoomed = $state(false);
+  let typing = $state(false);
+  let ripples = $state<{ id: number; at: Point; kind: string }[]>([]);
+
+  const viewport = new Viewport();
+  const gestures = new GestureRecognizer();
+  let socket: RemoteSocket | null = null;
+  let screen: Screen;
+  let ticking = false;
+  let nextRipple = 0;
+
+  const reasons: Record<CloseReason, TextKey> = {
+    windowClosed: 'remoteClosed',
+    noWindow: 'remoteClosed',
+    noCapture: 'remoteNoEncoder',
+    noEncoder: 'remoteNoEncoder',
+    taken: 'remoteTaken',
+    closed: 'remoteClosed',
+  };
+
+  async function open(window: string | null) {
+    socket?.close();
+    phase = 'connecting';
+    viewport.reset();
+    place();
+    const jpeg = !(await supportsVideo());
+    socket = new RemoteSocket(
+      { window, metered: app.metered, jpeg },
+      {
+        onStarted: () => undefined,
+        onConfig: (codec, width, height) => {
+          screen.configure(codec, width, height);
+          viewport.setPicture({ width, height });
+          phase = 'live';
+          place();
+        },
+        onPicture: (packet) => screen.show(packet),
+        onLost: () => (phase = 'lost'),
+        onEnded: (reason) => {
+          if (reason === 'noWindow') {
+            void choose();
+          } else {
+            endReason = reason;
+            phase = 'ended';
+          }
+        },
+      },
+    );
+  }
+
+  async function choose() {
+    socket?.close();
+    socket = null;
+    phase = 'choosing';
+    windows = await listWindows();
+  }
+
+  /** Puts the canvas where the viewport says. */
+  function place() {
+    const { x, y, width } = viewport.rect;
+    const scale = canvas.width > 0 ? width / canvas.width : 1;
+    canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    zoomed = viewport.zoom > 1.01;
+  }
+
+  function resetZoom() {
+    viewport.reset();
+    place();
+  }
+
+  function point(event: PointerEvent): Point {
+    const rect = stage.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  function handle(events: GestureEvent[]) {
+    for (const event of events) {
+      if (event.type === 'pinch') {
+        viewport.pinch(event.center, event.scale, event.dx, event.dy);
+        place();
+        continue;
+      }
+      const at = viewport.toNormalized(event.at);
+      if (!at || phase !== 'live') {
+        continue;
+      }
+      if (event.type === 'scroll') {
+        const rect = viewport.rect;
+        socket?.send({ type: 'scroll', ...at, dx: event.dx / rect.width, dy: event.dy / rect.height });
+      } else {
+        socket?.send({ type: event.type, ...at });
+        showRipple(event.at, event.type);
+      }
+    }
+    keepTicking();
+  }
+
+  /** Some gestures depend on the time passing: a tap waits for a second one, and a press for being long. */
+  function keepTicking() {
+    if (!ticking && gestures.isWaiting) {
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        handle(gestures.tick(performance.now()));
+      });
+    }
+  }
+
+  function showRipple(at: Point, kind: string) {
+    const id = nextRipple++;
+    ripples.push({ id, at, kind });
+    setTimeout(() => (ripples = ripples.filter((r) => r.id !== id)), 450);
+  }
+
+  function onpointerdown(event: PointerEvent) {
+    stage.setPointerCapture(event.pointerId);
+    const { x, y } = point(event);
+    handle(gestures.down(event.pointerId, x, y, performance.now()));
+  }
+
+  function onpointermove(event: PointerEvent) {
+    const { x, y } = point(event);
+    handle(gestures.move(event.pointerId, x, y, performance.now()));
+  }
+
+  function onpointerup(event: PointerEvent) {
+    handle(gestures.up(event.pointerId, performance.now()));
+  }
+
+  function key(name: string) {
+    socket?.send({ type: 'key', key: name });
+  }
+
+  $effect(() => {
+    const metered = app.metered;
+    socket?.setMetered(metered);
+  });
+
+  onMount(() => {
+    screen = new Screen(canvas, () => socket?.send({ type: 'keyframe' }));
+
+    const resize = new ResizeObserver(() => {
+      viewport.setScreen({ width: stage.clientWidth, height: stage.clientHeight });
+      place();
+    });
+    resize.observe(stage);
+
+    const onVisibility = () => socket?.setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVisibility);
+
+    // The phone does not turn its screen off while looking at the PC.
+    let wakeLock: WakeLockSentinel | null = null;
+    navigator.wakeLock?.request('screen').then(
+      (lock) => (wakeLock = lock),
+      () => undefined,
+    );
+
+    void listWindows().then((list) => {
+      windows = list;
+      return list.some((w) => w.selected) ? open(null) : choose();
+    });
+
+    return () => {
+      resize.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      void wakeLock?.release();
+      socket?.close();
+      screen.close();
+    };
+  });
 </script>
 
-<button class="remote" onclick={() => (app.remoteOpen = false)}>…</button>
+<div class="remote" data-testid="remote-view" data-phase={phase}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div bind:this={stage} class="stage" data-testid="stage" {onpointerdown} {onpointermove} {onpointerup} onpointercancel={() => gestures.cancel()}>
+    <canvas bind:this={canvas} class:hidden={phase !== 'live' && phase !== 'lost'} data-testid="screen"></canvas>
+    {#each ripples as ripple (ripple.id)}
+      <span class="ripple {ripple.kind}" style:left="{ripple.at.x}px" style:top="{ripple.at.y}px"></span>
+    {/each}
+  </div>
+
+  {#if phase === 'choosing'}
+    <div class="panel" data-testid="window-picker">
+      <h2>{t('chooseWindow')}</h2>
+      {#each windows as window (window.id)}
+        <button class="window" onclick={() => open(window.id)}>
+          <img src="/api/remote/icon/{window.id}" alt="" onerror={(event) => ((event.currentTarget as HTMLElement).style.visibility = 'hidden')} />
+          <span><strong>{window.processName}</strong><small>{window.title}</small></span>
+        </button>
+      {:else}
+        <p>{t('noWindows')}</p>
+      {/each}
+    </div>
+  {:else if phase === 'ended'}
+    <div class="panel">
+      <p data-testid="remote-ended">{t(reasons[endReason])}</p>
+      <button class="window" onclick={choose}>{t('chooseWindow')}</button>
+    </div>
+  {:else if phase === 'connecting' || phase === 'lost'}
+    <p class="notice" role="status">{phase === 'lost' ? t('remoteLost') : t('remoteConnecting')}</p>
+  {/if}
+
+  <div class="bar">
+    <button class:on={typing} aria-label={t('keyboard')} data-testid="keyboard" onclick={() => textInput.toggle()}><Icon name="keyboard" /></button>
+    <button aria-label={t('enter')} data-testid="key-enter" onclick={() => key('Enter')}><Icon name="enter" /></button>
+    <button aria-label={t('backspace')} data-testid="key-backspace" onclick={() => key('Backspace')}><Icon name="backspace" /></button>
+    <button class="text" aria-label={t('escape')} data-testid="key-escape" onclick={() => key('Escape')}>{t('escape')}</button>
+    <span></span>
+    <button aria-label={t('resetZoom')} data-testid="reset-zoom" disabled={!zoomed} onclick={resetZoom}><Icon name="fit" /></button>
+    <button aria-label={t('changeWindow')} data-testid="change-window" onclick={choose}><Icon name="windows" /></button>
+    <button aria-label={t('close')} data-testid="close-remote" onclick={() => app.closeRemote()}><Icon name="close" /></button>
+  </div>
+
+  <TextInput
+    bind:this={textInput}
+    bind:active={typing}
+    ontext={(text) => socket?.send({ type: 'text', text })}
+    onkey={(name) => key(name)}
+  />
+</div>
 
 <style>
   .remote {
-    position: absolute;
+    position: fixed;
     inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
     background: #000;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform-origin: 0 0;
+  }
+
+  canvas.hidden {
+    visibility: hidden;
+  }
+
+  .ripple {
+    position: absolute;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin: -1.3rem;
+    border-radius: 50%;
+    border: 3px solid var(--accent);
+    pointer-events: none;
+    animation: ripple 0.45s ease-out both;
+  }
+
+  .ripple.longPress {
+    border-style: dashed;
+  }
+
+  .ripple.doubleTap {
+    border-width: 7px;
+  }
+
+  @keyframes ripple {
+    from {
+      transform: scale(0.3);
+      opacity: 1;
+    }
+    to {
+      transform: scale(1);
+      opacity: 0;
+    }
+  }
+
+  .notice,
+  .panel {
+    position: absolute;
+    inset: 0 0 3.4rem;
+    margin: 0;
+  }
+
+  .notice {
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    text-shadow: 0 0 12px #000;
+  }
+
+  .panel {
+    padding: max(env(safe-area-inset-top), 1.5rem) 1.25rem 1.5rem;
+    overflow: auto;
+    background: var(--background);
+  }
+
+  .panel h2 {
+    margin-bottom: 1rem;
+    font: 800 2.4rem/1 var(--title);
+  }
+
+  .window {
+    width: 100%;
+    min-height: 4rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 0.9rem;
+    margin-bottom: 0.4rem;
+    border-radius: 1rem;
+    background: var(--surface);
+    text-align: left;
+  }
+
+  .window img {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .window span {
+    min-width: 0;
+  }
+
+  .window strong,
+  .window small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .window small {
+    color: var(--muted);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    padding: 0 max(env(safe-area-inset-right), 0.4rem) env(safe-area-inset-bottom) max(env(safe-area-inset-left), 0.4rem);
+    background: #0c0b0a;
+  }
+
+  .bar span {
+    flex: 1;
+  }
+
+  .bar button {
+    width: 2.95rem;
+    height: 3.4rem;
+    display: grid;
+    place-items: center;
+  }
+
+  .bar button.on {
+    color: var(--accent);
+  }
+
+  .bar .text {
+    font-weight: 650;
+    font-size: 0.95rem;
   }
 </style>

@@ -63,3 +63,18 @@ detection and route creation (never run for real), start with Windows, power, ou
 | `Earshot.exe --safe` with tray | Process alive, `/health` answers `{"status":"ok"}`, and Explorer registered one tray icon with the tooltip "Earshot: Nobody listening" |
 
 Real `tailscale serve`, `Run` key, power and output changes were **not** executed: they run against fakes. See TESTING.md.
+
+## M4. Remote view: DONE
+
+Window picker, capture of the client area, H.264 with a probed encoder, WebCodecs, gestures, keyboard, input limited to the window,
+display wake-up, and pause in the background.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 363 passed. Coordinates at 100/125/150/200 % and with monitors on the left and above, wheel, frame gate, FLV reader, messages, power |
+| `npm test --prefix web` | 59 passed. Gesture recognizer, zoom and viewport, text differences |
+| `npx playwright test remote.spec.ts` | 21 passed against `Earshot.TestWindow`, a window of our own over a "sentinel" window. Frames decoded (right color), tap = click (also in the corners of a small button), double tap, long press, scroll, text with accents and emoji, zoom, resize, minimized, off screen, closed, second phone, JPEG fallback, DPI-unaware window |
+
+- **Zero events outside of the window:** checked after every test on the sentinel, including messages written by hand with coordinates outside.
+- Real display: 125 % DPI. Encoder chosen on this PC: `h264_nvenc`.
+- Waking a display that is off cannot be tested without a person: it is in TESTING.md.

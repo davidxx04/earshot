@@ -99,6 +99,7 @@ class EarshotApp {
     setInterval(() => (this.now = Date.now()), 500);
     network()?.addEventListener('change', () => this.onNetworkChange());
     addEventListener('online', () => this.engine.reconnect());
+    addEventListener('popstate', () => (this.remoteOpen = false));
 
     if (location.pathname === '/pair') {
       const token = location.hash.slice(1);
@@ -200,6 +201,19 @@ class EarshotApp {
 
   selectSession(id: string | null): void {
     void selectSession(id);
+  }
+
+  /** The back button of the phone closes the remote view, so opening it is a step in the history. */
+  openRemote(): void {
+    history.pushState({ remote: true }, '');
+    this.remoteOpen = true;
+  }
+
+  closeRemote(): void {
+    this.remoteOpen = false;
+    if ((history.state as { remote?: boolean } | null)?.remote) {
+      history.back();
+    }
   }
 
   setSetting(setting: QualitySetting): void {

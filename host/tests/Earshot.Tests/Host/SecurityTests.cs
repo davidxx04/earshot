@@ -97,6 +97,7 @@ public sealed class PublicPortTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/api/ws")]
+    [InlineData("/api/remote/ws")]
     public async Task WebSockets_from_other_sites_are_refused(string path)
     {
         await Assert.ThrowsAsync<WebSocketException>(() => _host.OpenSocketAsync(path, origin: "https://evil.example"));

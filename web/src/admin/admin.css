@@ -75,6 +75,10 @@ button.primary:hover:not(:disabled) {
   background: #ffc79e;
 }
 
+.group button {
+  background: var(--line);
+}
+
 button.danger {
   color: var(--bad);
 }

@@ -121,7 +121,7 @@ public sealed class PublicServer : IAsyncDisposable
         _app.MapPost("/api/media/select", SelectSession);
         _app.MapPost("/api/media/{command}", ExecuteAsync);
         _app.MapPost("/api/unpair", Unpair);
-        _host.RemoteView.Map(_app, context => Device(context).Id, _closing.Token);
+        _host.RemoteView.Map(_app, StopToken);
     }
 
     private async Task ServeAppAsync(HttpContext context)

@@ -42,8 +42,4 @@
     align-items: center;
     justify-content: space-between;
   }
-
-  .group button {
-    background: var(--line);
-  }
 </style>

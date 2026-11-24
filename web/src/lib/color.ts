@@ -49,7 +49,7 @@ export function dominantColor(pixels: Uint8ClampedArray): Rgb | null {
 
 /** Builds the colors of the screen from the color of the cover. */
 export function makePalette(color: Rgb | null): Palette {
-  const { h, s } = color ? toHsl(color) : { h: DEFAULT_HUE, s: 0.12 };
+  const { h, s } = color ? toHsl(color) : { h: DEFAULT_HUE, s: 0.4 };
   const saturation = Math.min(s, 0.75);
   return {
     background: hsl(h, saturation * 0.35, 0.065),

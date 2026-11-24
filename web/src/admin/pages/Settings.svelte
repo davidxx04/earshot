@@ -147,10 +147,6 @@
     gap: 1rem;
   }
 
-  .group button {
-    background: var(--line);
-  }
-
   a {
     color: var(--accent);
     font-weight: 600;

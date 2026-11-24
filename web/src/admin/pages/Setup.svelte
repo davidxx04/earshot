@@ -117,7 +117,6 @@
 
   li button {
     padding: 0.4rem 0.9rem;
-    background: var(--line);
   }
 
   a {

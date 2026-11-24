@@ -102,3 +102,45 @@ no player on the bridge.
 
 ### When the system pauses the phone
 A call or unplugged headphones pause the `<audio>` element. The player of the PC is paused too, so nothing is missed.
+
+## M3
+
+### Admin token
+The settings panel uses a token stored in the data folder of the Windows user, sent as a header and never as a cookie. The tray opens
+the panel with the token in the fragment of the address, which is not sent to the server and is removed at once.
+
+### Pairing attempts
+Five mistakes kill a code, and ten failed attempts in a minute (code or link) make everybody wait. Correct ones do not count.
+
+### Routes of other programs
+If the HTTPS port 443 of Tailscale Serve already leads somewhere else, Earshot uses 8443 or 10000 instead of replacing it, and "Undo setup"
+only removes a route that Earshot created.
+
+## M4
+
+### Only the client area is sent
+Windows captures the whole window. The host crops it to the client area, so 0–1 coordinates map directly, and the buttons of the
+title bar cannot be pressed by mistake.
+
+### Who sets the pace
+The phone acknowledges each picture and at most four are on their way, so on a slow network the frame rate drops instead of the delay growing.
+Nothing is sent while the window does not change, except three copies of the last picture right after a change: some hardware
+decoders do not show a picture until the next ones arrive.
+
+### Key pictures come from restarting the encoder
+The FFmpeg command line cannot be asked for one. A restart takes 100–300 ms, and is limited to two per second.
+
+### Input safety
+Before every click: the point must be inside the client area, the window must get the foreground, and the pixel must really belong to it
+(`WindowFromPoint`). Otherwise the event is ignored.
+
+### Native menus
+Menus that a program draws in a separate window are not captured by Windows with it, so they are not seen in the remote view. Programs that
+draw their menus inside their own window (web-based ones) work normally. `Esc` closes a menu that cannot be seen.
+
+### A monitor that is switched off
+If Windows still considers it connected, the window is captured normally. If it was disconnected, the window is moved to the main monitor.
+
+### Safe mode and the remote view
+`--safe` hides every window from the remote view unless `--remote-only <process>` names one. The tests use it, so they cannot even see
+the windows of other programs.

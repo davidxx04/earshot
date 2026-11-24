@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\Earshot.Host\Earshot.Host.csproj" />
     <!-- Helper programs, copied next to the tests so they can be started. -->
     <ProjectReference Include="../Earshot.TestPlayer/Earshot.TestPlayer.csproj" />
+    <ProjectReference Include="../Earshot.TestWindow/Earshot.TestWindow.csproj" />
   </ItemGroup>
 
   <ItemGroup>

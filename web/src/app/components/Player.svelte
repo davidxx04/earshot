@@ -2,6 +2,7 @@
   import Icon from '../../lib/Icon.svelte';
   import { t } from '../../lib/i18n';
   import { app } from '../store.svelte';
+  import Ear from './Ear.svelte';
   import Progress from './Progress.svelte';
   import Status from './Status.svelte';
   import StreamSheet from './StreamSheet.svelte';
@@ -33,12 +34,7 @@
         <img src={app.cover.url} alt="" />
       {/key}
     {:else}
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        {#each [30, 54, 78, 102, 126] as radius, index (radius)}
-          <path d="M {100 - radius} 150 A {radius} {radius} 0 0 1 {100 + radius} 150" style:opacity={0.5 - index * 0.085} />
-        {/each}
-        <circle cx="100" cy="150" r="9" />
-      </svg>
+      <div class="mark"><Ear /></div>
     {/if}
   </div>
 
@@ -136,7 +132,7 @@
       {:else}
         <span class="spacer"></span>
       {/if}
-      <button class="small labelled" data-testid="remote" onclick={() => (app.remoteOpen = true)}>
+      <button class="small labelled" data-testid="remote" onclick={() => app.openRemote()}>
         <Icon name="window" />
         <span>{t('remoteView')}</span>
       </button>
@@ -189,16 +185,9 @@
     place-items: center;
   }
 
-  .cover svg {
-    width: min(70vw, 22rem);
-    fill: var(--accent);
-  }
-
-  .cover path {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 9;
-    stroke-linecap: round;
+  .mark {
+    width: min(42vw, 13rem);
+    opacity: 0.5;
   }
 
   @keyframes appear {
@@ -245,7 +234,7 @@
   }
 
   .track h1 {
-    font: 800 clamp(2.5rem, 13vw, 3.9rem) / 0.9 var(--title);
+    font: 800 clamp(2.5rem, 13vw, 3.9rem) / 0.98 var(--title);
     letter-spacing: -0.005em;
     text-wrap: balance;
     display: -webkit-box;
@@ -253,11 +242,10 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    padding-bottom: 0.06em;
   }
 
   .track p {
-    margin-top: 0.35rem;
+    margin-top: 0.3rem;
     color: var(--muted);
     font-size: 1.05rem;
     white-space: nowrap;

@@ -1,5 +1,6 @@
 using Earshot.Core.Setup;
 using Earshot.Host.Infrastructure;
+using Earshot.Host.Mcp;
 using Earshot.Host.Setup;
 using Earshot.Host.Tray;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,6 +28,9 @@ internal static class Program
         {
             case "help":
                 ConsoleOutput.WriteLine(HostOptions.Help);
+                return 0;
+            case "mcp":
+                Task.Run(() => McpCommand.RunAsync(options)).GetAwaiter().GetResult();
                 return 0;
             case "setup":
                 return SetupCommand(options).GetAwaiter().GetResult();

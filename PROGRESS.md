@@ -93,3 +93,11 @@ and TESTING.
 
 "Install everything" was **not** run for real (it installs programs and a driver): see "Para Davinson". The one-line installer needs a
 published release.
+
+## M6. MCP: DONE
+
+`Earshot.exe mcp`, an MCP server over stdio with the official C# SDK, that talks to the running host through the admin API with its token.
+
+| Command | Result |
+|---|---|
+| `dotnet test --filter Mcp` | 4 passed, against the real `Earshot.exe mcp`: `initialize`, `tools/list` (8 tools), `get_status`, every order reaching the fake player, sessions, and a clear error when the host is not running |

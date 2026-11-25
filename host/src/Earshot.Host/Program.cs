@@ -1,3 +1,4 @@
+using Earshot.Core.Config;
 using Earshot.Core.Setup;
 using Earshot.Host.Infrastructure;
 using Earshot.Host.Mcp;
@@ -47,6 +48,10 @@ internal static class Program
         if (!isFirst)
         {
             ConsoleOutput.WriteLine("Earshot is already running.");
+            if (!options.NoBrowser)
+            {
+                OpenPanel(options);
+            }
             return 3;
         }
 
@@ -66,6 +71,17 @@ internal static class Program
         finally
         {
             Task.Run(async () => await host.DisposeAsync()).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>Opening Earshot again shows the panel of the one that is running.</summary>
+    private static void OpenPanel(HostOptions options)
+    {
+        var paths = new AppPaths(options.DataDirectory);
+        if (File.Exists(paths.AdminToken))
+        {
+            var port = options.AdminPort ?? new ConfigStore(paths.Config).Read(c => c.Ports.Admin);
+            new CommandRunner().Open($"http://127.0.0.1:{port}/#{File.ReadAllText(paths.AdminToken).Trim()}");
         }
     }
 

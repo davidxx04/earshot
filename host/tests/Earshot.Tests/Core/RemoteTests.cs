@@ -196,6 +196,62 @@ public class FrameGateTests
     }
 }
 
+public class LockWatchTests
+{
+    private readonly FakeTimeProvider _clock = new();
+    private bool _locked;
+    private int _asked;
+
+    [Fact]
+    public void Tells_when_it_is_locked_and_unlocked()
+    {
+        var watch = Create();
+        Assert.False(watch.Changed());
+        _locked = true;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(watch.Changed());
+        Assert.True(watch.IsLocked);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(watch.Changed());
+        _locked = false;
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(watch.Changed());
+        Assert.False(watch.IsLocked);
+    }
+
+    [Fact]
+    public void It_may_be_locked_from_the_start()
+    {
+        _locked = true;
+        var watch = Create();
+        Assert.True(watch.Changed());
+        Assert.True(watch.IsLocked);
+    }
+
+    [Fact]
+    public void Windows_is_not_asked_all_the_time()
+    {
+        var watch = Create();
+        for (var i = 0; i < 30; i++)
+        {
+            watch.Changed();
+            _clock.Advance(TimeSpan.FromMilliseconds(33));
+        }
+        Assert.Equal(1, _asked);
+        _clock.Advance(TimeSpan.FromMilliseconds(33));
+        watch.Changed();
+        Assert.Equal(2, _asked);
+    }
+
+    private LockWatch Create() => new(
+        () =>
+        {
+            _asked++;
+            return _locked;
+        },
+        _clock);
+}
+
 public class FlvReaderTests
 {
     private static readonly byte[] Sps = [0x67, 0x4D, 0x40, 0x20, 0x01];

@@ -12,6 +12,7 @@ export type CloseReason = 'windowClosed' | 'noWindow' | 'noCapture' | 'noEncoder
 export type HostMessage =
   | { type: 'started'; title: string; process: string }
   | { type: 'config'; codec: string; width: number; height: number }
+  | { type: 'locked'; value: boolean }
   | { type: 'closed'; reason: CloseReason }
   | { type: 'ping' };
 
@@ -19,6 +20,8 @@ export interface RemoteEvents {
   onStarted(title: string): void;
   onConfig(codec: string, width: number, height: number): void;
   onPicture(packet: Packet): void;
+  /** Windows was locked or unlocked. */
+  onLocked(locked: boolean): void;
   /** The connection was lost. It is already trying again. */
   onLost(): void;
   /** The PC closed the view for good. */
@@ -134,6 +137,9 @@ export class RemoteSocket {
         break;
       case 'config':
         this.events.onConfig(message.codec, message.width, message.height);
+        break;
+      case 'locked':
+        this.events.onLocked(message.value);
         break;
       case 'closed':
         this.finished = true;

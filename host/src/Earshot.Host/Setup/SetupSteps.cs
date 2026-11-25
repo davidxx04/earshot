@@ -10,16 +10,19 @@ namespace Earshot.Host.Setup;
 
 /// <summary>What the steps need. It can be built without a running host, for the dry run.</summary>
 internal sealed record SetupContext(
-    ConfigStore Config, FfmpegLocator Ffmpeg, Tailscale Tailscale, OutputSwitchService Output, SystemServices System, Func<int> PublicPort, bool Safe)
+    ConfigStore Config, AppPaths Paths, FfmpegLocator Ffmpeg, Tailscale Tailscale, OutputSwitchService Output, SystemServices System, Func<int> PublicPort,
+    bool Safe)
 {
     /// <summary>Only reads: no servers, no files and no changes.</summary>
     public static SetupContext ForDryRun(HostOptions options, ILoggerFactory loggers)
     {
-        var config = new ConfigStore(new AppPaths(options.DataDirectory).Config);
+        var paths = new AppPaths(options.DataDirectory);
+        var config = new ConfigStore(paths.Config);
         var system = SystemServices.Create(options, loggers);
         return new SetupContext(
             config,
-            new FfmpegLocator(config),
+            paths,
+            new FfmpegLocator(config, paths),
             new Tailscale(system.Commands, config, loggers.CreateLogger<Tailscale>(), system.FindTailscale),
             new OutputSwitchService(system.Output, config, loggers.CreateLogger<OutputSwitchService>()),
             system,
@@ -33,6 +36,7 @@ internal static class SetupSteps
 {
     public static IReadOnlyList<ISetupStep> Create(SetupContext setup) =>
     [
+        new ProgramStep(setup),
         new FfmpegStep(setup),
         new TailscaleInstallStep(setup),
         new TailscaleSignInStep(setup),
@@ -46,24 +50,48 @@ internal static class SetupSteps
         "winget", ["install", "--id", id, "-e", "--accept-package-agreements", "--accept-source-agreements"], TimeSpan.FromMinutes(15));
 }
 
+internal sealed class ProgramStep(SetupContext setup) : ISetupStep
+{
+    public string Id => "program";
+    public string Title => "Earshot";
+    public string Plan => $"Copy this program to {setup.System.Program.Target} and add it to the Start menu";
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.System.Program.IsInstalled ? SetupOutcome.Done(setup.System.Program.Target) : SetupOutcome.Missing("Running from another folder"));
+
+    public Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    {
+        report("Copying");
+        setup.System.Program.Install();
+        if (setup.System.Startup.IsEnabled)
+        {
+            setup.System.Startup.Set(true); // from its new place
+        }
+        return CheckAsync(cancel);
+    }
+}
+
 internal sealed class FfmpegStep(SetupContext setup) : ISetupStep
 {
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(20);
+
     public string Id => "ffmpeg";
     public string Title => "FFmpeg";
-    public string Plan => "Install Gyan.FFmpeg with winget";
+    public string Plan => $"Download {FfmpegDownload.Address}, check its SHA-256 and extract ffmpeg.exe to {setup.Paths.Ffmpeg}";
 
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.Ffmpeg.Find() is { } path ? SetupOutcome.Done(path) : SetupOutcome.Missing("Not installed"));
 
     public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
     {
-        report("Installing with winget");
-        var result = await SetupSteps.WingetInstallAsync(setup.System.Commands, "Gyan.FFmpeg");
-        var check = await CheckAsync(cancel);
-        return check.State == SetupState.Done ? check : SetupOutcome.Failed(LastLine(result.Output));
+        if (setup.Safe)
+        {
+            return SetupOutcome.Failed("Not available in safe mode");
+        }
+        report("Downloading");
+        using var http = new HttpClient { Timeout = DownloadTimeout };
+        return await new FfmpegDownload(http, setup.Paths.Ffmpeg).RunAsync(report, cancel);
     }
-
-    private static string LastLine(string output) => output.Trim().Split('\n')[^1].Trim();
 }
 
 internal sealed class TailscaleInstallStep(SetupContext setup) : ISetupStep
@@ -151,9 +179,18 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
     private const string Page = "https://vb-audio.com/Cable/";
     private const long MaxDownloadBytes = 50 * 1024 * 1024;
 
+    /// <summary>Install, without its window. Windows still asks whether to trust the driver.</summary>
+    private static readonly string[] SilentArguments = ["-i", "-h"];
+
+    private static readonly TimeSpan SilentTimeout = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan WindowTimeout = TimeSpan.FromMinutes(15);
+
     public string Id => "cable";
     public string Title => "Virtual audio cable";
-    public string Plan => "Download VB-CABLE from vb-audio.com, check its signature and open its installer as administrator";
+    public string Plan => "Download VB-CABLE from vb-audio.com, check its signature and run its installer as administrator";
+
+    /// <summary>How long to wait for the device after the installer ends.</summary>
+    public TimeSpan DeviceWait { get; init; } = TimeSpan.FromSeconds(10);
 
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.Output.HasCable ? SetupOutcome.Done("CABLE Input found") : SetupOutcome.Missing("Not installed. The speakers of the PC would sound too."));
@@ -183,22 +220,46 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.NeedsUser("The downloaded installer is not signed by its author, so it was not run. Install it by hand.", Page);
         }
+        return await InstallAsync(installer, report, cancel);
+    }
+
+    /// <summary>Without its window the first time. If the cable does not appear even after a restart, the next time with it.</summary>
+    internal async Task<SetupOutcome> InstallAsync(string installer, Action<string> report, CancellationToken cancel)
+    {
+        var silent = !setup.Config.Read(c => c.Setup.CableTriedSilently);
         // Windows often makes a device that has just been installed the default one. It should not be.
         var output = setup.System.Output.GetDefaults();
-        report("Accept the Windows prompt and press \"Install Driver\" in the window that opens");
-        var result = await setup.System.Commands.RunElevatedAsync(installer);
+        report(silent ? "Accept the Windows prompts" : "Accept the Windows prompt and press \"Install Driver\" in the window that opens");
+        var result = await setup.System.Commands.RunElevatedAsync(installer, silent ? SilentArguments : [], silent ? SilentTimeout : WindowTimeout);
         if (!result.Ok)
         {
             return SetupOutcome.Failed(result.Output);
         }
+        var found = await WaitForDeviceAsync(cancel);
         if (output is not null)
         {
             setup.System.Output.SetDefaults(output);
         }
-        var check = await CheckAsync(cancel);
-        return check.State == SetupState.Done
-            ? check
-            : SetupOutcome.NeedsUser("Restart Windows to finish installing the driver. Earshot will open this assistant again.");
+        setup.Config.Update(c => c.Setup.CableTriedSilently = silent && !found);
+        return found
+            ? await CheckAsync(cancel)
+            : SetupOutcome.NeedsUser(
+                "Restart Windows to finish installing the driver. Earshot will open this assistant again. " +
+                "If the cable is still missing after that, do this step again.");
+    }
+
+    private async Task<bool> WaitForDeviceAsync(CancellationToken cancel)
+    {
+        var started = TimeProvider.System.GetTimestamp();
+        while (!setup.Output.HasCable)
+        {
+            if (TimeProvider.System.GetElapsedTime(started) >= DeviceWait)
+            {
+                return false;
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
+        }
+        return true;
     }
 
     /// <summary>Link to the pack with the highest number in the download page.</summary>

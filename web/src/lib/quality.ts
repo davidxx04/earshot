@@ -26,10 +26,10 @@ export function isMetered(connectionType: string | undefined, saveData = false):
   return saveData || connectionType === 'cellular' || connectionType === 'wimax' || connectionType === 'bluetooth';
 }
 
-/** Auto means lossless on wifi and Opus 192 on mobile data. */
-export function resolveQuality(setting: QualitySetting, metered: boolean): QualityName {
+/** Auto means lossless on wifi, and Opus 192 on mobile data or when the connection has to go through a relay. */
+export function resolveQuality(setting: QualitySetting, limited: boolean): QualityName {
   if (setting !== 'auto') {
     return setting;
   }
-  return metered ? 'high' : 'max';
+  return limited ? 'high' : 'max';
 }

@@ -1,0 +1,197 @@
+import { devices, type Page } from '@playwright/test';
+import { expect, test, type TestHost } from './host';
+
+const phone = { ...devices['Pixel 7'], locale: 'en-US' };
+
+/** What the browser does when it is ready to install the app. Chrome only does it by itself after a while. */
+async function becomeInstallable(page: Page) {
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: () => {
+        document.body.dataset.prompted = 'yes';
+        return Promise.resolve({ outcome: 'accepted' });
+      },
+    });
+    dispatchEvent(event);
+  });
+}
+
+/** Changes what the PC says about itself on its way to the phone. */
+async function changeState(page: Page, changes: object) {
+  await page.routeWebSocket(/\/api\/ws/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      const parsed = JSON.parse(message.toString()) as { type: string };
+      socket.send(JSON.stringify(parsed.type === 'state' ? { ...parsed, ...changes } : parsed));
+    });
+  });
+}
+
+test.describe('installing the app', () => {
+  test('there is a button as soon as the browser allows it', async ({ page, host }) => {
+    await host.open(page);
+    await expect(page.getByTestId('install-card')).toHaveAttribute('data-offer', 'menu');
+    await becomeInstallable(page);
+    await page.getByTestId('install').click();
+    await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
+
+    await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
+    await expect(page.getByTestId('install-card')).toHaveCount(0);
+  });
+
+  test('closing the offer is remembered', async ({ page, host }) => {
+    await host.open(page);
+    await page.getByTestId('install-close').click();
+    await expect(page.getByTestId('install-card')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('title')).toHaveText('Night Train Home');
+    await becomeInstallable(page);
+    await expect(page.getByTestId('install-card')).toHaveCount(0);
+  });
+
+  test('everything fits on a small phone', async ({ browser, host }) => {
+    const context = await browser.newContext({ ...phone, viewport: { width: 360, height: 640 } });
+    const page = await context.newPage();
+    await host.open(page);
+    await becomeInstallable(page);
+    for (const id of ['install', 'title', 'listen', 'remote']) {
+      await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+    }
+    await context.close();
+  });
+});
+
+test.describe('how the phone is connected', () => {
+  for (const [connection, text] of [
+    ['direct', 'Direct'],
+    ['relayed', 'Relay'],
+  ]) {
+    test(`a ${connection} connection is shown`, async ({ page, host }) => {
+      await changeState(page, { connection });
+      await host.open(page);
+      await page.getByTestId('status').click();
+      await expect(page.getByTestId('connection')).toHaveText(text!);
+      // Auto leaves lossless audio for direct connections.
+      await expect(page.getByTestId('quality-auto')).toContainText(connection === 'direct' ? '~380 MB/h' : '~85 MB/h');
+    });
+  }
+
+  test('when it is not known, nothing is said', async ({ page, host }) => {
+    await host.open(page);
+    await page.getByTestId('status').click();
+    await expect(page.getByTestId('buffer')).toBeVisible();
+    await expect(page.getByTestId('connection')).toHaveCount(0);
+    await expect(page.getByTestId('restart-pending')).toHaveCount(0);
+  });
+
+  test('a pending restart of Windows is announced', async ({ page, host }) => {
+    await changeState(page, { restartPending: true });
+    await host.open(page);
+    await page.getByTestId('status').click();
+    await expect(page.getByTestId('restart-pending')).toContainText('Windows is waiting to restart');
+  });
+
+  test('through a relay the audio that plays is not lossless', async ({ page, host }) => {
+    await changeState(page, { connection: 'relayed' });
+    await host.open(page);
+    await page.getByTestId('listen').click();
+    await expect(page.getByTestId('status')).toContainText('Opus 192', { timeout: 20_000 });
+  });
+});
+
+test('while the PC is locked, the remote view explains it', async ({ page, host }) => {
+  let toPhone: ((message: string) => void) | undefined;
+  const fromPhone: string[] = [];
+  await page.route('**/api/remote/windows', (route) =>
+    route.fulfill({ json: [{ id: '1', processName: 'player', title: 'Player', selected: true }] }),
+  );
+  await page.routeWebSocket(/\/api\/remote\/ws/, (socket) => {
+    toPhone = (message) => socket.send(message);
+    socket.onMessage((message) => {
+      fromPhone.push((JSON.parse(message.toString()) as { type: string }).type);
+      if (fromPhone.length === 1) {
+        socket.send('{"type":"started","title":"Player","process":"player"}');
+        socket.send('{"type":"locked","value":true}');
+      }
+    });
+  });
+  await host.open(page);
+  await page.getByTestId('remote').click();
+  await expect(page.getByTestId('remote-locked')).toContainText('The PC is locked');
+  expect(fromPhone).toEqual(['start']);
+
+  toPhone!('{"type":"locked","value":false}');
+  await expect(page.getByTestId('remote-locked')).toHaveCount(0);
+  await page.getByTestId('close-remote').click();
+  await expect(page.getByTestId('remote-view')).toHaveCount(0);
+});
+
+test.describe('the panel guides to connect a phone', () => {
+  test.use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
+
+  /** A PC that is ready, as Tailscale would say it, while the test decides what happens with the phone. */
+  async function openGuide(page: Page, host: TestHost, situation: { phones: object[]; devices: number; route: number | null }) {
+    await page.route('**/api/status', async (route) => {
+      const response = await route.fetch();
+      const status = (await response.json()) as { tailscale: object };
+      await route.fulfill({
+        json: {
+          ...status,
+          devices: situation.devices,
+          tailscale: {
+            ...status.tailscale,
+            installed: true,
+            signedIn: true,
+            dnsName: 'laptop.tail1234.ts.net',
+            account: 'someone@example.com',
+            route: situation.route,
+            phones: situation.phones,
+          },
+        },
+      });
+    });
+    await page.goto(`${host.adminUrl}/#${host.adminToken}&phone`);
+  }
+
+  test('first Tailscale, then the code of this PC, and then the app', async ({ page, host }) => {
+    const situation = { phones: [{ name: 'pixel', online: false }] as object[], devices: 0, route: 443 };
+    await openGuide(page, host, situation);
+    const step = page.getByTestId('phone-step');
+    await expect(step).toHaveAttribute('data-step', 'tailscale');
+    await expect(page.getByTestId('tailscale-qr')).toContainText('sign in with someone@example.com');
+    await expect(page.getByTestId('tailscale-qr').getByAltText('QR')).toBeVisible();
+    await expect(page.getByTestId('qr')).toHaveCount(0);
+
+    situation.phones = [{ name: 'pixel', online: true }];
+    await expect(step).toHaveAttribute('data-step', 'pair');
+    const code = await page.getByTestId('qr').getAttribute('data-url');
+
+    // If the phone goes away for a moment, the code it is about to scan stays.
+    situation.phones = [];
+    await page.waitForResponse('**/api/status');
+    await page.waitForResponse('**/api/status');
+    await expect(step).toHaveAttribute('data-step', 'pair');
+    expect(await page.getByTestId('qr').getAttribute('data-url')).toBe(code);
+
+    situation.devices = 1;
+    await expect(step).toHaveAttribute('data-step', 'done');
+    await expect(page.getByText('On the phone, press Install')).toBeVisible();
+
+    await page.getByTestId('another-phone').click();
+    await expect(step).toHaveAttribute('data-step', 'pair');
+    await expect(page.getByTestId('qr')).toBeVisible();
+  });
+
+  test('a phone that already has Tailscale goes straight to the code', async ({ page, host }) => {
+    await openGuide(page, host, { phones: [], devices: 0, route: 443 });
+    await page.getByTestId('skip-tailscale').click();
+    await expect(page.getByTestId('qr')).toBeVisible();
+  });
+
+  test('if this PC is not ready, it goes to the setup', async ({ page, host }) => {
+    await openGuide(page, host, { phones: [{ name: 'pixel', online: true }], devices: 0, route: null });
+    await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');
+    await page.getByTestId('go-setup').click();
+    await expect(page.getByTestId('install-all')).toBeVisible();
+  });
+});

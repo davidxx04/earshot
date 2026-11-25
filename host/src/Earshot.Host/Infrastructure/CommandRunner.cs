@@ -18,8 +18,11 @@ public interface ICommandRunner
     /// <param name="stopWhen">Ends the program early when this returns true for the output so far.</param>
     Task<CommandResult> RunAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout, Func<string, bool>? stopWhen = null);
 
-    /// <summary>Runs a program as administrator (Windows asks the user) and waits for it.</summary>
-    Task<CommandResult> RunElevatedAsync(string exe);
+    /// <summary>
+    /// Runs a program as administrator (Windows asks the user) and waits for it. It cannot be ended from here, so after the timeout
+    /// it is just no longer waited for.
+    /// </summary>
+    Task<CommandResult> RunElevatedAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout);
 
     /// <summary>Opens a page or a file with its default program.</summary>
     void Open(string target);
@@ -85,14 +88,19 @@ public sealed class CommandRunner : ICommandRunner
         }
     }
 
-    public async Task<CommandResult> RunElevatedAsync(string exe)
+    public async Task<CommandResult> RunElevatedAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(exe) });
+            using var process = Process.Start(new ProcessStartInfo(exe, arguments)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = Path.GetDirectoryName(exe),
+            });
             if (process is not null)
             {
-                await process.WaitForExitAsync();
+                await Task.WhenAny(process.WaitForExitAsync(), Task.Delay(timeout));
             }
             return new CommandResult(0, "");
         }
@@ -127,7 +135,8 @@ public sealed class FakeCommandRunner : ICommandRunner
     public Task<CommandResult> RunAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout, Func<string, bool>? stopWhen = null) =>
         Record($"{Path.GetFileNameWithoutExtension(exe)} {string.Join(' ', arguments)}");
 
-    public Task<CommandResult> RunElevatedAsync(string exe) => Record($"elevated {Path.GetFileNameWithoutExtension(exe)}");
+    public Task<CommandResult> RunElevatedAsync(string exe, IReadOnlyList<string> arguments, TimeSpan timeout) =>
+        Record($"elevated {Path.GetFileNameWithoutExtension(exe)} {string.Join(' ', arguments)}".TrimEnd());
 
     public void Open(string target) => Record($"open {target}");
 

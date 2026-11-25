@@ -111,7 +111,7 @@ public sealed class RemoteViewService : IDisposable
                 return;
             }
             _host.Config.Update(c => c.Remote.TargetProcess = window.ProcessName);
-            using var session = new RemoteSession(socket, window, profile, _host.Ffmpeg.Find(), start.Metered, TimeProvider.System, _logger, cancel);
+            using var session = new RemoteSession(socket, window, profile, _host.Ffmpeg.Find(), start.Metered, _host.System.IsSessionLocked, TimeProvider.System, _logger, cancel);
             await RunAsync(session, window);
         }
         catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)

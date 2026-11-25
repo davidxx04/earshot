@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Earshot.Host.Infrastructure;
 
 namespace Earshot.Host.Remote;
 
@@ -43,9 +43,7 @@ public sealed unsafe class WindowCatalog(string? onlyProcess)
                 return null;
             }
             using var bitmap = icon.ToBitmap();
-            using var stream = new MemoryStream();
-            bitmap.Save(stream, ImageFormat.Png);
-            return stream.ToArray();
+            return ImageEncoding.ToPng(bitmap);
         }
         catch (Exception e) when (e is ArgumentException or ExternalException or Win32Exception or IOException)
         {

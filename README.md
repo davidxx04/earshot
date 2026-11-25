@@ -27,12 +27,16 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
 ## Quick start
 
-1. In PowerShell: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`, and press **Install everything**.
+1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Install everything**.
 2. Accept the Windows prompts, and sign in to Tailscale when the browser asks.
 3. Restart if the audio driver asks for it (Earshot continues where it was).
-4. On the phone: install Tailscale and sign in with the **same account**.
-5. Scan the QR, and in the browser menu choose **Add to home screen**.
+4. Scan the first code with the phone: it installs Tailscale. Sign in with the **same account**, and the second code appears.
+5. Scan the second code: the phone is connected. Press **Install**.
 6. For likes: enable the WebNowPlaying integration of your player.
+
+The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
+checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. To update, quit Earshot from the tray, open
+the new one and press **Install everything** in *Setup*.
 
 ## How it works
 
@@ -95,7 +99,7 @@ and restores the audio output. To remove the rest by hand:
 | Earshot | Quit it from the tray and delete `%LOCALAPPDATA%\Earshot`, `%APPDATA%\Earshot` and the shortcut in the Start menu |
 | Virtual audio cable | Run the installer of [VB-CABLE](https://vb-audio.com/Cable/) again as administrator and choose *Remove Driver*, then restart |
 | Tailscale | Settings → Apps → Tailscale → Uninstall |
-| FFmpeg | `winget uninstall --id Gyan.FFmpeg` |
+| FFmpeg | It is inside of `%LOCALAPPDATA%\Earshot`, unless you already had it |
 
 ## Control it from Claude (MCP)
 

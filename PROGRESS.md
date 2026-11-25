@@ -143,17 +143,38 @@ PC, 22 of 22 passed, and `remembers`, `outside of every monitor` and `changes si
 
 Also measured: after a signal that was lost without anything failing, the audio is back 1.9–6.5 s after it returns.
 
+## M8. Installing without friction: DONE
+
+Asked for after M7: one exe, accept what has to be accepted, scan, and that is all. The assistant copies the program to its place, downloads
+FFmpeg by itself and installs the driver without its window. The panel guides the phone step by step, and the phone has an *Install* button. The
+phone also knows if the PC is locked, if the connection goes through a relay and if Windows is waiting to restart.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 415 passed, 0 failed, 8 times in a row |
+| `npm run build --prefix web` | 439 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 68 passed |
+| `npm run e2e --prefix web`, with the published exe | audio 8, media 11, admin 9, onboarding 12 and remote view 22: 62 passed |
+| `scripts/publish.ps1` | `Earshot.exe` of 66.8 MB, smoke test passed, the dry run lists 7 steps and changes nothing |
+| `scripts/check-forbidden-words.ps1` | passed |
+
+- A test that failed now and then led to a real problem that was there before: two threads that save their first image at once can break each
+  other, so an icon could be missing in the window picker (`ImageEncoding`).
+- Not done: signing the exe (it needs a certificate), and the direct download (it needs a release).
+- Not run for real: the download of FFmpeg, the driver with `-i -h`, the copy to `%LOCALAPPDATA%` and the shortcut, the lock of Windows with the
+  view open, and the connection that Tailscale reports. They run against fakes or pretended messages, and are in TESTING.md.
+
 ## Para Davinson
 
 ### Antes de nada: la fase S no estaba hecha
 El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca
 el sistema. Lo que queda necesita que estés delante (permisos, un driver, iniciar sesión):
 
-1. `powershell -ExecutionPolicy Bypass -File scripts\setup-dev.ps1` y acepta los avisos. Reinicia si lo pide el driver.
-   O bien abre `artifacts\publish\Earshot.exe` y pulsa **Instalar todo**, que así pruebas el asistente de verdad.
+1. Abre `artifacts\publish\Earshot.exe`, pulsa **Instalar todo** y acepta los avisos. Reinicia si lo pide el driver.
+   (`scripts\setup-dev.ps1` ya no hace falta para usarlo; instala el FFmpeg más nuevo, que no es el de los tests.)
 2. Después de instalar el cable, mira que la salida **y el micrófono** predeterminados sean los tuyos (Windows a veces los cambia).
-3. Activa la integración de tu reproductor y comprueba que llegan los datos: ver notas personales (`local/PERSONAL-NOTES.md`).
-4. En el móvil: Tailscale con la misma cuenta, escanea el QR y «Añadir a pantalla de inicio».
+3. En el móvil: sigue la página «Conectar un móvil» (un código para Tailscale, otro para Earshot) y pulsa **Instalar**.
+4. Activa la integración de tu reproductor y comprueba que llegan los datos: ver notas personales (`local/PERSONAL-NOTES.md`).
 5. **Guarda una copia privada de `CONTEXT.md` y de `local/`**: no están en git.
 
 ### Qué probar a mano
@@ -164,7 +185,7 @@ La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me in
 - En pausa 10 minutos con la pantalla apagada: ¿siguen los controles en la pantalla de bloqueo?
 - El **me gusta** con tu reproductor real. La integración está leída y cubre todo, pero nadie la ha ejecutado.
 - La vista remota con la pantalla del portátil apagada, y con el monitor 4K a otro escalado.
-- Los tres formatos de audio y la vista remota con el FFmpeg de winget (yo he usado el 6.1 y ahora instala uno más nuevo).
+- Que **Instalar todo** funciona de verdad: la descarga de FFmpeg, el driver sin ventana y el arranque desde su carpeta tras reiniciar.
 
 ### Bloqueado
 | Qué | Por qué | Qué hace falta |
@@ -172,12 +193,14 @@ La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me in
 | Fase S: instalar FFmpeg, Tailscale y el cable, y activar la integración | Permisos, driver y sesión | Los pasos de arriba |
 | Captura real por el cable, cambio real de salida y `tailscale serve` real | No hay cable ni Tailscale, y en la sesión desatendida no se cambia el sistema | Probarlo después de instalar. La captura real en loopback sí está comprobada |
 | Instalador de una línea (`irm ... \| iex`) | Necesita una release publicada y el repositorio público | Subir el repositorio y crear una release con `Earshot.exe` y `Earshot.exe.sha256` |
+| Firmar el `.exe` | Necesita un certificado a nombre de alguien | Decidirlo antes de publicar. Hasta entonces, Windows avisa la primera vez |
 | Capturas del README | Mejor con tu música y tu móvil | Cuatro imágenes en `docs/images` |
 
 ### Decisiones que deberías saber
 - **Repositorio de GitHub:** me lo pediste tú, aunque las reglas del otro chat decían no crear remotos. Existe `davidxx04/earshot`, **privado y vacío**. No he
   hecho push. Para subirlo: `git push -u origin main`. Los commits llevan el correo de tu configuración global de git.
-- **FFmpeg para los tests:** un binario que viene dentro de un paquete npm, en `local/tools` (ignorado). Puedes borrarlo cuando instales FFmpeg.
+- **¿Quitar Tailscale?** Se puede (un solo código y sin cuenta), pero hacen falta servidores que alguien mantenga. Mejor decidirlo antes de publicar.
+- **FFmpeg para los tests:** un binario que viene dentro de un paquete npm, en `local/tools` (ignorado). Es la misma versión que descarga ahora el asistente.
 - **Si estabas en el PC esta noche:** las ventanas de prueba que aparecían encima eran los tests de la vista remota. Vi en una traza que alguien las apartaba;
   a partir de ahí esperé a que el PC estuviera inactivo. Perdona si te robaron el foco. No uses el ratón mientras corren.
 - El audio va por Media Source Extensions y no por `<audio src>` directo: con silencio, Chrome se quedaba parado. Está medido en DECISIONS.md.

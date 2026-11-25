@@ -49,6 +49,8 @@ public sealed class TestHost : IAsyncDisposable
             Power = Power,
             Startup = Startup,
             Commands = Commands,
+            Program = new FakeProgramInstaller(),
+            IsRestartPending = () => RestartPending,
             Clock = clock ?? TimeProvider.System,
             IsCoverAddressAllowed = _ => true,
             FindTailscale = () => TailscaleExe,
@@ -61,6 +63,7 @@ public sealed class TestHost : IAsyncDisposable
     public FakePowerManager Power { get; }
     public FakeStartupRegistration Startup { get; }
     public string? TailscaleExe { get; set; }
+    public bool RestartPending { get; set; }
 
     public FakeMediaController Media => (FakeMediaController)App.MediaSessions!;
 
@@ -104,9 +107,14 @@ public sealed class TestHost : IAsyncDisposable
 
     public string PairDevice() => App.Devices.Add("Test phone").Token;
 
-    public async Task<TestSocket> OpenSocketAsync(string path, string? token = null, string? origin = null)
+    /// <param name="address">Where Tailscale says that the phone is.</param>
+    public async Task<TestSocket> OpenSocketAsync(string path, string? token = null, string? origin = null, string? address = null)
     {
         var socket = new ClientWebSocket();
+        if (address is not null)
+        {
+            socket.Options.SetRequestHeader("X-Forwarded-For", address);
+        }
         socket.Options.SetRequestHeader("Cookie", $"{PublicServer.DeviceCookie}={token ?? PairDevice()}");
         socket.Options.SetRequestHeader("Origin", origin ?? PublicUrl);
         await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{App.PublicPort}{path}"), CancellationToken.None);

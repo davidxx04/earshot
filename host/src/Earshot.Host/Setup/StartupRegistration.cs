@@ -11,7 +11,7 @@ public interface IStartupRegistration
 }
 
 /// <summary>The Run key of the current user, which needs no administrator rights.</summary>
-public sealed class StartupRegistration : IStartupRegistration
+public sealed class StartupRegistration(IProgramInstaller program) : IStartupRegistration
 {
     private const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "Earshot";
@@ -30,7 +30,8 @@ public sealed class StartupRegistration : IStartupRegistration
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
         if (enabled)
         {
-            key.SetValue(ValueName, $"\"{Environment.ProcessPath}\"");
+            // The installed copy, because the folder of downloads does not last.
+            key.SetValue(ValueName, $"\"{(File.Exists(program.Target) ? program.Target : Environment.ProcessPath)}\"");
         }
         else
         {
@@ -44,5 +45,11 @@ public sealed class FakeStartupRegistration : IStartupRegistration
 {
     public bool IsEnabled { get; private set; }
 
-    public void Set(bool enabled) => IsEnabled = enabled;
+    public int Changes { get; private set; }
+
+    public void Set(bool enabled)
+    {
+        IsEnabled = enabled;
+        Changes++;
+    }
 }

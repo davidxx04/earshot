@@ -92,9 +92,11 @@ test('the assistant lists what is missing and says what it would do', async ({ p
   await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'missing');
   await page.getByTestId('show-plan').click();
   await expect(page.getByTestId('step-tailscale')).toContainText('Install Tailscale.Tailscale with winget');
+  await expect(page.getByTestId('step-program')).toHaveAttribute('data-state', 'missing');
 
   // In safe mode it runs against fakes: the steps that need real programs fail, and the rest is done.
   await page.getByTestId('install-all').click();
+  await expect(page.getByTestId('step-program')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('step-startup')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('step-cable')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'failed');

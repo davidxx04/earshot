@@ -32,6 +32,11 @@
               : `${t('tsReady')}: ${tailscale.dnsName}`,
         tone: tailscale.route === null ? 'warn' : 'good',
       },
+      {
+        name: t('afterRestart'),
+        value: status.restartPending ? t('restartPending') : status.startWithWindows ? t('startsAtSignIn') : t('startsByHand'),
+        tone: status.restartPending || !status.startWithWindows ? 'warn' : 'none',
+      },
     ];
   });
 

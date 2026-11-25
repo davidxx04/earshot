@@ -195,8 +195,15 @@ public sealed class PublicServer : IAsyncDisposable
         }
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
         using var lifetime = Lifetime(context);
-        await _host.State.RunAsync(socket, ClientId(context), lifetime.Token);
+        await _host.State.RunAsync(socket, ClientId(context), TailnetAddress(context), lifetime.Token);
     }
+
+    /// <summary>
+    /// Where the phone is inside the tailnet, according to Tailscale, which is who the request comes from. It only chooses which
+    /// connection to describe, so it does not matter that somebody on this PC could invent it.
+    /// </summary>
+    private static string? TailnetAddress(HttpContext context) =>
+        IPAddress.TryParse(context.Request.Headers["X-Forwarded-For"].ToString().Split(',')[^1].Trim(), out var address) ? address.ToString() : null;
 
     /// <summary>
     /// Fragmented MP4 that never ends. The phone reads it with fetch and feeds it to Media Source Extensions.

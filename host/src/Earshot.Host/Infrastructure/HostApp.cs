@@ -22,7 +22,14 @@ public sealed class HostApp : IAsyncDisposable
     private readonly PlayerBridge? _bridge;
     private readonly PublicServer _public;
     private readonly AdminServer _admin;
-    private readonly Timer _tailscaleRefresh;
+    /// <summary>With a phone connected, so that it soon knows how. The rest of the time, one of each few is enough.</summary>
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(20);
+
+    private const int IdleRefreshes = 3;
+
+    private readonly Timer _refresh;
+    private int _refreshes;
+    private volatile bool _restartPending;
     private int _disposed;
 
     public HostApp(HostOptions options, SystemServices? system = null)
@@ -38,7 +45,7 @@ public sealed class HostApp : IAsyncDisposable
         Config = new ConfigStore(Paths.Config);
         var ports = Config.Read(c => c.Ports);
 
-        Ffmpeg = new FfmpegLocator(Config);
+        Ffmpeg = new FfmpegLocator(Config, Paths);
         Devices = new DeviceRegistry(Config, Clock);
         Pairing = new PairingService(Clock);
         Listeners = new ListenerTracker();
@@ -74,13 +81,15 @@ public sealed class HostApp : IAsyncDisposable
         RemoteView = new RemoteViewService(this, _power);
         Audio.Changed += State.Notify;
         State.IsRemoteViewActive = () => RemoteView.IsActive;
+        State.ConnectionOf = Connections.For;
+        State.IsRestartPending = () => _restartPending;
         RemoteView.ActiveChanged += State.Notify;
 
         Tailscale = new Tailscale(System.Commands, Config, Loggers.CreateLogger<Tailscale>(), System.FindTailscale);
-        Setup = new SetupRunner(SetupSteps.Create(new SetupContext(Config, Ffmpeg, Tailscale, Output, System, () => PublicPort, options.Safe)));
+        Setup = new SetupRunner(SetupSteps.Create(new SetupContext(Config, Paths, Ffmpeg, Tailscale, Output, System, () => PublicPort, options.Safe)));
         _public = new PublicServer(this, options.PublicPort ?? ports.Public);
         _admin = new AdminServer(this, options.AdminPort ?? ports.Admin);
-        _tailscaleRefresh = new Timer(_ => _ = RefreshTailscaleAsync());
+        _refresh = new Timer(_ => _ = RefreshAsync());
     }
 
     public HostOptions Options { get; }
@@ -102,6 +111,7 @@ public sealed class HostApp : IAsyncDisposable
     public StateHub State { get; }
     public RemoteViewService RemoteView { get; }
     public Tailscale Tailscale { get; }
+    public ConnectionWatch Connections { get; } = new();
     public SetupRunner Setup { get; }
 
     public int PublicPort => _public.Port;
@@ -109,6 +119,7 @@ public sealed class HostApp : IAsyncDisposable
     public int? BridgePort => _bridge?.ListeningPort;
     public string? BridgeError => _bridge?.Error;
     public bool BridgeHasPlayer => _bridge?.IsAvailable ?? false;
+    public bool RestartPending => _restartPending;
     public string AdminToken => _admin.Token;
 
     /// <summary>Address that opens the settings panel already signed in.</summary>
@@ -130,7 +141,7 @@ public sealed class HostApp : IAsyncDisposable
         }
         await _public.StartAsync();
         await _admin.StartAsync();
-        _tailscaleRefresh.Change(TimeSpan.Zero, TimeSpan.FromMinutes(1));
+        _refresh.Change(TimeSpan.Zero, RefreshInterval);
         Loggers.CreateLogger<HostApp>().LogInformation(
             "Earshot {Version} started. Public port {Public}, admin port {Admin}", typeof(HostApp).Assembly.GetName().Version, PublicPort, AdminPort);
     }
@@ -142,7 +153,7 @@ public sealed class HostApp : IAsyncDisposable
             return;
         }
         // Every piece is closed even if another one fails: the PC must never be left on the silent cable.
-        await CloseAsync(_tailscaleRefresh.DisposeAsync);
+        await CloseAsync(_refresh.DisposeAsync);
         await CloseAsync(RemoteView.Dispose);
         await CloseAsync(_public.DisposeAsync);
         await CloseAsync(_admin.DisposeAsync);
@@ -179,15 +190,28 @@ public sealed class HostApp : IAsyncDisposable
         }
     }
 
-    private async Task RefreshTailscaleAsync()
+    /// <summary>Looks at what Windows and Tailscale do not tell by themselves.</summary>
+    internal async Task RefreshAsync()
     {
+        var isFirst = Interlocked.Increment(ref _refreshes) == 1;
+        if (!isFirst && !State.HasClients && _refreshes % IdleRefreshes != 0)
+        {
+            return;
+        }
         try
         {
-            await Tailscale.ReadStatusAsync();
+            var restartPending = System.IsRestartPending();
+            var changed = restartPending != _restartPending;
+            _restartPending = restartPending;
+            if (Connections.Update((await Tailscale.ReadStatusAsync()).Peers) || changed)
+            {
+                State.Notify();
+            }
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException)
+        catch (Exception e)
         {
-            Loggers.CreateLogger<HostApp>().LogInformation("Tailscale status not available: {Message}", e.Message);
+            // An exception in a timer would end the program.
+            Loggers.CreateLogger<HostApp>().LogInformation("Status not available: {Message}", e.Message);
         }
     }
 }

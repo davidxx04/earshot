@@ -18,7 +18,7 @@ public sealed class AudioHubTests : IDisposable
     {
         Environment.SetEnvironmentVariable("EARSHOT_FFMPEG", Path.Combine(Environment.SystemDirectory, "hostname.exe"));
         var config = new ConfigStore(Path.Combine(_folder, "config.json"));
-        _hub = new AudioHub(_sources, new FfmpegLocator(config), TimeProvider.System, NullLogger<AudioHub>.Instance);
+        _hub = new AudioHub(_sources, new FfmpegLocator(config, new AppPaths(null)), TimeProvider.System, NullLogger<AudioHub>.Instance);
     }
 
     public void Dispose()

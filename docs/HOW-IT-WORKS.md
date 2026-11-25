@@ -94,7 +94,21 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
 - **Safety** (`InputInjector`): before every click, the point must be inside the window, the window must be in front, and that pixel
   must really belong to it.
 
+- **A locked PC** shows nothing and accepts nothing. The host asks Windows once per second while the view is open (`LockWatch`), tells
+  the phone, and goes on by itself when it is unlocked.
+
+## Direct or through a relay
+
+Tailscale joins the phone and the PC directly when the networks in between allow it, and through one of its servers when they do not. The
+second is slower, and worth knowing when something cuts out. The host asks `tailscale status` every 20 s while a phone is connected, finds
+the phone by the address that Tailscale puts in `X-Forwarded-For`, and tells it. Every connection starts through a relay for a moment, so it
+only counts the second time (`ConnectionWatch`). With a relay, *Auto* uses Opus instead of lossless.
+
 ## Pairing
+
+The panel goes step by step (`phoneSteps.ts`): if no phone is connected to the tailnet, it shows the code to install Tailscale and the
+account to sign in with. As soon as `tailscale status` lists a phone that is connected, it shows the code of this PC, and when the phone is
+paired it says so.
 
 The panel shows a QR with a one-time token after the `#`, which browsers never send to a server. The app reads it, exchanges it for a
 permanent cookie, and removes it from the address. The PC stores only the hash of the cookie.
@@ -102,8 +116,12 @@ permanent cookie, and removes it from the address. The PC stores only the hash o
 ## The assistant
 
 Each thing that has to be in place is an `ISetupStep`: it can *check*, *explain* what it would do, and *run*. "Install everything"
-is just running them in order (`SetupRunner`). Since they only look at the real state, it can be run again at any time, and it
+is just running them in order (`SetupRunner`). The first one copies the program to `%LOCALAPPDATA%\Earshot`, so it does not matter which folder it
+was opened from. Since they only look at the real state, it can be run again at any time, and it
 continues by itself after a restart. The dry run only checks and explains.
+
+Earshot starts when the user signs in to Windows, not before: the audio, the windows and the player belong to that session. After a restart
+nobody can listen until somebody signs in, so the panel and the phone say when Windows is waiting to restart.
 
 ## Everything dangerous is in one place
 

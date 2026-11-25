@@ -21,6 +21,7 @@
   let windows = $state<WindowInfo[]>([]);
   let endReason = $state<CloseReason>('closed');
   let zoomed = $state(false);
+  let locked = $state(false);
   let typing = $state(false);
   let ripples = $state<{ id: number; at: Point; kind: string }[]>([]);
 
@@ -47,6 +48,7 @@
     socket?.close();
     socket = null;
     phase = 'connecting';
+    locked = false;
     viewport.reset();
     place();
     const jpeg = !(await supportsVideo());
@@ -54,9 +56,11 @@
       return;
     }
     socket = new RemoteSocket(
-      { window, metered: app.metered, jpeg },
+      { window, metered: app.limited, jpeg },
       {
-        onStarted: () => undefined,
+        // Every connection starts without knowing it. The PC says it at once if it is locked.
+        onStarted: () => (locked = false),
+        onLocked: (value) => (locked = value),
         onConfig: (codec, width, height) => {
           screen.configure(codec, width, height);
           viewport.setPicture({ width, height });
@@ -147,7 +151,7 @@
         continue;
       }
       const at = viewport.toNormalized(event.at);
-      if (!at || phase !== 'live') {
+      if (!at || phase !== 'live' || locked) {
         continue;
       }
       if (event.type === 'scroll') {
@@ -198,7 +202,7 @@
   }
 
   $effect(() => {
-    const metered = app.metered;
+    const metered = app.limited;
     socket?.setMetered(metered);
   });
 
@@ -243,7 +247,11 @@
     {/each}
   </div>
 
-  {#if phase === 'choosing'}
+  {#if locked && (phase === 'connecting' || phase === 'live')}
+    <div class="panel" data-testid="remote-locked" role="status">
+      <p>{t('remoteLocked')}</p>
+    </div>
+  {:else if phase === 'choosing'}
     <div class="panel" data-testid="window-picker">
       <h2>{t('chooseWindow')}</h2>
       {#each windows as window (window.id)}

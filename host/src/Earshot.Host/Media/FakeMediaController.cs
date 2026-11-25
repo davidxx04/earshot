@@ -1,7 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using Earshot.Core.Media;
+using Earshot.Host.Infrastructure;
 
 namespace Earshot.Host.Media;
 
@@ -155,9 +155,7 @@ public sealed class FakeMediaController : IMediaController, IMediaSessionList
                 graphics.DrawArc(pen, 120 - size / 2, 360 - size / 2, size, size, 190 + _index * 30, 150);
             }
         }
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, ImageFormat.Png);
-        return _drawn[url] = _covers.Put(new CoverImage(stream.ToArray(), "image/png"));
+        return _drawn[url] = _covers.Put(new CoverImage(ImageEncoding.ToPng(bitmap), "image/png"));
     }
 
     private readonly Dictionary<string, string> _drawn = [];

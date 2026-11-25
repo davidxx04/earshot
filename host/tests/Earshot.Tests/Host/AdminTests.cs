@@ -9,7 +9,14 @@ namespace Earshot.Tests.Host;
 
 public sealed class AdminTests : IAsyncLifetime
 {
-    private const string SignedIn = """{"BackendState":"Running","Self":{"DNSName":"laptop.tail1234.ts.net."},"CertDomains":["laptop.tail1234.ts.net"]}""";
+    /// <summary>With a phone. The @ is replaced with the address its traffic comes from, or with nothing if it goes through a relay.</summary>
+    private const string SignedIn =
+        """
+        {"BackendState":"Running","Self":{"DNSName":"laptop.tail1234.ts.net.","UserID":7},"CertDomains":["laptop.tail1234.ts.net"],
+         "User":{"7":{"LoginName":"someone@example.com"}},
+         "Peer":{"nodekey:a":{"DNSName":"pixel-7.tail1234.ts.net.","OS":"android","Online":true,"Active":true,"CurAddr":"@","Relay":"mad",
+                              "TailscaleIPs":["100.64.0.2"]}}}
+        """;
 
     private TestHost _host = null!;
     private HttpClient _admin = null!;
@@ -34,6 +41,7 @@ public sealed class AdminTests : IAsyncLifetime
     [InlineData("DELETE", "/api/devices/x")]
     [InlineData("POST", "/api/pairing/link")]
     [InlineData("POST", "/api/pairing/code")]
+    [InlineData("GET", "/api/pairing/tailscale")]
     [InlineData("GET", "/api/windows")]
     [InlineData("GET", "/api/log")]
     [InlineData("POST", "/api/setup/run")]
@@ -120,6 +128,63 @@ public sealed class AdminTests : IAsyncLifetime
         Assert.StartsWith("<svg", link.GetProperty("svg").GetString());
     }
 
+    [Fact]
+    public async Task The_panel_knows_the_account_and_the_phones_of_the_tailnet()
+    {
+        UseTailscale(route: 443);
+        var status = await GetAsync("/api/status");
+        Assert.Equal(0, status.GetProperty("devices").GetInt32());
+        var tailscale = status.GetProperty("tailscale");
+        Assert.Equal("someone@example.com", tailscale.GetProperty("account").GetString());
+        var phone = Assert.Single(tailscale.GetProperty("phones").EnumerateArray());
+        Assert.Equal("pixel-7", phone.GetProperty("name").GetString());
+        Assert.True(phone.GetProperty("online").GetBoolean());
+
+        _host.PairDevice();
+        Assert.Equal(1, (await GetAsync("/api/status")).GetProperty("devices").GetInt32());
+    }
+
+    [Fact]
+    public async Task There_is_a_code_to_get_tailscale_on_the_phone()
+    {
+        var qr = await GetAsync("/api/pairing/tailscale");
+        Assert.Equal("https://play.google.com/store/apps/details?id=com.tailscale.ipn", qr.GetProperty("url").GetString());
+        Assert.StartsWith("<svg", qr.GetProperty("svg").GetString());
+    }
+
+    [Fact]
+    public async Task Each_phone_knows_how_it_is_connected()
+    {
+        UseTailscale(route: 443);
+        using var phone = await _host.OpenSocketAsync("/api/ws?client=phone", address: "100.64.0.2");
+        using var local = await _host.OpenSocketAsync("/api/ws?client=local");
+        await TestHost.EventuallyAsync(() => _host.App.State.HasClients, "the phone is connected");
+
+        await _host.App.RefreshAsync();
+        await phone.WaitForJsonAsync(m => IsState(m) && Connection(m) == "direct");
+        Assert.Equal("unknown", Connection(await local.WaitForJsonAsync(IsState)));
+
+        UseTailscale(route: 443, phoneAddress: "");
+        await _host.App.RefreshAsync();
+        await _host.App.RefreshAsync();
+        await phone.WaitForJsonAsync(m => IsState(m) && Connection(m) == "relayed");
+
+        static bool IsState(JsonElement message) => message.GetProperty("type").GetString() == "state";
+        static string? Connection(JsonElement message) => message.GetProperty("connection").GetString();
+    }
+
+    [Fact]
+    public async Task A_pending_restart_is_seen_by_everybody()
+    {
+        using var phone = await _host.OpenSocketAsync("/api/ws?client=phone");
+        await TestHost.EventuallyAsync(() => _host.App.State.HasClients, "the phone is connected");
+        Assert.False((await GetAsync("/api/status")).GetProperty("restartPending").GetBoolean());
+        _host.RestartPending = true;
+        await _host.App.RefreshAsync();
+        await phone.WaitForJsonAsync(m => m.GetProperty("type").GetString() == "state" && m.GetProperty("restartPending").GetBoolean());
+        Assert.True((await GetAsync("/api/status")).GetProperty("restartPending").GetBoolean());
+    }
+
     [Theory]
     [InlineData(443, "https://laptop.tail1234.ts.net/pair#")]
     [InlineData(8443, "https://laptop.tail1234.ts.net:8443/pair#")]
@@ -146,7 +211,8 @@ public sealed class AdminTests : IAsyncLifetime
     {
         var response = await _admin.PostAsJsonAsync("/api/setup/dry-run", new { });
         var lines = (await response.Content.ReadFromJsonAsync<string[]>())!;
-        Assert.Equal(6, lines.Length);
+        Assert.Equal(7, lines.Length);
+        Assert.Contains(lines, l => l.Contains("Copy this program to"));
         Assert.Contains(lines, l => l.Contains("Tailscale.Tailscale"));
         Assert.Contains(lines, l => l.Contains("tailscale serve --bg"));
         Assert.Empty(_host.Commands.Commands);
@@ -265,7 +331,7 @@ public sealed class AdminTests : IAsyncLifetime
     }
 
     /// <summary>A signed-in Tailscale, with a route or without.</summary>
-    private void UseTailscale(int? route, int? target = null)
+    private void UseTailscale(int? route, int? target = null, string phoneAddress = "203.0.113.5:41641")
     {
         _host.TailscaleExe = "tailscale.exe";
         var routes = route is null
@@ -282,7 +348,7 @@ public sealed class AdminTests : IAsyncLifetime
             });
         _host.Commands.Answer = command => command switch
         {
-            "tailscale status --json" => new CommandResult(0, SignedIn),
+            "tailscale status --json" => new CommandResult(0, SignedIn.Replace("@\"", phoneAddress + "\"")),
             "tailscale serve status --json" => new CommandResult(0, routes),
             _ => new CommandResult(0, ""),
         };

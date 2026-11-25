@@ -17,6 +17,9 @@ namespace Earshot.Host.Web;
 /// </summary>
 public sealed class AdminServer : IAsyncDisposable
 {
+    /// <summary>Where the phone gets Tailscale from.</summary>
+    private const string TailscaleAppUrl = "https://play.google.com/store/apps/details?id=com.tailscale.ipn";
+
     private readonly HostApp _host;
     private readonly ILogger<AdminServer> _logger;
     private readonly WebApplication _app;
@@ -89,6 +92,7 @@ public sealed class AdminServer : IAsyncDisposable
         _app.MapDelete("/api/devices/{id}", (string id) => _host.Devices.Revoke(id) ? Results.NoContent() : Results.NotFound());
         _app.MapPost("/api/pairing/link", CreateLinkAsync);
         _app.MapPost("/api/pairing/code", CreateCode);
+        _app.MapGet("/api/pairing/tailscale", () => Results.Json(new { url = TailscaleAppUrl, svg = Qr(TailscaleAppUrl) }));
         _app.MapGet("/api/windows", () => Results.Json(_host.RemoteView.ListWindows().Select(w => new { w.ProcessName, w.Title }).DistinctBy(w => w.ProcessName)));
         _app.MapGet("/api/log", () => Results.Json(_host.RecentLog));
         _app.MapGet("/api/setup", () => Results.Json(new { running = _host.Setup.IsRunning, steps = _host.Setup.Status }, WebServer.Json));
@@ -141,8 +145,19 @@ public sealed class AdminServer : IAsyncDisposable
             ffmpeg = _host.Ffmpeg.Find(),
             encoder = _host.RemoteView.EncoderName,
             bridge = new { error = _host.BridgeError, connected = _host.BridgeHasPlayer },
-            tailscale = new { tailscale.Installed, tailscale.SignedIn, tailscale.DnsName, tailscale.HttpsEnabled, route },
+            tailscale = new
+            {
+                tailscale.Installed,
+                tailscale.SignedIn,
+                tailscale.DnsName,
+                tailscale.HttpsEnabled,
+                route,
+                tailscale.Account,
+                phones = tailscale.Peers.Where(p => p.IsPhone).Select(p => new { p.Name, p.Online }),
+            },
+            devices = _host.Devices.List().Count,
             startWithWindows = _host.System.Startup.IsEnabled,
+            restartPending = _host.RestartPending,
             pausedByEarshot = _host.Playback.PausedByEarshot,
             media = _host.Media.Current,
         }, WebServer.Json);
@@ -185,10 +200,14 @@ public sealed class AdminServer : IAsyncDisposable
         var (token, expires) = _host.Pairing.CreateLink();
         // Without a route, the link only works on this PC, which is still useful to try the app.
         var url = $"{baseUrl ?? $"http://localhost:{_host.PublicPort}"}/pair#{token}";
+        return Results.Json(new { url, svg = Qr(url), expires, remote = baseUrl is not null });
+    }
+
+    private static string Qr(string text)
+    {
         using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
-        var svg = new SvgQRCode(data).GetGraphic(8, "#0b0d0f", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute);
-        return Results.Json(new { url, svg, expires, remote = baseUrl is not null });
+        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        return new SvgQRCode(data).GetGraphic(8, "#0b0d0f", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute);
     }
 
     private IResult CreateCode()

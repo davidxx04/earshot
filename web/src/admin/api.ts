@@ -13,8 +13,18 @@ export interface Status {
   ffmpeg: string | null;
   encoder: string | null;
   bridge: { error: string | null; connected: boolean };
-  tailscale: { installed: boolean; signedIn: boolean; dnsName: string | null; httpsEnabled: boolean; route: number | null };
+  tailscale: {
+    installed: boolean;
+    signedIn: boolean;
+    dnsName: string | null;
+    httpsEnabled: boolean;
+    route: number | null;
+    account: string | null;
+    phones: { name: string; online: boolean }[];
+  };
+  devices: number;
   startWithWindows: boolean;
+  restartPending: boolean;
   pausedByEarshot: boolean;
   media: MediaSnapshot;
 }
@@ -49,9 +59,12 @@ export interface SetupStep {
   link: string | null;
 }
 
-export interface PairingLink {
+export interface Qr {
   url: string;
   svg: string;
+}
+
+export interface PairingLink extends Qr {
   expires: string;
   remote: boolean;
 }

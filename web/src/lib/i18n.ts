@@ -22,7 +22,7 @@ const en = {
 
   quality: 'Audio quality',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Maximum on wifi, High on mobile data',
+  qualityAutoHint: 'Maximum on wifi, High on mobile data or through a relay',
   qualityMax: 'Maximum',
   qualityMaxHint: 'Lossless (FLAC)',
   qualityHigh: 'High',
@@ -32,6 +32,15 @@ const en = {
   perHour: '~{0} MB/h',
   measured: 'Now',
   buffer: 'Buffer',
+  connection: 'Connection',
+  connectionDirect: 'Direct',
+  connectionRelayed: 'Relay',
+  relayedHint: 'This network does not allow a direct connection, so the sound goes through a Tailscale server. It may cut out more often.',
+  restartPending: 'Windows is waiting to restart on the PC. After a restart, Earshot only works when somebody signs in.',
+
+  install: 'Install',
+  installText: 'Have Earshot with the rest of your apps',
+  installMenu: 'To have Earshot with the rest of your apps: menu ⋮ → Add to home screen',
 
   statusIdle: 'Not listening',
   statusConnecting: 'Connecting',
@@ -51,7 +60,8 @@ const en = {
   pairTooMany: 'Too many attempts. Wait a minute and try again.',
 
   offlineTitle: 'Can’t reach your PC',
-  offlineHint: 'Check that the PC is on, that Earshot is running and that Tailscale is connected on this phone.',
+  offlineHint:
+    'Check that the PC is on and that Tailscale is connected on this phone. If the PC has restarted, Earshot waits until somebody signs in to Windows.',
   retry: 'Try again',
 
   close: 'Close',
@@ -67,6 +77,7 @@ const en = {
   remoteClosed: 'The window was closed on the PC.',
   remoteNoEncoder: 'The PC cannot capture that window.',
   remoteTaken: 'Another device opened the remote view.',
+  remoteLocked: 'The PC is locked. Unlock it there to use the remote view. The sound and the controls still work.',
   changeWindow: 'Change window',
 };
 
@@ -96,7 +107,7 @@ const es: Record<TextKey, string> = {
 
   quality: 'Calidad de audio',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Máxima con wifi, Alta con datos',
+  qualityAutoHint: 'Máxima con wifi, Alta con datos o por retransmisión',
   qualityMax: 'Máxima',
   qualityMaxHint: 'Sin pérdidas (FLAC)',
   qualityHigh: 'Alta',
@@ -106,6 +117,15 @@ const es: Record<TextKey, string> = {
   perHour: '~{0} MB/h',
   measured: 'Ahora',
   buffer: 'Búfer',
+  connection: 'Conexión',
+  connectionDirect: 'Directa',
+  connectionRelayed: 'Retransmitida',
+  relayedHint: 'Esta red no permite una conexión directa, así que el sonido pasa por un servidor de Tailscale. Puede cortarse más.',
+  restartPending: 'Windows tiene pendiente reiniciar en el PC. Tras un reinicio, Earshot no funciona hasta que alguien inicia sesión.',
+
+  install: 'Instalar',
+  installText: 'Ten Earshot con el resto de tus apps',
+  installMenu: 'Para tener Earshot con el resto de tus apps: menú ⋮ → Añadir a pantalla de inicio',
 
   statusIdle: 'Sin escuchar',
   statusConnecting: 'Conectando',
@@ -125,7 +145,8 @@ const es: Record<TextKey, string> = {
   pairTooMany: 'Demasiados intentos. Espera un minuto y vuelve a probar.',
 
   offlineTitle: 'No se puede contactar con el PC',
-  offlineHint: 'Comprueba que el PC está encendido, que Earshot está en marcha y que Tailscale está conectado en este móvil.',
+  offlineHint:
+    'Comprueba que el PC está encendido y que Tailscale está conectado en este móvil. Si el PC se ha reiniciado, Earshot espera a que alguien inicie sesión en Windows.',
   retry: 'Reintentar',
 
   close: 'Cerrar',
@@ -141,6 +162,7 @@ const es: Record<TextKey, string> = {
   remoteClosed: 'La ventana se ha cerrado en el PC.',
   remoteNoEncoder: 'El PC no puede capturar esa ventana.',
   remoteTaken: 'Otro dispositivo ha abierto la vista remota.',
+  remoteLocked: 'El PC está bloqueado. Desbloquéalo allí para usar la vista remota. El sonido y los controles siguen funcionando.',
   changeWindow: 'Cambiar de ventana',
 };
 

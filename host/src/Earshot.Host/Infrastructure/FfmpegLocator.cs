@@ -3,7 +3,7 @@ using Earshot.Core.Config;
 namespace Earshot.Host.Infrastructure;
 
 /// <summary>Finds ffmpeg.exe. Looked up every time, because the user may install it while Earshot is running.</summary>
-public sealed class FfmpegLocator(ConfigStore config)
+public sealed class FfmpegLocator(ConfigStore config, AppPaths paths)
 {
     public string? Find()
     {
@@ -13,6 +13,7 @@ public sealed class FfmpegLocator(ConfigStore config)
             Environment.GetEnvironmentVariable("EARSHOT_FFMPEG"),
             config.Read(c => c.Audio.FfmpegPath),
             Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"),
+            paths.Ffmpeg,
             .. SearchPath(EnvironmentVariableTarget.Process),
             // Right after an installation, the new PATH is only visible in the registry.
             .. SearchPath(EnvironmentVariableTarget.User),

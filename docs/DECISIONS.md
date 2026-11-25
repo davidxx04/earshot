@@ -187,3 +187,50 @@ read by hand: provoking them in a test would need more machinery than the fix.
 ### Frames that do not match
 While a window is restored or resized, frames of the old size still arrive. They are skipped (for a second at most), because 0–1 coordinates only make
 sense over the whole client area.
+
+## M8. Installing without friction
+
+The wish: download one exe, accept what has to be accepted, scan a code, and that is all.
+
+### What was learned from a well known open source game streaming pair
+- They also use a virtual output to silence the speakers, and also ask to pair (with a PIN, in a web panel). Away from home they need open ports
+  or a VPN, so there is nothing simpler to copy there.
+- Low-delay video over UDP is right for games. Here 2–3 s of buffer are wanted, because they are what survives the street.
+- Running as a service makes it available before signing in, but then capturing windows does not work, and the audio and the player
+  belong to the session anyway. **Decision:** no service. Say clearly what happens after a restart, and when one is pending.
+
+### Two codes instead of one
+One code for everything would need the phone to reach the PC without Tailscale: opening a port in the local network, or a public page. The panel
+shows the code of Tailscale, notices the phone in `tailscale status`, and changes to the code of the PC. Nothing new is exposed.
+
+### Without Tailscale?
+There are ways to connect both directly with one code and no account: by public key (iroh, for example, with a native app) or with WebRTC (which
+keeps the web app). Both need servers that somebody has to keep: to find each other, and relays for the networks that do not allow
+anything better. Not now: it is a decision to take before publishing widely.
+
+### FFmpeg is downloaded, not installed
+- One file in the folder of Earshot: no winget, no prompt, and it goes away with the folder.
+- **6.1.1 essentials**, the same build every test runs with (its `-version` says so), with the SHA-256 that winget publishes for that zip. Not
+  the newest one on purpose: it only reads what Earshot itself gives it, and what is tested is what is used. An FFmpeg of the
+  user is respected.
+- It is not inside of the exe: it would double its size, and its license is not ours.
+- The address and its size were checked with a HEAD request. The download and the hash are tested against a fake server. The first real
+  download will be the one of the first installation.
+
+### The driver without its window
+`-i -h` is what people in the forum of its author use; it is not documented. If the cable does not appear, the next attempt shows the window, so
+the worst case is the way it was before. Windows always asks whether to trust the driver.
+
+### The program copies itself
+Before, Windows would have started it from the downloads folder. Only the content is copied: the mark of a downloaded file would make Windows
+ask at every start, and the user has already accepted it. A build from source is never copied.
+
+### Signing
+Not done: it needs a certificate in the name of somebody. Until then Windows warns the first time. To look at before publishing.
+
+### The install button
+Chrome says that the app can be installed when it wants (at least a tap and some time looking at it). Until then the card explains the menu.
+
+### Relays
+- `CurAddr` empty in `tailscale status` means relay. Two looks in a row are needed, 20 s apart, so the quality does not jump at the start.
+- The phone is found by `X-Forwarded-For`. It could be invented by a program on the PC, and all it would change is this description.

@@ -10,6 +10,21 @@ namespace Earshot.Core.Setup;
 public sealed record TailscaleStatus(bool Installed, bool SignedIn, string? DnsName, bool HttpsEnabled)
 {
     public static readonly TailscaleStatus NotInstalled = new(false, false, null, false);
+
+    /// <summary>The account the phone has to sign in with.</summary>
+    public string? Account { get; init; }
+
+    /// <summary>The other devices of the tailnet.</summary>
+    public IReadOnlyList<TailscalePeer> Peers { get; init; } = [];
+}
+
+/// <param name="Online">It is connected to the tailnet.</param>
+/// <param name="Active">There is traffic with it right now.</param>
+/// <param name="Direct">That traffic does not go through a relay.</param>
+/// <param name="Addresses">Its addresses inside the tailnet.</param>
+public sealed record TailscalePeer(string Name, string Os, bool Online, bool Active, bool Direct, IReadOnlyList<string> Addresses)
+{
+    public bool IsPhone => Os.Equals("android", StringComparison.OrdinalIgnoreCase) || Os.Equals("ios", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Reads what the tailscale command line prints.</summary>
@@ -25,13 +40,20 @@ public static partial class TailscaleParser
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            var running = root.TryGetProperty("BackendState", out var state) && state.GetString() == "Running";
-            var name = root.TryGetProperty("Self", out var self) && self.ValueKind == JsonValueKind.Object
-                && self.TryGetProperty("DNSName", out var dns)
-                ? dns.GetString()?.TrimEnd('.')
-                : null;
-            var https = root.TryGetProperty("CertDomains", out var domains) && domains.ValueKind == JsonValueKind.Array && domains.GetArrayLength() > 0;
-            return new TailscaleStatus(true, running, string.IsNullOrEmpty(name) ? null : name, https);
+            var self = Property(root, "Self");
+            var name = Text(self, "DNSName")?.TrimEnd('.');
+            var owner = Property(self, "UserID");
+            return new TailscaleStatus(
+                Installed: true,
+                SignedIn: Text(root, "BackendState") == "Running",
+                DnsName: string.IsNullOrEmpty(name) ? null : name,
+                HttpsEnabled: Property(root, "CertDomains") is { ValueKind: JsonValueKind.Array } domains && domains.GetArrayLength() > 0)
+            {
+                Account = owner.ValueKind == JsonValueKind.Number ? Text(Property(Property(root, "User"), owner.GetRawText()), "LoginName") : null,
+                Peers = Property(root, "Peer") is { ValueKind: JsonValueKind.Object } peers
+                    ? peers.EnumerateObject().Select(p => ParsePeer(p.Value)).ToList()
+                    : [],
+            };
         }
         catch (JsonException)
         {
@@ -87,6 +109,30 @@ public static partial class TailscaleParser
         var match = ConsentLink().Match(output);
         return match.Success ? match.Value : null;
     }
+
+    private static TailscalePeer ParsePeer(JsonElement peer)
+    {
+        // Phones often say that they are called "localhost". The name in the tailnet is better.
+        var dnsName = Text(peer, "DNSName")?.Split('.')[0];
+        return new TailscalePeer(
+            string.IsNullOrEmpty(dnsName) ? Text(peer, "HostName") ?? "" : dnsName,
+            Text(peer, "OS") ?? "",
+            IsTrue(peer, "Online"),
+            IsTrue(peer, "Active"),
+            !string.IsNullOrEmpty(Text(peer, "CurAddr")),
+            Property(peer, "TailscaleIPs") is { ValueKind: JsonValueKind.Array } addresses
+                ? addresses.EnumerateArray().Where(a => a.ValueKind == JsonValueKind.String).Select(a => a.GetString()!).ToList()
+                : []);
+    }
+
+    /// <summary>Undefined if it is not there.</summary>
+    private static JsonElement Property(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value : default;
+
+    private static string? Text(JsonElement element, string name) =>
+        Property(element, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+
+    private static bool IsTrue(JsonElement element, string name) => Property(element, name).ValueKind == JsonValueKind.True;
 
     private static bool IsLocal(string target, int port) =>
         Uri.TryCreate(target, UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Port == port;

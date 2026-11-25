@@ -9,7 +9,49 @@ public class TailscaleParserTests
     {
         var status = TailscaleParser.ParseStatus(
             """{"BackendState":"Running","Self":{"DNSName":"laptop.tail1234.ts.net."},"CertDomains":["laptop.tail1234.ts.net"]}""");
-        Assert.Equal(new TailscaleStatus(true, true, "laptop.tail1234.ts.net", true), status);
+        Assert.Equal((true, true, "laptop.tail1234.ts.net", true), (status.Installed, status.SignedIn, status.DnsName, status.HttpsEnabled));
+        Assert.Null(status.Account);
+        Assert.Empty(status.Peers);
+    }
+
+    [Fact]
+    public void Reads_the_account_and_the_other_devices()
+    {
+        var status = TailscaleParser.ParseStatus(
+            """
+            {"BackendState":"Running",
+             "Self":{"DNSName":"laptop.tail1234.ts.net.","UserID":12345678901},
+             "User":{"12345678901":{"ID":12345678901,"LoginName":"someone@example.com"}},
+             "Peer":{
+               "nodekey:a":{"HostName":"localhost","DNSName":"pixel-7.tail1234.ts.net.","OS":"android","Online":true,"Active":true,
+                            "CurAddr":"","Relay":"mad","TailscaleIPs":["100.64.0.2","fd7a::2"]},
+               "nodekey:b":{"HostName":"desktop","OS":"windows","Online":false,"CurAddr":"192.168.1.5:41641","TailscaleIPs":null}}}
+            """);
+        Assert.Equal("someone@example.com", status.Account);
+        var phone = status.Peers[0];
+        Assert.Equal(("pixel-7", true, true, true, false), (phone.Name, phone.IsPhone, phone.Online, phone.Active, phone.Direct));
+        Assert.Equal(["100.64.0.2", "fd7a::2"], phone.Addresses);
+        var other = status.Peers[1];
+        Assert.Equal(("desktop", false, false, true, 0), (other.Name, other.IsPhone, other.Online, other.Direct, other.Addresses.Count));
+    }
+
+    [Theory]
+    [InlineData("""{"BackendState":"Running","Self":{"UserID":1},"User":null,"Peer":null}""")]
+    [InlineData("""{"BackendState":"Running","Self":{"UserID":"1"},"User":{"1":"x"},"Peer":[]}""")]
+    [InlineData("[]")]
+    public void Unexpected_shapes_are_not_an_error(string output)
+    {
+        var status = TailscaleParser.ParseStatus(output);
+        Assert.Null(status.Account);
+        Assert.Empty(status.Peers);
+    }
+
+    [Fact]
+    public void A_device_with_almost_nothing_is_not_an_error()
+    {
+        var peer = Assert.Single(TailscaleParser.ParseStatus("""{"Peer":{"nodekey:a":{}}}""").Peers);
+        Assert.Equal(("", false, false), (peer.Name, peer.IsPhone, peer.Online));
+        Assert.Empty(Assert.Single(TailscaleParser.ParseStatus("""{"Peer":{"nodekey:a":7}}""").Peers).Addresses);
     }
 
     [Theory]
@@ -57,6 +99,65 @@ public class TailscaleParserTests
         Assert.Equal("https://login.tailscale.com/f/serve?node=abc123", TailscaleParser.FindConsentLink(output));
         Assert.Null(TailscaleParser.FindConsentLink("https://example.com/f/serve"));
     }
+}
+
+public class ConnectionWatchTests
+{
+    private const string Phone = "100.64.0.2";
+
+    private readonly ConnectionWatch _watch = new();
+
+    [Fact]
+    public void Nothing_is_known_at_first()
+    {
+        Assert.Equal(ConnectionKind.Unknown, _watch.For(Phone));
+        Assert.Equal(ConnectionKind.Unknown, _watch.For(null));
+    }
+
+    [Fact]
+    public void A_direct_connection_is_known_at_once()
+    {
+        Assert.True(_watch.Update([Peer(direct: true)]));
+        Assert.Equal(ConnectionKind.Direct, _watch.For(Phone));
+        Assert.Equal(ConnectionKind.Direct, _watch.For("fd7a::2"));
+        Assert.Equal(ConnectionKind.Unknown, _watch.For("100.64.0.9"));
+        Assert.False(_watch.Update([Peer(direct: true)]));
+    }
+
+    [Fact]
+    public void A_relay_is_only_believed_the_second_time()
+    {
+        Assert.False(_watch.Update([Peer(direct: false)]));
+        Assert.Equal(ConnectionKind.Unknown, _watch.For(Phone));
+        Assert.True(_watch.Update([Peer(direct: false)]));
+        Assert.Equal(ConnectionKind.Relayed, _watch.For(Phone));
+        Assert.False(_watch.Update([Peer(direct: false)]));
+
+        Assert.True(_watch.Update([Peer(direct: true)]));
+        Assert.Equal(ConnectionKind.Direct, _watch.For(Phone));
+        _watch.Update([Peer(direct: false)]);
+        Assert.Equal(ConnectionKind.Unknown, _watch.For(Phone));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Without_traffic_nothing_is_known(bool online, bool active)
+    {
+        _watch.Update([Peer(direct: true)]);
+        Assert.True(_watch.Update([Peer(direct: true, online, active)]));
+        Assert.Equal(ConnectionKind.Unknown, _watch.For(Phone));
+    }
+
+    [Fact]
+    public void A_device_without_addresses_is_ignored()
+    {
+        Assert.False(_watch.Update([new TailscalePeer("x", "android", true, true, true, [])]));
+        Assert.False(_watch.Update([]));
+    }
+
+    private static TailscalePeer Peer(bool direct, bool online = true, bool active = true) =>
+        new("phone", "android", online, active, direct, [Phone, "fd7a::2"]);
 }
 
 public class SetupRunnerTests

@@ -47,6 +47,7 @@ internal sealed class RemoteSession : IDisposable
     private readonly VideoProfile? _profile;
     private readonly string? _ffmpeg;
     private readonly FrameGate _gate;
+    private readonly LockWatch _lockScreen;
     private readonly ILogger _logger;
     private readonly Channel<(WebSocketMessageType Type, byte[] Data)> _outgoing =
         Channel.CreateUnbounded<(WebSocketMessageType, byte[])>(new UnboundedChannelOptions { SingleReader = true });
@@ -65,7 +66,8 @@ internal sealed class RemoteSession : IDisposable
 
     /// <param name="profile">Null to send JPEG pictures, for browsers without WebCodecs.</param>
     public RemoteSession(
-        WebSocket socket, WindowInfo info, VideoProfile? profile, string? ffmpeg, bool metered, TimeProvider clock, ILogger logger, CancellationToken cancel)
+        WebSocket socket, WindowInfo info, VideoProfile? profile, string? ffmpeg, bool metered, Func<bool> isLocked, TimeProvider clock, ILogger logger,
+        CancellationToken cancel)
     {
         _socket = socket;
         _info = info;
@@ -75,6 +77,7 @@ internal sealed class RemoteSession : IDisposable
         _ffmpeg = ffmpeg;
         _metered = metered;
         _gate = new FrameGate(clock);
+        _lockScreen = new LockWatch(isLocked, clock);
         _logger = logger;
         _stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
     }
@@ -134,6 +137,10 @@ internal sealed class RemoteSession : IDisposable
     /// <summary>Returns false when the phone closes the view.</summary>
     private bool OnMessage(RemoteMessage message)
     {
+        if (_lockScreen.IsLocked && IsInput(message.Type))
+        {
+            return true; // it would go to the lock screen, or nowhere
+        }
         switch (message.Type)
         {
             case "stop":
@@ -176,10 +183,31 @@ internal sealed class RemoteSession : IDisposable
         return true;
     }
 
+    private static bool IsInput(string type) => type is "tap" or "doubleTap" or "longPress" or "scroll" or "text" or "key";
+
+    /// <summary>Looks whether Windows is locked, and tells the phone when that changes.</summary>
+    private bool IsLocked()
+    {
+        if (_lockScreen.Changed())
+        {
+            SendJson(new { type = "locked", value = _lockScreen.IsLocked });
+            if (!_lockScreen.IsLocked)
+            {
+                _window.Prepare();
+                _restartEncoder = true;
+            }
+        }
+        return _lockScreen.IsLocked;
+    }
+
     private async Task VideoLoopAsync()
     {
         try
         {
+            while (IsLocked())
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), _stop.Token);
+            }
             for (var attempt = 1; attempt <= MaxCaptureAttempts; attempt++)
             {
                 if (await CaptureAsync())
@@ -224,6 +252,11 @@ internal sealed class RemoteSession : IDisposable
             {
                 Close("windowClosed");
                 return true;
+            }
+            if (IsLocked())
+            {
+                started = TimeProvider.System.GetTimestamp();
+                continue;
             }
             if (_gate.CanSend && capture.TakeLatest() is { } image && !IsSame(image, _last))
             {
@@ -385,11 +418,7 @@ internal sealed class RemoteSession : IDisposable
         try
         {
             using var bitmap = new Bitmap(image.Width, image.Height, image.Width * 4, PixelFormat.Format32bppRgb, pin.AddrOfPinnedObject());
-            using var stream = new MemoryStream();
-            using var parameters = new EncoderParameters(1);
-            parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, JpegQuality);
-            bitmap.Save(stream, ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid), parameters);
-            return stream.ToArray();
+            return ImageEncoding.ToJpeg(bitmap, JpegQuality);
         }
         finally
         {

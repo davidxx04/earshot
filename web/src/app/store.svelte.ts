@@ -66,7 +66,10 @@ class EarshotApp {
 
   readonly media = $derived<MediaSnapshot | null>(this.state && this.state.media.source !== 'none' ? this.state.media : null);
   readonly listening = $derived(this.engineStatus !== 'idle');
-  readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.metered));
+  readonly relayed = $derived(this.state?.connection === 'relayed');
+  /** The connection is not for lossless audio. */
+  readonly limited = $derived(this.metered || this.relayed);
+  readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.limited));
   readonly palette = $derived<Palette>(this.cover?.palette ?? makePalette(null));
 
   readonly playing = $derived.by(() => {
@@ -262,7 +265,11 @@ class EarshotApp {
 
   private onState(state: PhoneState): void {
     const before = this.state?.media;
+    const quality = this.quality;
     this.state = state;
+    if (this.quality !== quality) {
+      this.applyQuality();
+    }
     this.clockOffset = Date.parse(state.now) - Date.now();
     this.now = Date.now();
     const media = state.media;

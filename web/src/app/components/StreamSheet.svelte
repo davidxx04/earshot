@@ -22,7 +22,7 @@
     saver: ['qualitySaver', 'qualitySaverHint'],
   };
 
-  const perHour = (setting: QualitySetting) => QUALITIES[resolveQuality(setting, app.metered)].megabytesPerHour;
+  const perHour = (setting: QualitySetting) => QUALITIES[resolveQuality(setting, app.limited)].megabytesPerHour;
 
   // With a player on the bridge there is nothing to choose: it is always in charge.
   const sessions = $derived(app.media?.source !== 'bridge' && (app.state?.sessions.length ?? 0) > 1 ? app.state!.sessions : []);
@@ -66,7 +66,21 @@
         <dt>{t('buffer')}</dt>
         <dd data-testid="buffer">{app.listening ? `${app.bufferSeconds.toFixed(1)} s` : '–'}</dd>
       </div>
+      {#if app.state && app.state.connection !== 'unknown'}
+        <div class="wide">
+          <dt>{t('connection')}</dt>
+          <dd data-testid="connection">{app.relayed ? t('connectionRelayed') : t('connectionDirect')}</dd>
+        </div>
+      {/if}
     </dl>
+
+    {#if app.relayed}
+      <p class="note">{t('relayedHint')}</p>
+    {/if}
+
+    {#if app.state?.restartPending}
+      <p class="note" data-testid="restart-pending">{t('restartPending')}</p>
+    {/if}
 
     {#if sessions.length > 0}
       <h2>{t('source')}</h2>
@@ -188,6 +202,13 @@
     padding: 0.7rem 1rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
+  }
+
+  dl .wide {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
   dt {

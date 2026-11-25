@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Earshot.Core.Media;
 using Earshot.Core.Playback;
+using Earshot.Core.Setup;
 using Earshot.Host.Audio;
 using Earshot.Host.Infrastructure;
 using Earshot.Host.Media;
@@ -15,7 +16,14 @@ namespace Earshot.Host.Web;
 /// <summary>Everything the phone needs to draw its screen.</summary>
 public sealed record PhoneState(
     string Type, MediaSnapshot Media, IReadOnlyList<MediaSessionInfo> Sessions, AudioState Audio, bool PausedByEarshot, bool RemoteViewActive,
-    string HostName, DateTimeOffset Now);
+    string HostName, DateTimeOffset Now)
+{
+    /// <summary>How this phone reaches the PC. Each one has its own.</summary>
+    public ConnectionKind Connection { get; init; }
+
+    /// <summary>Windows may restart by itself, and Earshot does not start until somebody signs in.</summary>
+    public bool RestartPending { get; init; }
+}
 
 /// <param name="Loopback">There is no virtual cable, so the speakers of the PC sound too.</param>
 public sealed record AudioState(bool Loopback, string? Error, bool StreamingPaused, int Listeners);
@@ -37,7 +45,7 @@ public sealed class StateHub : IDisposable
     /// <summary>Changes come in bursts. They are sent together.</summary>
     private static readonly TimeSpan Coalesce = TimeSpan.FromMilliseconds(60);
 
-    private readonly ConcurrentDictionary<Guid, Channel<string>> _clients = new();
+    private readonly ConcurrentDictionary<Guid, Client> _clients = new();
     private readonly IMediaController _media;
     private readonly IMediaSessionList? _sessions;
     private readonly AudioHub _audio;
@@ -67,6 +75,13 @@ public sealed class StateHub : IDisposable
     /// <summary>Set by the remote view.</summary>
     public Func<bool> IsRemoteViewActive { get; set; } = () => false;
 
+    /// <summary>How the phone with this address is connected.</summary>
+    public Func<string?, ConnectionKind> ConnectionOf { get; set; } = _ => ConnectionKind.Unknown;
+
+    public Func<bool> IsRestartPending { get; set; } = () => false;
+
+    public bool HasClients => !_clients.IsEmpty;
+
     public PhoneState Current => new(
         "state",
         _media.Current,
@@ -75,7 +90,10 @@ public sealed class StateHub : IDisposable
         _playback.PausedByEarshot,
         IsRemoteViewActive(),
         Environment.MachineName,
-        _clock.GetUtcNow());
+        _clock.GetUtcNow())
+    {
+        RestartPending = IsRestartPending(),
+    };
 
     /// <summary>Sends the new state soon.</summary>
     public void Notify()
@@ -87,16 +105,17 @@ public sealed class StateHub : IDisposable
     }
 
     /// <summary>Serves one phone until it disconnects.</summary>
-    public async Task RunAsync(WebSocket socket, string clientId, CancellationToken cancel)
+    /// <param name="address">Its address inside the tailnet, if it is known.</param>
+    public async Task RunAsync(WebSocket socket, string clientId, string? address, CancellationToken cancel)
     {
         var id = Guid.NewGuid();
         // Only the last state matters, so a slow phone never accumulates old ones.
-        var outgoing = Channel.CreateBounded<string>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
-        _clients[id] = outgoing;
+        var client = new Client(Channel.CreateBounded<string>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest }), address);
+        _clients[id] = client;
         _listeners.SocketOpened(clientId);
-        outgoing.Writer.TryWrite(Serialize());
+        Send(client, Current);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        var sending = SendAsync(socket, outgoing.Reader, stop.Token);
+        var sending = SendAsync(socket, client.Outgoing.Reader, stop.Token);
         try
         {
             var buffer = new byte[MaxMessageBytes];
@@ -141,10 +160,10 @@ public sealed class StateHub : IDisposable
         Interlocked.Exchange(ref _pending, 0);
         try
         {
-            var state = Serialize();
+            var state = Current;
             foreach (var client in _clients.Values)
             {
-                client.Writer.TryWrite(state);
+                Send(client, state);
             }
         }
         catch (Exception e)
@@ -154,7 +173,8 @@ public sealed class StateHub : IDisposable
         }
     }
 
-    private string Serialize() => JsonSerializer.Serialize(Current, WebServer.Json);
+    private void Send(Client client, PhoneState state) =>
+        client.Outgoing.Writer.TryWrite(JsonSerializer.Serialize(state with { Connection = ConnectionOf(client.Address) }, WebServer.Json));
 
     private static async Task SendAsync(WebSocket socket, ChannelReader<string> messages, CancellationToken cancel)
     {
@@ -185,6 +205,8 @@ public sealed class StateHub : IDisposable
             return Ping;
         }
     }
+
+    private sealed record Client(Channel<string> Outgoing, string? Address);
 
     private sealed record PhoneMessage(string? Type, bool Value);
 }

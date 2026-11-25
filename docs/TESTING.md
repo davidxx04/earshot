@@ -17,19 +17,24 @@ PC meanwhile: moving that window, or the mouse over it, makes them fail.
 These need a person, a phone, or changes on the system that the tests never make. Tick them on a real PC.
 
 ### Installation
-- [ ] `Earshot.exe` on a clean user: the assistant opens by itself.
-- [ ] **Install everything** installs FFmpeg, Tailscale and the cable, with clear messages at each Windows prompt.
-- [ ] If the driver asks for a restart, the assistant continues after it.
+- [ ] `Earshot.exe` from the downloads folder: the assistant opens by itself.
+- [ ] **Install everything** copies the program, downloads FFmpeg and installs Tailscale and the cable, with clear messages at each prompt.
+- [ ] The driver installs without its window (`-i -h`, which its author does not document): only the Windows prompts appear.
+- [ ] If the driver asks for a restart, the assistant continues after it, from `%LOCALAPPDATA%\Earshot`. If the cable is still missing,
+      doing the step again opens the window of the installer.
+- [ ] Opening Earshot again from the Start menu shows the panel of the one that is running.
 - [ ] After installing the cable, the default output **and the default microphone** are still the ones you had. If Windows changed
       the microphone, put it back in Settings → Sound.
 - [ ] If Tailscale asks to enable HTTPS or Serve, the link appears, and after accepting it the step works.
-- [ ] The QR appears at the end.
-- [ ] FFmpeg from winget (newer than the 6.1 used in development): the three qualities and the remote view work.
+- [ ] The page to connect a phone appears at the end.
+- [ ] With an FFmpeg that was already on the PC (newer than the 6.1.1 of the tests): the three qualities and the remote view work.
 
 ### Pairing
+- [ ] Phone without Tailscale: the first code opens its page in the store. After signing in with the account shown, the panel goes on by itself.
+- [ ] *Install* appears on the phone (it can take half a minute in Chrome) and leaves Earshot with the other apps, without pairing again.
 - [ ] Scan the QR with the camera: the app opens already paired. Scanning it again does not pair another phone.
 - [ ] The 6-digit code works, and expires after 5 minutes.
-- [ ] *Add to home screen*: it opens without browser bars, with its icon.
+- [ ] The installed app opens without browser bars, with its icon.
 - [ ] With the PC off: "Can't reach your PC", and *Try again* works when it is back.
 
 ### Audio
@@ -45,6 +50,7 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] Airplane mode for 10 s: it recovers. For 1 minute: the player pauses, and when the signal is back it resumes.
 - [ ] If you paused it yourself, it does not resume.
 - [ ] 1 hour with the screen off without stops.
+- [ ] *Connection* in the quality sheet says *Direct* at home. On mobile data, compare it with `tailscale status` on the PC.
 - [ ] Paused for 10 minutes with the screen off: the lock screen controls are still there, and play resumes at once.
 - [ ] A phone call pauses the player. Play resumes it afterwards. Same with unplugged or disconnected headphones.
 
@@ -69,6 +75,11 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] Unplug that monitor with the window on it: opening the view brings it to the laptop.
 - [ ] Switch to another app on the phone for a minute and come back: the picture is there at once.
 - [ ] On mobile data it uses less.
+- [ ] Lock the PC (Win+L) with the view open: the phone explains it, and the sound goes on. Unlock it: the picture comes back.
+
+### After a restart
+- [ ] With an update of Windows waiting for a restart, the panel and the quality sheet say so.
+- [ ] After a restart and signing in, Earshot is there without doing anything.
 
 ### Power
 - [ ] The PC does not sleep with Earshot running. With the option off, it does.

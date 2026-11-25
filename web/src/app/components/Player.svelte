@@ -3,6 +3,7 @@
   import { t } from '../../lib/i18n';
   import { app } from '../store.svelte';
   import Ear from './Ear.svelte';
+  import InstallCard from './InstallCard.svelte';
   import Progress from './Progress.svelte';
   import Status from './Status.svelte';
   import StreamSheet from './StreamSheet.svelte';
@@ -44,6 +45,8 @@
   </header>
 
   <section>
+    <InstallCard />
+
     {#if notice}
       <p class="notice" role="status">{notice}</p>
     {/if}
@@ -305,9 +308,10 @@
     align-items: center;
     justify-content: center;
     gap: 0.6rem;
-    padding: 0 1rem;
+    padding: 0 0.6rem;
     font: 750 1.55rem/1 var(--title);
     letter-spacing: 0.01em;
+    white-space: nowrap;
   }
 
   .like.on {

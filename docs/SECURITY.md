@@ -59,8 +59,10 @@ panel and the phone app are separate builds: the public port does not contain th
 ## Installing
 
 - `install.ps1` checks the SHA-256 published in the release before running anything.
-- FFmpeg and Tailscale come from winget. The audio cable comes from its official site over HTTPS, and its installer only runs if its
-  digital signature is valid and belongs to its author.
+- Tailscale comes from winget. FFmpeg comes from the releases of its author, always the same version, and it is only used if its SHA-256
+  is the one written in the code of Earshot (the one winget publishes for that file). The audio cable comes from its official site over
+  HTTPS, and its installer only runs if its digital signature is valid and belongs to its author.
+- The code to install Tailscale on the phone is the address of its page in the store, written in the code of Earshot.
 - Nothing needs administrator rights except the installers of Tailscale and of the audio driver, for which Windows asks.
 
 ## Reporting a problem

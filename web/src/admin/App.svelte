@@ -56,7 +56,7 @@
       {#if page === 'overview'}
         <Overview {status} {refresh} />
       {:else if page === 'phone'}
-        <Phone {status} />
+        <Phone {status} onsetup={() => (page = 'setup')} />
       {:else if page === 'setup'}
         <Setup onfinish={() => (page = 'phone')} />
       {:else if page === 'settings'}

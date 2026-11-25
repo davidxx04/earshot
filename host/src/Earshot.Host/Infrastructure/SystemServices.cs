@@ -16,6 +16,13 @@ public sealed class SystemServices
     public required IPowerManager Power { get; init; }
     public required IStartupRegistration Startup { get; init; }
     public required ICommandRunner Commands { get; init; }
+    public required IProgramInstaller Program { get; init; }
+
+    /// <summary>Whether Windows is showing its lock screen.</summary>
+    public Func<bool> IsSessionLocked { get; init; } = () => false;
+
+    /// <summary>Whether an update of Windows is waiting for a restart.</summary>
+    public Func<bool> IsRestartPending { get; init; } = () => false;
 
     /// <summary>Which addresses covers may come from. Null means "public ones only".</summary>
     public Func<System.Net.IPAddress, bool>? IsCoverAddressAllowed { get; init; }
@@ -30,13 +37,21 @@ public sealed class SystemServices
         IAudioSourceFactory sources = options.TestSource is { } test
             ? new TestSourceFactory(test)
             : new WasapiSourceFactory(loggers.CreateLogger<WasapiSourceFactory>());
-        return options.Safe ? CreateSafe(sources) : new SystemServices
+        if (options.Safe)
+        {
+            return CreateSafe(sources);
+        }
+        var program = new ProgramInstaller();
+        return new SystemServices
         {
             AudioSources = sources,
             Output = new AudioOutputSwitcher(loggers.CreateLogger<AudioOutputSwitcher>()),
             Power = new PowerManager(),
-            Startup = new StartupRegistration(),
+            Startup = new StartupRegistration(program),
             Commands = new CommandRunner(),
+            Program = program,
+            IsSessionLocked = WindowsSession.IsLocked,
+            IsRestartPending = WindowsSession.IsRestartPending,
         };
     }
 
@@ -47,6 +62,7 @@ public sealed class SystemServices
         Power = new FakePowerManager(),
         Startup = new FakeStartupRegistration(),
         Commands = new FakeCommandRunner(),
+        Program = new FakeProgramInstaller(),
         FindTailscale = () => null,
     };
 }

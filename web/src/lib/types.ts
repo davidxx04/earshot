@@ -38,6 +38,9 @@ export interface MediaSessionInfo {
   selected: boolean;
 }
 
+/** Direct is straight from the PC to the phone. Relayed goes through a server of Tailscale, and it is slower. */
+export type ConnectionKind = 'unknown' | 'direct' | 'relayed';
+
 export interface PhoneState {
   type: 'state';
   media: MediaSnapshot;
@@ -47,6 +50,8 @@ export interface PhoneState {
   remoteViewActive: boolean;
   hostName: string;
   now: string;
+  connection: ConnectionKind;
+  restartPending: boolean;
 }
 
 export interface WindowInfo {

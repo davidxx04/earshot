@@ -58,7 +58,7 @@ Phone → host (JSON): `start {window, metered, jpeg}` first, then `tap`, `doubl
 `text {text}`, `key {key}`, `ack {seq}`, `keyframe`, `network {metered}`, `pause`, `resume` and `stop`.
 Coordinates go from 0 to 1 over the client area; `dx` and `dy` are fractions of its size.
 
-Host → phone: JSON `started`, `config {codec, width, height}` and `closed {reason}`, and binary packets: 1 byte of kind (1 = H.264
+Host → phone: JSON `started`, `config {codec, width, height}`, `locked {value}` and `closed {reason}`, and binary packets: 1 byte of kind (1 = H.264
 Annex B, 2 = JPEG), 1 byte of flags (1 = key picture), 4 bytes with the number of the picture (little endian), and the picture.
 
 ## Admin API (port 47822)
@@ -66,7 +66,7 @@ Annex B, 2 = JPEG), 1 byte of flags (1 = key picture), 4 bytes with the number o
 Needs `Authorization: Bearer <token>`, with the token in `%APPDATA%\Earshot\admin-token`.
 
 `GET /api/status`, `GET|PUT /api/config`, `GET /api/devices`, `DELETE /api/devices/{id}`, `POST /api/pairing/link`,
-`POST /api/pairing/code`, `GET /api/windows`, `GET /api/log`, `GET /api/setup`, `POST /api/setup/{check|run|dry-run|finish|undo}`,
+`POST /api/pairing/code`, `GET /api/pairing/tailscale`, `GET /api/windows`, `GET /api/log`, `GET /api/setup`, `POST /api/setup/{check|run|dry-run|finish|undo}`,
 `POST /api/streaming/{pause|resume}`, `GET /api/media/sessions`, `POST /api/media/select`, `POST /api/media/{command}`.
 
 ## Files
@@ -76,4 +76,5 @@ Needs `Authorization: Bearer <token>`, with the token in `%APPDATA%\Earshot\admi
 | `%APPDATA%\Earshot\config.json` | Settings and paired phones (hashes only) |
 | `%APPDATA%\Earshot\admin-token` | Token of the settings panel |
 | `%LOCALAPPDATA%\Earshot\logs` | One log per day, kept for a week |
-| `%LOCALAPPDATA%\Earshot\Earshot.exe` | Where `install.ps1` puts the program |
+| `%LOCALAPPDATA%\Earshot\Earshot.exe` | Where the assistant (or `install.ps1`) puts the program |
+| `%LOCALAPPDATA%\Earshot\ffmpeg` | FFmpeg, if the PC had none |

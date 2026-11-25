@@ -94,6 +94,9 @@ public sealed class SetupConfig
 
     /// <summary>HTTPS port of the route Earshot created.</summary>
     public int ServeHttpsPort { get; set; } = 443;
+
+    /// <summary>The audio driver was installed without its window. If it did not work, the next attempt shows it.</summary>
+    public bool CableTriedSilently { get; set; }
 }
 
 /// <summary>A paired phone. Only the hash of its token is stored.</summary>

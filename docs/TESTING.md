@@ -18,18 +18,21 @@ These need a person, a phone, or changes on the system that the tests never make
 
 ### Installation
 - [ ] `Earshot.exe` from the downloads folder: the assistant opens by itself.
-- [ ] **Install everything** copies the program, downloads FFmpeg and installs Tailscale and the cable, with clear messages at each prompt.
+- [ ] **Continue** copies the program, downloads FFmpeg and installs Tailscale and the cable, and the box says what to press at each prompt.
 - [ ] The driver installs without its window (`-i -h`, which its author does not document): only the Windows prompts appear.
 - [ ] If the driver asks for a restart, the assistant continues after it, from `%LOCALAPPDATA%\Earshot`. If the cable is still missing,
       doing the step again opens the window of the installer.
 - [ ] Opening Earshot again from the Start menu shows the panel of the one that is running.
 - [ ] After installing the cable, the default output **and the default microphone** are still the ones you had. If Windows changed
       the microphone, put it back in Settings → Sound.
-- [ ] If Tailscale asks to enable HTTPS or Serve, the link appears, and after accepting it the step works.
+- [ ] If Tailscale asks to enable Serve, its page opens by itself, and after accepting there the step ends without pressing anything.
+- [ ] The first visit from the phone does not wait for the certificate (the assistant already got it).
 - [ ] The page to connect a phone appears at the end.
+- [ ] *Restart now* in the box restarts Windows, and the assistant is there after signing in.
 - [ ] With an FFmpeg that was already on the PC (newer than the 6.1.1 of the tests): the three qualities and the remote view work.
 
 ### Pairing
+- [ ] Before the PC is ready, *Connect a phone* shows no code, only *Continue*.
 - [ ] Phone without Tailscale: the first code opens its page in the store. After signing in with the account shown, the panel goes on by itself.
 - [ ] *Install* appears on the phone (it can take half a minute in Chrome) and leaves Earshot with the other apps, without pairing again.
 - [ ] Scan the QR with the camera: the app opens already paired. Scanning it again does not pair another phone.

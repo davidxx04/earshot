@@ -5,7 +5,7 @@
   import { call, type PairingLink, type Qr, type Status } from '../api';
   import { t } from '../texts';
 
-  let { status, onsetup }: { status: Status; onsetup: () => void } = $props();
+  let { status, onsetup, ondone }: { status: Status; onsetup: () => void; ondone: () => void } = $props();
 
   let link = $state<PairingLink | null>(null);
   let code = $state<{ code: string; expires: string } | null>(null);
@@ -25,10 +25,11 @@
     }),
   );
 
+  const numbers = { pc: 0, tailscale: 1, pair: 2, done: 3 } as const;
+  const number = $derived(numbers[step]);
+
   const address = $derived(
-    status.tailscale.route !== null
-      ? `https://${status.tailscale.dnsName}${status.tailscale.route === 443 ? '' : `:${status.tailscale.route}`}`
-      : `http://localhost:${status.ports.public}`,
+    `https://${status.tailscale.dnsName}${status.tailscale.route === 443 ? '' : `:${status.tailscale.route}`}`,
   );
 
   const time = (iso: string) => new Date(iso).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
@@ -49,7 +50,7 @@
 
   // The code only lasts some minutes, and installing Tailscale may take longer. So it is made when it is going to be seen.
   $effect(() => {
-    if (step === 'pair' || step === 'pc') {
+    if (step === 'pair') {
       void createLink();
     }
   });
@@ -76,13 +77,21 @@
   <img src="data:image/svg+xml;utf8,{encodeURIComponent(svg)}" alt="QR" />
 {/snippet}
 
-<div class="page" data-testid="phone-step" data-step={step}>
-  <h1>{t('phone')}</h1>
+{#snippet waiting()}
+  <p class="waiting"><span class="dot"></span>{t('waitingPhone')}</p>
+{/snippet}
 
-  {#if step === 'done'}
-    <p class="good">{t('phoneDone')}</p>
-    <p>{t('phoneInstall')}</p>
-    <div><button data-testid="another-phone" onclick={another}>{t('phoneAnother')}</button></div>
+<div class="page" data-testid="phone-step" data-step={step}>
+  <div>
+    <h1>{t('phone')}</h1>
+    {#if number > 0}<p class="muted">{t('stepOf', number)}</p>{/if}
+  </div>
+
+  {#if step === 'pc'}
+    <section class="group">
+      <p>{t('phonePcFirst')}</p>
+      <div><button class="primary" data-testid="go-setup" onclick={onsetup}>{t('continue')}</button></div>
+    </section>
   {:else if step === 'tailscale'}
     <div class="qr" data-testid="tailscale-qr">
       {#if getTailscale}{@render picture(getTailscale.svg)}{/if}
@@ -91,37 +100,43 @@
         <ol>
           <li>{t('tailscaleScan')}</li>
           <li>{status.tailscale.account ? t('tailscaleSignIn', status.tailscale.account) : t('tailscaleSignInSame')}</li>
+          <li>{t('tailscaleVpn')}</li>
         </ol>
-        <p class="muted">{t('tailscaleWaiting')}</p>
-        <button data-testid="skip-tailscale" onclick={() => (skipped = true)}>{t('tailscaleSkip')}</button>
+        {@render waiting()}
+        <button class="quiet" data-testid="skip-tailscale" onclick={() => (skipped = true)}>{t('tailscaleSkip')}</button>
       </div>
     </div>
-  {:else if link}
-    <div class="qr">
-      <div class="code-picture" data-testid="qr" data-url={link.url}>{@render picture(link.svg)}</div>
-      <div>
-        {#if step === 'pair'}
+  {:else if step === 'pair'}
+    {#if link}
+      <div class="qr">
+        <div class="code-picture" data-testid="qr" data-url={link.url}>{@render picture(link.svg)}</div>
+        <div>
           <h2>{t('phoneStep2')}</h2>
           <p>{t('qrHint')}</p>
-        {:else}
-          <p class="warn">{t('qrLocal')}</p>
-          <button class="primary" data-testid="go-setup" onclick={onsetup}>{t('qrGoSetup')}</button>
-        {/if}
-        <p class="muted">{t('qrExpires', time(link.expires))}</p>
-        <button onclick={createLink}>{t('newQr')}</button>
+          {@render waiting()}
+          <p class="muted">{t('qrExpires', time(link.expires))}</p>
+          <button class="quiet" onclick={createLink}>{t('newQr')}</button>
+        </div>
       </div>
-    </div>
-  {/if}
-
-  {#if step === 'pair' || step === 'pc'}
-    <section class="group">
-      <h2>{t('codeTitle')}</h2>
+    {/if}
+    <details class="group">
+      <summary>{t('codeTitle')}</summary>
       {#if code}
         <p>{t('codeHint', address)}</p>
         <p class="code" data-testid="code">{code.code}</p>
         <p class="muted">{t('qrExpires', time(code.expires))}</p>
       {/if}
       <div><button data-testid="new-code" onclick={createCode}>{t('newCode')}</button></div>
+    </details>
+  {:else}
+    <section class="group">
+      <h2>{t('phoneStep3')}</h2>
+      <p class="good">{t('phoneDone')}</p>
+      <p>{t('phoneInstall')}</p>
+      <div class="row">
+        <button class="primary" data-testid="phone-finish" onclick={ondone}>{t('finish')}</button>
+        <button data-testid="another-phone" onclick={another}>{t('phoneAnother')}</button>
+      </div>
     </section>
   {/if}
 </div>
@@ -158,10 +173,43 @@
     padding-left: 1.2rem;
     display: grid;
     gap: 0.5rem;
+    font-size: 1.05rem;
   }
 
-  .warn {
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .quiet {
+    background: none;
+    color: var(--muted);
+    padding-left: 0;
+  }
+
+  .waiting {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     color: var(--warn);
+  }
+
+  .dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .group .primary {
+    background: var(--accent);
   }
 
   .good {

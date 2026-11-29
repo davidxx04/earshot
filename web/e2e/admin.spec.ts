@@ -6,6 +6,18 @@ const openPanel = async (page: Page, host: TestHost, where = '') => {
   await expect(page.getByTestId('nav-overview')).toBeVisible();
 };
 
+/** In safe mode there is no Tailscale. The panel is told that this PC is ready and a phone is in the tailnet. */
+const readyForPhones = (page: Page) =>
+  page.route('**/api/status', async (route) => {
+    const status = (await (await route.fetch()).json()) as { tailscale: object };
+    await route.fulfill({
+      json: {
+        ...status,
+        tailscale: { ...status.tailscale, signedIn: true, dnsName: 'laptop.tail1234.ts.net', route: 443, phones: [{ name: 'pixel', online: true }] },
+      },
+    });
+  });
+
 test.use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
 
 test('without the token the panel shows nothing', async ({ page, host }) => {
@@ -27,7 +39,22 @@ test('shows the state and pauses the stream', async ({ page, host }) => {
   await expect(page.getByRole('button', { name: 'Pause streaming' })).toBeVisible();
 });
 
+test('what is missing is always one button away', async ({ page, host }) => {
+  await openPanel(page, host);
+  await expect(page.getByTestId('todo')).toHaveAttribute('data-page', 'setup');
+  await page.getByTestId('todo').getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByTestId('install-all')).toHaveText('Continue');
+});
+
+test('without remote access there is no QR to scan', async ({ page, host }) => {
+  await openPanel(page, host, 'phone');
+  await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');
+  await expect(page.getByTestId('qr')).toHaveCount(0);
+  await expect(page.getByTestId('new-code')).toHaveCount(0);
+});
+
 test('a phone pairs with the QR, and only once', async ({ page, host, browser }) => {
+  await readyForPhones(page);
   await openPanel(page, host, 'phone');
   const url = (await page.getByTestId('qr').getAttribute('data-url'))!;
 
@@ -53,7 +80,9 @@ test('a phone pairs with the QR, and only once', async ({ page, host, browser })
 });
 
 test('a phone pairs with the code', async ({ page, host, browser }) => {
+  await readyForPhones(page);
   await openPanel(page, host, 'phone');
+  await page.getByText('Without a camera').click();
   await page.getByTestId('new-code').click();
   const code = (await page.getByTestId('code').textContent())!;
 
@@ -101,6 +130,7 @@ test('the assistant lists what is missing and says what it would do', async ({ p
   await expect(page.getByTestId('step-cable')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'failed');
   await expect(page.getByTestId('install-all')).toBeEnabled();
+  await expect(page.getByTestId('setup-ask')).toContainText('Press Continue to try again');
 });
 
 test('shows the log', async ({ page, host }) => {

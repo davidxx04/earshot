@@ -140,7 +140,7 @@ public sealed class InstallTests : IDisposable
         _startup.Set(true);
         var step = new ProgramStep(_setup);
         Assert.Equal(SetupState.Missing, (await step.CheckAsync(CancellationToken.None)).State);
-        Assert.Equal(SetupState.Done, (await step.RunAsync(_ => { }, CancellationToken.None)).State);
+        Assert.Equal(SetupState.Done, (await step.RunAsync((_, _) => { }, CancellationToken.None)).State);
         Assert.True(_program.IsInstalled);
         Assert.Equal(2, _startup.Changes);
     }

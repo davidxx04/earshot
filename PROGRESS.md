@@ -164,13 +164,28 @@ phone also knows if the PC is locked, if the connection goes through a relay and
 - Not run for real: the download of FFmpeg, the driver with `-i -h`, the copy to `%LOCALAPPDATA%` and the shortcut, the lock of Windows with the
   view open, and the connection that Tailscale reports. They run against fakes or pretended messages, and are in TESTING.md.
 
+## M9. Zero friction, after the first real installation: DONE
+
+Davinson installed it for real. Everything worked up to *Remote access* (Serve had to be enabled in a page of Tailscale), and the
+phone page showed a code with `localhost`, which the phone could not open. Now there is one *Continue*, a box that says exactly what
+to do, Serve waits for its page by itself, and no code appears until the PC can be reached. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 417 passed, 0 failed |
+| `npm run build --prefix web` | 441 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 75 passed |
+| `npm run e2e --prefix web`, with the published exe | admin, onboarding, audio and media: 43 passed. Remote view not run (unchanged, and it moves the mouse while Davinson uses the PC) |
+| `scripts/publish.ps1` | `Earshot.exe` of 66.8 MB, smoke test passed, nothing changed |
+| `scripts/check-forbidden-words.ps1` | passed |
+
 ## Para Davinson
 
 ### Antes de nada: la fase S no estaba hecha
 El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca
 el sistema. Lo que queda necesita que estés delante (permisos, un driver, iniciar sesión):
 
-1. Abre `artifacts\publish\Earshot.exe`, pulsa **Instalar todo** y acepta los avisos. Reinicia si lo pide el driver.
+1. Abre `artifacts\publish\Earshot.exe`, pulsa **Continuar** y haz lo que diga el recuadro. Reinicia si lo pide el driver.
    (`scripts\setup-dev.ps1` ya no hace falta para usarlo; instala el FFmpeg más nuevo, que no es el de los tests.)
 2. Después de instalar el cable, mira que la salida **y el micrófono** predeterminados sean los tuyos (Windows a veces los cambia).
 3. En el móvil: sigue la página «Conectar un móvil» (un código para Tailscale, otro para Earshot) y pulsa **Instalar**.
@@ -185,7 +200,7 @@ La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me in
 - En pausa 10 minutos con la pantalla apagada: ¿siguen los controles en la pantalla de bloqueo?
 - El **me gusta** con tu reproductor real. La integración está leída y cubre todo, pero nadie la ha ejecutado.
 - La vista remota con la pantalla del portátil apagada, y con el monitor 4K a otro escalado.
-- Que **Instalar todo** funciona de verdad: la descarga de FFmpeg, el driver sin ventana y el arranque desde su carpeta tras reiniciar.
+- Que **Continuar** llega hasta el final: el acceso remoto sigue solo al activar Serve, y el arranque desde su carpeta tras reiniciar.
 
 ### Bloqueado
 | Qué | Por qué | Qué hace falta |
@@ -197,8 +212,8 @@ La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me in
 | Capturas del README | Mejor con tu música y tu móvil | Cuatro imágenes en `docs/images` |
 
 ### Decisiones que deberías saber
-- **Repositorio de GitHub:** me lo pediste tú, aunque las reglas del otro chat decían no crear remotos. Existe `davidxx04/earshot`, **privado y vacío**. No he
-  hecho push. Para subirlo: `git push -u origin main`. Los commits llevan el correo de tu configuración global de git.
+- **Repositorio de GitHub:** me lo pediste tú, aunque las reglas del otro chat decían no crear remotos. Existe `davidxx04/earshot`, **privado**. Subido el
+  2026-11-30 porque lo pediste; lo que cambie después se sube cuando lo pidas. Los commits llevan el correo de tu configuración global de git.
 - **¿Quitar Tailscale?** Se puede (un solo código y sin cuenta), pero hacen falta servidores que alguien mantenga. Mejor decidirlo antes de publicar.
 - **FFmpeg para los tests:** un binario que viene dentro de un paquete npm, en `local/tools` (ignorado). Es la misma versión que descarga ahora el asistente.
 - **Si estabas en el PC esta noche:** las ventanas de prueba que aparecían encima eran los tests de la vista remota. Vi en una traza que alguien las apartaba;

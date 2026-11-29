@@ -21,6 +21,9 @@ public sealed record SetupOutcome(SetupState State, string Message, string? Link
     public static SetupOutcome Failed(string message) => new(SetupState.Failed, message);
 }
 
+/// <summary>What a step is doing now. With a link when the user has to open a page meanwhile.</summary>
+public delegate void SetupReport(string message, string? link = null);
+
 /// <summary>One thing that has to be in place.</summary>
 public interface ISetupStep
 {
@@ -34,7 +37,7 @@ public interface ISetupStep
     Task<SetupOutcome> CheckAsync(CancellationToken cancel);
 
     /// <summary>Does it. Called only when the check says it is missing.</summary>
-    Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel);
+    Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel);
 }
 
 public sealed record SetupStepStatus(string Id, string Title, string Plan, SetupState State, string Message, string? Link);
@@ -135,7 +138,7 @@ public sealed class SetupRunner(IReadOnlyList<ISetupStep> steps)
         Set(step, new SetupOutcome(SetupState.Running, "Starting"));
         try
         {
-            Set(step, await step.RunAsync(message => Set(step, new SetupOutcome(SetupState.Running, message)), cancel));
+            Set(step, await step.RunAsync((message, link) => Set(step, new SetupOutcome(SetupState.Running, message, link)), cancel));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

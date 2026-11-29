@@ -39,8 +39,14 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
     /// <summary>The HTTPS port that already leads to Earshot, or null.</summary>
     public async Task<int?> FindRouteAsync(int localPort) => TailscaleParser.FindRoute(await ReadRoutesAsync(), localPort);
 
-    /// <summary>Creates the route from the tailnet to the public port of Earshot.</summary>
-    public async Task<SetupOutcome> CreateRouteAsync(int localPort)
+    /// <summary>How often to try again while the user enables Serve in the page of Tailscale.</summary>
+    internal TimeSpan ConsentPoll { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Creates the route from the tailnet to the public port of Earshot. If the tailnet has to allow it first, the page for that is
+    /// opened in the browser, and it waits up to <paramref name="wait"/> for the user to accept, so nothing has to be pressed here.
+    /// </summary>
+    public async Task<SetupOutcome> CreateRouteAsync(int localPort, TimeSpan wait, SetupReport? report = null)
     {
         if (FindExe() is not { } exe)
         {
@@ -56,18 +62,46 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
             return SetupOutcome.Failed("All the HTTPS ports of Tailscale Serve are already used by other programs");
         }
 
-        // If something is not enabled in the tailnet, the command prints a link and waits. No need to wait with it.
-        var result = await commands.RunAsync(
-            exe, ["serve", "--bg", $"--https={port}", $"http://127.0.0.1:{localPort}"], TimeSpan.FromSeconds(60),
-            stopWhen: output => TailscaleParser.FindConsentLink(output) is not null);
-        if (TailscaleParser.FindConsentLink(result.Output) is { } link)
+        // If Serve is not enabled in the tailnet, the command prints a link and waits until it is. Some versions end instead, so
+        // then it is run again until the user has accepted.
+        string? link = null;
+        void OpenOnce(string output)
         {
-            return SetupOutcome.NeedsUser("Tailscale needs you to enable HTTPS and Serve. Open the link, accept, and try again.", link);
+            if (link is null && TailscaleParser.FindConsentLink(output) is { } found)
+            {
+                link = found;
+                commands.Open(found);
+                report?.Invoke("Waiting for you to enable Serve in the page of Tailscale", found);
+            }
         }
-        if (!result.Ok)
+
+        var started = TimeProvider.System.GetTimestamp();
+        while (true)
         {
-            return SetupOutcome.Failed(result.Output.Trim());
+            var left = wait - TimeProvider.System.GetElapsedTime(started);
+            var result = await commands.RunAsync(
+                exe, ["serve", "--bg", $"--https={port}", $"http://127.0.0.1:{localPort}"], left > Short ? left : Short,
+                stopWhen: output =>
+                {
+                    OpenOnce(output);
+                    return false;
+                });
+            OpenOnce(result.Output);
+            if (result.Ok && (link is null || await FindRouteAsync(localPort) is not null))
+            {
+                break;
+            }
+            if (link is null)
+            {
+                return SetupOutcome.Failed(result.Output.Trim());
+            }
+            if (TimeProvider.System.GetElapsedTime(started) >= wait)
+            {
+                return SetupOutcome.NeedsUser("Enable Serve in the page of Tailscale, and continue.", link);
+            }
+            await Task.Delay(ConsentPoll);
         }
+
         config.Update(c =>
         {
             c.Setup.ServeRouteCreated = true;

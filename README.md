@@ -27,8 +27,8 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
 ## Quick start
 
-1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Install everything**.
-2. Accept the Windows prompts, and sign in to Tailscale when the browser asks.
+1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Continue**.
+2. Do what the box of the panel says: accept the Windows prompts, sign in to Tailscale, and enable Serve in the page that opens.
 3. Restart if the audio driver asks for it (Earshot continues where it was).
 4. Scan the first code with the phone: it installs Tailscale. Sign in with the **same account**, and the second code appears.
 5. Scan the second code: the phone is connected. Press **Install**.
@@ -36,7 +36,7 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
 The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
 checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. To update, quit Earshot from the tray, open
-the new one and press **Install everything** in *Setup*.
+the new one and press **Continue** in *Setup*.
 
 ## How it works
 

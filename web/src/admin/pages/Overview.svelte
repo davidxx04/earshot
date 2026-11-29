@@ -2,7 +2,14 @@
   import { call, type Status } from '../api';
   import { t } from '../texts';
 
-  let { status, refresh }: { status: Status; refresh: () => Promise<void> } = $props();
+  let {
+    status,
+    refresh,
+    ongo,
+  }: { status: Status; refresh: () => Promise<void>; ongo: (page: 'setup' | 'phone') => void } = $props();
+
+  /** What is still missing, so it is never necessary to look for it. */
+  const todo = $derived(status.tailscale.route === null ? 'setup' : status.devices === 0 ? 'phone' : null);
 
   type Tone = 'good' | 'warn' | 'bad' | 'none';
 
@@ -47,6 +54,13 @@
 </script>
 
 <div class="page">
+  {#if todo}
+    <section class="todo" data-testid="todo" data-page={todo}>
+      <p>{t(todo === 'setup' ? 'todoSetup' : 'todoPhone')}</p>
+      <button class="primary" onclick={() => ongo(todo)}>{t('continue')}</button>
+    </section>
+  {/if}
+
   <div>
     <p class="muted" data-testid="listeners">{status.listeners > 0 ? t('listening', status.listeners) : t('nobody')}</p>
     <h1>{status.media.title ?? t('nothing')}</h1>
@@ -70,6 +84,18 @@
 </div>
 
 <style>
+  .todo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.3rem;
+    border: 2px solid var(--accent);
+    border-radius: 1rem;
+    font-size: 1.1rem;
+  }
+
   dl {
     margin: 0;
   }

@@ -59,7 +59,7 @@ internal sealed class ProgramStep(SetupContext setup) : ISetupStep
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.System.Program.IsInstalled ? SetupOutcome.Done(setup.System.Program.Target) : SetupOutcome.Missing("Running from another folder"));
 
-    public Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         report("Copying");
         setup.System.Program.Install();
@@ -82,7 +82,7 @@ internal sealed class FfmpegStep(SetupContext setup) : ISetupStep
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.Ffmpeg.Find() is { } path ? SetupOutcome.Done(path) : SetupOutcome.Missing("Not installed"));
 
-    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         if (setup.Safe)
         {
@@ -90,7 +90,7 @@ internal sealed class FfmpegStep(SetupContext setup) : ISetupStep
         }
         report("Downloading");
         using var http = new HttpClient { Timeout = DownloadTimeout };
-        return await new FfmpegDownload(http, setup.Paths.Ffmpeg).RunAsync(report, cancel);
+        return await new FfmpegDownload(http, setup.Paths.Ffmpeg).RunAsync(message => report(message), cancel);
     }
 }
 
@@ -103,7 +103,7 @@ internal sealed class TailscaleInstallStep(SetupContext setup) : ISetupStep
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.Tailscale.FindExe() is { } path ? SetupOutcome.Done(path) : SetupOutcome.Missing("Not installed"));
 
-    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         report("Installing with winget. Accept the Windows prompt.");
         var result = await SetupSteps.WingetInstallAsync(setup.System.Commands, "Tailscale.Tailscale");
@@ -131,7 +131,7 @@ internal sealed class TailscaleSignInStep(SetupContext setup) : ISetupStep
         };
     }
 
-    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         if (setup.Tailscale.FindExe() is not { } exe)
         {
@@ -163,7 +163,7 @@ internal sealed class StartupStep(SetupContext setup) : ISetupStep
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.System.Startup.IsEnabled ? SetupOutcome.Done("Enabled") : SetupOutcome.Missing("Not enabled"));
 
-    public Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         setup.System.Startup.Set(true);
         return CheckAsync(cancel);
@@ -195,7 +195,7 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
         setup.Output.HasCable ? SetupOutcome.Done("CABLE Input found") : SetupOutcome.Missing("Not installed. The speakers of the PC would sound too."));
 
-    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         if (setup.Safe)
         {
@@ -220,7 +220,7 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.NeedsUser("The downloaded installer is not signed by its author, so it was not run. Install it by hand.", Page);
         }
-        return await InstallAsync(installer, report, cancel);
+        return await InstallAsync(installer, message => report(message), cancel);
     }
 
     /// <summary>Without its window the first time. If the cable does not appear even after a restart, the next time with it.</summary>
@@ -290,10 +290,37 @@ internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep
             : SetupOutcome.Missing("Route not created");
     }
 
-    public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+    /// <summary>Time to enable Serve in the page of Tailscale, which opens by itself.</summary>
+    private static readonly TimeSpan ConsentWait = TimeSpan.FromMinutes(10);
+
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
     {
         report("Creating the route");
-        var outcome = await setup.Tailscale.CreateRouteAsync(setup.PublicPort());
-        return outcome.State == SetupState.Done ? await CheckAsync(cancel) : outcome;
+        var outcome = await setup.Tailscale.CreateRouteAsync(setup.PublicPort(), ConsentWait, report);
+        if (outcome.State != SetupState.Done)
+        {
+            return outcome;
+        }
+        var check = await CheckAsync(cancel);
+        if (check.State == SetupState.Done && !setup.Safe)
+        {
+            // Tailscale gets the HTTPS certificate on the first visit, and that can take long enough for the phone to give up.
+            report("Getting the HTTPS certificate");
+            await WarmUpAsync(check.Message, cancel);
+        }
+        return check;
+    }
+
+    private static async Task WarmUpAsync(string url, CancellationToken cancel)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            using var response = await http.GetAsync(url, cancel);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            // The phone will try again anyway.
+        }
     }
 }

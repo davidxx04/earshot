@@ -240,7 +240,7 @@ public class SetupRunnerTests
         public Task<SetupOutcome> CheckAsync(CancellationToken cancel) =>
             Task.FromResult(IsDone ? SetupOutcome.Done("ready") : SetupOutcome.Missing("missing"));
 
-        public async Task<SetupOutcome> RunAsync(Action<string> report, CancellationToken cancel)
+        public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
         {
             Runs++;
             report("working");

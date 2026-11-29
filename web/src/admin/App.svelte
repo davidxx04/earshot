@@ -54,9 +54,9 @@
     <main>
       {#if status.safe}<p class="safe">{t('safeMode')}</p>{/if}
       {#if page === 'overview'}
-        <Overview {status} {refresh} />
+        <Overview {status} {refresh} ongo={(next) => (page = next)} />
       {:else if page === 'phone'}
-        <Phone {status} onsetup={() => (page = 'setup')} />
+        <Phone {status} onsetup={() => (page = 'setup')} ondone={() => (page = 'overview')} />
       {:else if page === 'setup'}
         <Setup onfinish={() => (page = 'phone')} />
       {:else if page === 'settings'}

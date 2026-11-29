@@ -188,6 +188,27 @@ test.describe('the panel guides to connect a phone', () => {
     await expect(page.getByTestId('qr')).toBeVisible();
   });
 
+  test('when Tailscale opens a page, the panel says what to press there', async ({ page, host }) => {
+    const link = 'https://login.tailscale.com/f/serve?node=abc';
+    await page.route('**/api/setup', (route) =>
+      route.fulfill({
+        json: {
+          running: true,
+          steps: [
+            { id: 'tailscale', title: 'Tailscale', plan: '', state: 'done', message: '', link: null },
+            { id: 'serve', title: 'Remote access', plan: '', state: 'running', message: 'Waiting', link },
+          ],
+        },
+      }),
+    );
+    await page.goto(`${host.adminUrl}/#${host.adminToken}&setup`);
+    const ask = page.getByTestId('setup-ask');
+    await expect(ask).toHaveAttribute('data-step', 'serve');
+    await expect(ask).toContainText('press the button that enables Serve');
+    await expect(ask.getByRole('link', { name: 'Open the page' })).toHaveAttribute('href', link);
+    await expect(page.getByTestId('install-all')).toBeDisabled();
+  });
+
   test('if this PC is not ready, it goes to the setup', async ({ page, host }) => {
     await openGuide(page, host, { phones: [{ name: 'pixel', online: true }], devices: 0, route: null });
     await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');

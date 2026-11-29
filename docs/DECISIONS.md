@@ -234,3 +234,21 @@ Chrome says that the app can be installed when it wants (at least a tap and some
 ### Relays
 - `CurAddr` empty in `tailscale status` means relay. Two looks in a row are needed, 20 s apart, so the quality does not jump at the start.
 - The phone is found by `X-Forwarded-For`. It could be invented by a program on the PC, and all it would change is this description.
+
+## After the first real installation
+
+The first real installation stopped at *Remote access*: Tailscale wanted Serve enabled in its page. The panel said so in the list of
+steps, but the page to connect a phone was one click away and showed a code with `localhost`, which the phone cannot open. Nothing
+said that a step was missing, nor what exactly to do.
+
+- **One button, one box.** *Continue* runs what is missing. What the user has to do is said in one box, above everything, in the
+  language of the panel, with the page or the restart one press away. The per step buttons are gone.
+- **No code that cannot work.** Without a route in the tailnet, the phone page has no code. The overview says what is missing.
+- **Serve without coming back.** Its page opens by itself, and the step waits for it (10 minutes) running the command again. The
+  command of Tailscale waits by itself in the versions that do it, and is run again in the ones that end.
+- **The certificate first.** Tailscale gets the HTTPS certificate on the first visit. The assistant makes that visit, so the phone
+  does not wait for it.
+- **Restart now.** The driver may need it. Only when the user presses it, and never in safe mode.
+- **The steps are written to the log**, so *Log* shows where it stopped.
+- Steps 1 to 3 on the phone page, with what to press in the app of Tailscale. The words of its buttons are not copied, because they
+  change between versions and languages.

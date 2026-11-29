@@ -223,7 +223,7 @@ public sealed class AdminTests : IAsyncLifetime
     public async Task The_route_is_created_with_serve_and_never_with_the_public_variant()
     {
         UseTailscale(route: null);
-        var outcome = await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort);
+        var outcome = await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort, TimeSpan.Zero);
         Assert.Equal(Earshot.Core.Setup.SetupState.Done, outcome.State);
         Assert.Contains($"tailscale serve --bg --https=443 http://127.0.0.1:{_host.App.PublicPort}", _host.Commands.Commands);
         Assert.True(_host.App.Config.Read(c => c.Setup.ServeRouteCreated));
@@ -234,7 +234,7 @@ public sealed class AdminTests : IAsyncLifetime
     public async Task A_route_of_another_program_is_not_replaced()
     {
         UseTailscale(route: 443, target: 3000);
-        await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort);
+        await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort, TimeSpan.Zero);
         Assert.Contains($"tailscale serve --bg --https=8443 http://127.0.0.1:{_host.App.PublicPort}", _host.Commands.Commands);
     }
 
@@ -245,17 +245,47 @@ public sealed class AdminTests : IAsyncLifetime
         _host.Commands.Answer = command => command.Contains("--bg")
             ? new CommandResult(-1, "Serve is not enabled on your tailnet.\nTo enable, visit:\n https://login.tailscale.com/f/serve?node=abc")
             : new CommandResult(0, "{}");
-        var outcome = await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort);
+        var outcome = await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort, TimeSpan.Zero);
         Assert.Equal(Earshot.Core.Setup.SetupState.NeedsUser, outcome.State);
         Assert.Equal("https://login.tailscale.com/f/serve?node=abc", outcome.Link);
+        Assert.Contains("open https://login.tailscale.com/f/serve?node=abc", _host.Commands.Commands);
         Assert.False(_host.App.Config.Read(c => c.Setup.ServeRouteCreated));
+    }
+
+    [Fact]
+    public async Task Once_serve_is_enabled_in_its_page_the_route_is_created_without_pressing_anything()
+    {
+        UseTailscale(route: null);
+        var answer = _host.Commands.Answer;
+        _host.Commands.Answer = command => command.Contains("--bg")
+            ? new CommandResult(-1, "Serve is not enabled on your tailnet.\nTo enable, visit:\n https://login.tailscale.com/f/serve?node=abc")
+            : answer(command);
+        _host.App.Tailscale.ConsentPoll = TimeSpan.FromMilliseconds(10);
+        var reports = new List<(string Message, string? Link)>();
+
+        var creating = _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort, TimeSpan.FromSeconds(30), (message, link) => reports.Add((message, link)));
+        await Task.Delay(100);
+        Assert.False(creating.IsCompleted);
+        UseTailscale(route: 443); // accepted: now the command works
+
+        Assert.Equal(Earshot.Core.Setup.SetupState.Done, (await creating).State);
+        Assert.Single(_host.Commands.Commands, c => c.StartsWith("open "));
+        Assert.Equal("https://login.tailscale.com/f/serve?node=abc", Assert.Single(reports).Link);
+        Assert.True(_host.App.Config.Read(c => c.Setup.ServeRouteCreated));
+    }
+
+    [Fact]
+    public async Task Windows_is_never_restarted_in_safe_mode()
+    {
+        Assert.Equal(HttpStatusCode.Conflict, (await _admin.PostAsJsonAsync("/api/system/restart", new { })).StatusCode);
+        Assert.DoesNotContain(_host.Commands.Commands, c => c.Contains("shutdown"));
     }
 
     [Fact]
     public async Task Undo_puts_everything_back()
     {
         UseTailscale(route: null);
-        await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort);
+        await _host.App.Tailscale.CreateRouteAsync(_host.App.PublicPort, TimeSpan.Zero);
         UseTailscale(route: 443);
         _host.Startup.Set(true);
         var token = _host.PairDevice();

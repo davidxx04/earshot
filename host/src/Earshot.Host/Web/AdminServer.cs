@@ -109,6 +109,7 @@ public sealed class AdminServer : IAsyncDisposable
             return Results.NoContent();
         });
         _app.MapPost("/api/setup/undo", UndoAsync);
+        _app.MapPost("/api/system/restart", RestartAsync);
         _app.MapPost("/api/streaming/{state}", SetStreaming);
         _app.MapGet("/api/media/sessions", () => Results.Json(_host.MediaSessions?.Sessions ?? [], WebServer.Json));
         _app.MapPost("/api/media/select", (SelectRequest request) =>
@@ -227,6 +228,10 @@ public sealed class AdminServer : IAsyncDisposable
             try
             {
                 await (request.Step is { } step ? _host.Setup.RunOneAsync(step) : _host.Setup.RunAllAsync());
+                foreach (var status in _host.Setup.Status)
+                {
+                    _logger.LogInformation("Setup {Step}: {State}. {Message}", status.Id, status.State, status.Message);
+                }
             }
             catch (Exception e)
             {
@@ -237,6 +242,18 @@ public sealed class AdminServer : IAsyncDisposable
     }
 
     /// <summary>Puts the PC back as it was. Programs that were installed are left for the user to remove.</summary>
+    /// <summary>When the audio driver needs it. Only when the user presses the button, and never in safe mode.</summary>
+    private async Task<IResult> RestartAsync()
+    {
+        if (_host.Options.Safe)
+        {
+            return Results.Conflict();
+        }
+        _logger.LogInformation("Restarting Windows, asked from the panel");
+        var result = await _host.System.Commands.RunAsync("shutdown", ["/r", "/t", "0"], TimeSpan.FromSeconds(10));
+        return result.Ok ? Results.NoContent() : Results.Problem(result.Output);
+    }
+
     private async Task<IResult> UndoAsync()
     {
         var done = new List<string>();

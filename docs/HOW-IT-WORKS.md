@@ -115,10 +115,19 @@ permanent cookie, and removes it from the address. The PC stores only the hash o
 
 ## The assistant
 
-Each thing that has to be in place is an `ISetupStep`: it can *check*, *explain* what it would do, and *run*. "Install everything"
-is just running them in order (`SetupRunner`). The first one copies the program to `%LOCALAPPDATA%\Earshot`, so it does not matter which folder it
+Each thing that has to be in place is an `ISetupStep`: it can *check*, *explain* what it would do, and *run*. *Continue* is just
+running them in order (`SetupRunner`). The first one copies the program to `%LOCALAPPDATA%\Earshot`, so it does not matter which folder it
 was opened from. Since they only look at the real state, it can be run again at any time, and it
 continues by itself after a restart. The dry run only checks and explains.
+
+There is one button. Whatever the user has to do (a Windows prompt, signing in, enabling Serve in a page of Tailscale, a restart) is
+said in a box above the list, in the language of the panel (`setupGuide.ts`), with the page or the restart one press away. A step that
+needs a page opens it by itself and waits for it: `tailscale serve` is run again every few seconds until Serve is enabled, so nothing
+has to be pressed here afterwards. When the route exists, the host visits it once, because Tailscale gets the HTTPS certificate on
+the first visit and that can take longer than the phone waits.
+
+The page to connect a phone shows no code while this PC cannot be reached from the tailnet: only *Continue*, which leads here. The
+overview says what is missing in the same way.
 
 Earshot starts when the user signs in to Windows, not before: the audio, the windows and the player belong to that session. After a restart
 nobody can listen until somebody signs in, so the panel and the phone say when Windows is waiting to restart.

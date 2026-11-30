@@ -179,6 +179,23 @@ to do, Serve waits for its page by itself, and no code appears until the PC can 
 | `scripts/publish.ps1` | `Earshot.exe` of 66.8 MB, smoke test passed, nothing changed |
 | `scripts/check-forbidden-words.ps1` | passed |
 
+## M10. After the first days of real use: DONE
+
+Davinson used it for real: the sound took 4–5 s to follow a pause, play did not work from the lock screen after a pause there, the picture
+of the remote view came late, and the status showed codec names. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 425 passed, 0 failed |
+| `npm run build --prefix web` | 442 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 79 passed |
+| `npm run e2e --prefix web`, with the published exe | admin, onboarding, audio and media: 45 passed |
+| `npx playwright test remote.spec.ts`, only the tests that do not touch the mouse | 5 passed, 22 frames per second. The other 14 were not run: Davinson was using the PC |
+| `scripts/publish.ps1` | `Earshot.exe` of 66.8 MB, smoke test passed, nothing changed |
+| `scripts/check-forbidden-words.ps1` | passed |
+
+Buffer measured in the tests, which is also the delay: Maximum 1.6–1.8 s (was 3.4), High 1.3 s and Saver 1.1 s (were 2.1).
+
 ## Para Davinson
 
 ### Antes de nada: la fase S no estaba hecha
@@ -201,6 +218,8 @@ La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me in
 - El **me gusta** con tu reproductor real. La integración está leída y cubre todo, pero nadie la ha ejecutado.
 - La vista remota con la pantalla del portátil apagada, y con el monitor 4K a otro escalado.
 - Que **Continuar** llega hasta el final: el acceso remoto sigue solo al activar Serve, y el arranque desde su carpeta tras reiniciar.
+- Pausar y reanudar **desde la pantalla de bloqueo** varias veces, y cuánto tarda la música en volver.
+- La vista remota con datos móviles en *Alta* y en *Ahorro*: si la imagen llega antes que en la versión anterior.
 
 ### Bloqueado
 | Qué | Por qué | Qué hace falta |

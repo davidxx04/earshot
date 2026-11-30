@@ -1,6 +1,6 @@
 import { clientId } from '../lib/api';
 import { Backoff } from '../lib/backoff';
-import { jumpToLive, StallDetector } from '../lib/liveBuffer';
+import { jumpToLive, liveWhilePaused, StallDetector } from '../lib/liveBuffer';
 import { QUALITIES, type QualityName } from '../lib/quality';
 import { SilenceWatch } from '../lib/silence';
 import { Throughput } from '../lib/throughput';
@@ -25,6 +25,9 @@ const KEEP_BEHIND = 10;
 
 /** Seconds of the buffer that are not touched when a new connection replaces the rest. */
 const SPLICE_MARGIN = 0.1;
+
+/** After a pause this quiet, the connection may have died without anybody noticing, so playing again also connects again. */
+const RESUME_QUIET_MS = 1500;
 
 /**
  * Plays the live stream: reads it with fetch and feeds it to Media Source Extensions, reconnecting by itself.
@@ -107,10 +110,25 @@ export class AudioEngine {
     this.setStatus('idle');
   }
 
-  /** Plays again after the system paused it, from live. */
+  /**
+   * Silences it at once, while the stream goes on. The user paused, and what is still in the buffer was played on the PC before
+   * the pause, so there is nothing to wait for. Pausing the element also keeps the lock screen in step with it.
+   */
+  hold(): void {
+    if (this.status !== 'idle' && !this.audio.paused) {
+      this.selfPaused = true;
+      this.audio.pause();
+    }
+  }
+
+  /** Plays again from live, after a pause here or of the system. */
   resume(): void {
-    if (this.audio.paused) {
-      this.play();
+    if (!this.audio.paused) {
+      return;
+    }
+    this.keepAtLive();
+    this.play();
+    if (this.silence.quietFor(performance.now()) > RESUME_QUIET_MS) {
       this.reconnect();
     }
   }
@@ -230,6 +248,9 @@ export class AudioEngine {
       if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError') {
         throw error;
       }
+      if (this.audio.paused) {
+        this.keepAtLive();
+      }
       buffer.remove(0, Math.max(0.1, this.audio.currentTime - 1));
       await this.idle(buffer);
       buffer.appendBuffer(data);
@@ -244,7 +265,9 @@ export class AudioEngine {
       this.silence.stop();
       this.request?.abort();
     }
-    if (!this.audio.paused) {
+    if (this.audio.paused) {
+      this.keepAtLive();
+    } else {
       if (this.connected && this.stall.check(this.audio.currentTime, now)) {
         this.stall.reset(now);
         this.reconnect();
@@ -259,6 +282,13 @@ export class AudioEngine {
       buffer.remove(0, this.audio.currentTime - KEEP_BEHIND);
     }
     this.events.onChange();
+  }
+
+  private keepAtLive(): void {
+    const live = liveWhilePaused(this.audio.currentTime, this.bufferedEnd, QUALITIES[this.quality].target);
+    if (live !== null) {
+      this.audio.currentTime = live;
+    }
   }
 
   private openSource(): void {

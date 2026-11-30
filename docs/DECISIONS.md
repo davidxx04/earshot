@@ -252,3 +252,43 @@ said that a step was missing, nor what exactly to do.
 - **The steps are written to the log**, so *Log* shows where it stopped.
 - Steps 1 to 3 on the phone page, with what to press in the app of Tailscale. The words of its buttons are not copied, because they
   change between versions and languages.
+
+## M10. After the first days of real use
+
+### Less delay in the sound
+Pausing and playing took 4–5 s to be heard. The delay was the buffer: 2–3.4 s sent at once to a new listener, fragments of 0.4 s, and
+a jump back to live only at 8 s behind, so every stall stayed in the delay.
+
+- **Decision:** 1 s of buffer in Opus and 1.5 s in FLAC, fragments of 0.2 s (headers cost about 4 kbps more), and a jump to live when the
+  delay goes 3 s over the target.
+- **Pausing on the phone silences it at once.** The `<audio>` element is paused, which also keeps the lock screen in step with it. While
+  paused, the position follows live, so playing again starts with the least delay, and the buffer does not grow.
+- **Discarded:** keeping the element playing silence while paused, which the stream used to do so that the lock screen controls survived.
+  With the element playing and the lock screen saying "paused", play on the lock screen came back to "paused" at once and did not reach
+  the PC. A paused element keeps the controls like in any other player.
+- **What it costs:** less margin against a bad network. A stall now adds its length to the delay (up to 3 s more), and the next pause
+  clears it.
+- After a pause here the phone sounds again by itself when the PC plays (from the PC or the remote view), and while the remote view is
+  open, so a video started there is heard even with the player paused.
+
+### The picture of the remote view
+The taps arrived in 1–2 s, and the picture took longer. The phone acknowledged a picture when it arrived, not when it could decode it, so
+a slow phone piled pictures up in its decoder while the PC went on sending. And the PC sent the window at its size, up to 2560 pixels wide,
+to a phone that shows it at less than half.
+
+- **Decision:** the phone acknowledges a picture when its decoder takes it (the `dequeue` event of WebCodecs), and at most three are on
+  their way instead of four.
+- **Decision:** a quality for the picture, chosen in the view: Maximum (2560 wide, 8 Mbps), High (1600, 4 Mbps) and Saver (1280, 1.5 Mbps).
+  *Auto* is High on wifi and Saver on mobile data or through a relay. Older versions of the app only said if the network was metered, and
+  the host still understands it.
+- **Discarded:** acknowledging when the picture is drawn. Some hardware decoders keep a picture until the next ones arrive, and with three on
+  their way that could stop everything.
+
+### Names of the qualities
+The status showed the codec (FLAC, Opus 192), which says nothing to most people. It now says *Maximum quality*, *High* or *Saver*; the codec
+and the kbps are in the sheet that opens when it is tapped. The picture uses the same names.
+
+### Two cables in the list of outputs
+The cable installs *CABLE Input* and *CABLE In 16ch*, two entries of the same cable: the second one is for programs that want 16 channels.
+They sound the same. Earshot uses *CABLE Input* and only captures two channels. Nothing is hidden: that would mean disabling a device of
+Windows.

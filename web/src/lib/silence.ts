@@ -17,6 +17,11 @@ export class SilenceWatch {
     this.since = null;
   }
 
+  /** Milliseconds since the last thing arrived. Infinite if there is no connection. */
+  quietFor(now: number): number {
+    return this.since === null ? Infinity : now - this.since;
+  }
+
   isDead(now: number): boolean {
     return this.since !== null && now - this.since >= this.limitMs;
   }

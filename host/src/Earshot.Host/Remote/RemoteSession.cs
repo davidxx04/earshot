@@ -58,7 +58,7 @@ internal sealed class RemoteSession : IDisposable
     private CapturedImage? _last;
     private string _announced = "";
     private uint _delivered;
-    private bool _metered;
+    private VideoQuality _quality;
     private volatile bool _restartEncoder;
     private long _encoderStarted;
     private int _encoderFailures;
@@ -66,7 +66,7 @@ internal sealed class RemoteSession : IDisposable
 
     /// <param name="profile">Null to send JPEG pictures, for browsers without WebCodecs.</param>
     public RemoteSession(
-        WebSocket socket, WindowInfo info, VideoProfile? profile, string? ffmpeg, bool metered, Func<bool> isLocked, TimeProvider clock, ILogger logger,
+        WebSocket socket, WindowInfo info, VideoProfile? profile, string? ffmpeg, VideoQuality quality, Func<bool> isLocked, TimeProvider clock, ILogger logger,
         CancellationToken cancel)
     {
         _socket = socket;
@@ -75,7 +75,7 @@ internal sealed class RemoteSession : IDisposable
         _input = new InputInjector(_window, logger);
         _profile = profile;
         _ffmpeg = ffmpeg;
-        _metered = metered;
+        _quality = quality;
         _gate = new FrameGate(clock);
         _lockScreen = new LockWatch(isLocked, clock);
         _logger = logger;
@@ -158,8 +158,8 @@ internal sealed class RemoteSession : IDisposable
             case "keyframe":
                 _restartEncoder = true;
                 break;
-            case "network":
-                _metered = message.Metered;
+            case "quality" or "network":
+                _quality = message.VideoQuality;
                 break;
             case "tap":
                 _input.Click(message.X, message.Y);
@@ -286,7 +286,7 @@ internal sealed class RemoteSession : IDisposable
     {
         lock (_encoderLock)
         {
-            return (_restartEncoder || (_encoder is not null && _encoder.Kbps != VideoProfile.BitrateFor(_metered)))
+            return (_restartEncoder || (_encoder is not null && _encoder.Quality != _quality))
                 && TimeProvider.System.GetElapsedTime(_encoderStarted) >= MinEncoderLife;
         }
     }
@@ -303,25 +303,24 @@ internal sealed class RemoteSession : IDisposable
         }
         lock (_encoderLock)
         {
-            var kbps = VideoProfile.BitrateFor(_metered);
             if (_encoder is null || _encoder.Width != image.Width || _encoder.Height != image.Height || ShouldRestartEncoder())
             {
                 _restartEncoder = false;
-                StartEncoder(image, kbps);
+                StartEncoder(image, _quality);
             }
             _gate.OnSent(isNew);
             _encoder!.Encode(image.Pixels);
         }
     }
 
-    /// <summary>Starting again is how a key picture is made. It also changes the size and the bitrate.</summary>
-    private void StartEncoder(CapturedImage image, int kbps)
+    /// <summary>Starting again is how a key picture is made. It also changes the size and the quality.</summary>
+    private void StartEncoder(CapturedImage image, VideoQuality quality)
     {
         _encoder?.Dispose();
         _encoderStarted = TimeProvider.System.GetTimestamp();
         _gate.OnEncoderRestarted(_delivered);
         VideoEncoder? mine = null;
-        mine = new VideoEncoder(_ffmpeg!, _profile!, image.Width, image.Height, kbps, (frame, codec) => OnEncoded(mine, frame, codec), () => OnEncoderExit(mine), _logger);
+        mine = new VideoEncoder(_ffmpeg!, _profile!, image.Width, image.Height, quality, (frame, codec) => OnEncoded(mine, frame, codec), () => OnEncoderExit(mine), _logger);
         _encoder = mine;
     }
 
@@ -334,7 +333,7 @@ internal sealed class RemoteSession : IDisposable
                 return; // late pictures of a previous encoder
             }
             _encoderFailures = 0;
-            var (width, height) = VideoProfile.OutputSize(encoder.Width, encoder.Height);
+            var (width, height) = VideoProfile.OutputSize(encoder.Width, encoder.Height, encoder.Quality);
             Announce(codec, width, height);
             SendPacket(VideoPacket, frame.IsKey, frame.Data);
         }

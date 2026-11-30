@@ -18,12 +18,15 @@ public enum AudioQuality
 /// </param>
 public sealed record AudioProfile(AudioQuality Quality, string Name, string MimeType, int EstimatedMegabytesPerHour, int BufferMilliseconds)
 {
-    /// <summary>Length of each fMP4 fragment. Shorter ones waste data in headers.</summary>
-    public const int FragmentMilliseconds = 400;
+    /// <summary>
+    /// Length of each fMP4 fragment. The phone hears nothing of a fragment until it is complete, so it adds to the delay. Shorter
+    /// ones waste data in headers: at 0.2 s, about 4 kbps.
+    /// </summary>
+    public const int FragmentMilliseconds = 200;
 
-    public static readonly AudioProfile Max = new(AudioQuality.Max, "max", "audio/mp4; codecs=\"flac\"", 380, 3400);
-    public static readonly AudioProfile High = new(AudioQuality.High, "high", "audio/mp4; codecs=\"opus\"", 85, 2400);
-    public static readonly AudioProfile Saver = new(AudioQuality.Saver, "saver", "audio/mp4; codecs=\"opus\"", 45, 2400);
+    public static readonly AudioProfile Max = new(AudioQuality.Max, "max", "audio/mp4; codecs=\"flac\"", 380, 1700);
+    public static readonly AudioProfile High = new(AudioQuality.High, "high", "audio/mp4; codecs=\"opus\"", 85, 1200);
+    public static readonly AudioProfile Saver = new(AudioQuality.Saver, "saver", "audio/mp4; codecs=\"opus\"", 45, 1200);
 
     public static IReadOnlyList<AudioProfile> All { get; } = [Max, High, Saver];
 

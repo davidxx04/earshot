@@ -17,6 +17,13 @@ test.afterEach(() => player.close());
 
 const sessionState = (page: Page) => page.evaluate(() => navigator.mediaSession.playbackState);
 
+const readAudio = (page: Page) =>
+  page.locator('audio').evaluate((a: HTMLAudioElement) => ({
+    time: a.currentTime,
+    paused: a.paused,
+    ahead: a.buffered.length ? a.buffered.end(a.buffered.length - 1) - a.currentTime : 0,
+  }));
+
 test('shows what the player says', async ({ page }) => {
   await expect(page.getByTestId('credits')).toHaveText('Ida Solberg · Small Fires');
   await expect(page.getByTestId('progress')).toContainText('3:20');
@@ -84,28 +91,46 @@ test('every control reaches the player', async ({ page }) => {
   await expect(page.getByTestId('progress')).toContainText('1:40');
 });
 
-test('listening plays the player, and the stream stays alive while paused', async ({ page }) => {
+test('pausing is silent at once, the stream stays alive, and playing again starts from live', async ({ page, host }) => {
   await page.getByTestId('listen').click();
   await expect.poll(() => player.state.STATE).toBe('PLAYING');
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
   await expect.poll(() => sessionState(page)).toBe('playing');
 
+  // Silent here before the PC has even heard of it.
+  player.stubborn = true;
   await page.getByTestId('play').click();
-  await expect.poll(() => player.state.STATE).toBe('PAUSED');
+  expect((await readAudio(page)).paused).toBe(true);
+  player.stubborn = false;
+  player.set('STATE', 'PAUSED');
   await expect.poll(() => sessionState(page)).toBe('paused');
 
-  // Paused on the PC, and the <audio> of the phone keeps going (with silence) for as long as needed.
-  const audio = page.locator('audio');
-  const start = await audio.evaluate((a: HTMLAudioElement) => a.currentTime);
-  await page.waitForTimeout(12_000);
-  const after = await audio.evaluate((a: HTMLAudioElement) => ({ time: a.currentTime, paused: a.paused }));
-  expect(after.paused).toBe(false);
-  expect(after.time - start).toBeGreaterThan(11);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
+  // The stream goes on, and the position follows live, so nothing piles up.
+  await page.waitForTimeout(6000);
+  const during = await readAudio(page);
+  expect(during.paused).toBe(true);
+  expect(during.ahead).toBeLessThan(2.2);
+  expect((await host.admin<{ listeners: number }>('GET', '/status')).listeners).toBe(1);
 
   await page.getByTestId('play').click();
   await expect.poll(() => player.state.STATE).toBe('PLAYING');
   await expect.poll(() => sessionState(page)).toBe('playing');
+  const start = await readAudio(page);
+  expect(start.paused).toBe(false);
+  expect(start.ahead).toBeLessThan(2.2);
+  await page.waitForTimeout(2000);
+  expect((await readAudio(page)).time - start.time).toBeGreaterThan(1.5);
+});
+
+test('after a pause here, the phone sounds again when the PC plays by itself', async ({ page }) => {
+  await page.getByTestId('listen').click();
+  await expect.poll(() => player.state.STATE).toBe('PLAYING');
+  await page.getByTestId('play').click();
+  await expect.poll(() => player.state.STATE).toBe('PAUSED');
+  expect((await readAudio(page)).paused).toBe(true);
+
+  player.set('STATE', 'PLAYING'); // somebody pressed play on the PC
+  await expect.poll(async () => (await readAudio(page)).paused).toBe(false);
 });
 
 test('the lock screen has the track and its buttons work', async ({ page }) => {
@@ -134,6 +159,17 @@ test('the lock screen has the track and its buttons work', async ({ page }) => {
   await expect.poll(() => player.orders).toContain('PREVIOUS');
   await press('seekto', { seekTime: 50 });
   await expect.poll(() => player.orders).toContain('SET_POSITION 50:0.25');
+  // The <audio> follows the lock screen, so what it shows is what really happens.
+  await press('pause');
+  await expect.poll(() => player.state.STATE).toBe('PAUSED');
+  expect((await readAudio(page)).paused).toBe(true);
+  await expect.poll(() => sessionState(page)).toBe('paused');
+  await press('play');
+  await expect.poll(() => player.state.STATE).toBe('PLAYING');
+  await expect.poll(async () => (await readAudio(page)).paused).toBe(false);
+  await expect.poll(() => sessionState(page)).toBe('playing');
+  await page.waitForTimeout(3000);
+  expect(player.state.STATE).toBe('PLAYING');
   await press('pause');
   await expect.poll(() => player.state.STATE).toBe('PAUSED');
   await press('play');

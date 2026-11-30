@@ -1,5 +1,6 @@
 import { clientId, socketUrl } from '../../lib/api';
 import { Backoff } from '../../lib/backoff';
+import type { QualityName } from '../../lib/quality';
 import { SilenceWatch } from '../../lib/silence';
 import { readPacket, type Packet } from './screen';
 
@@ -31,7 +32,7 @@ export interface RemoteEvents {
 export interface StartOptions {
   /** Id of the window, or null for the remembered program. */
   window: string | null;
-  metered: boolean;
+  quality: QualityName;
   jpeg: boolean;
 }
 
@@ -60,9 +61,16 @@ export class RemoteSocket {
     }
   }
 
-  setMetered(metered: boolean): void {
-    this.options.metered = metered;
-    this.send({ type: 'network', metered });
+  setQuality(quality: QualityName): void {
+    if (quality !== this.options.quality) {
+      this.options.quality = quality;
+      this.send({ type: 'quality', quality });
+    }
+  }
+
+  /** The PC sends a few pictures ahead, and waits for this before sending more. */
+  ack(seq: number): void {
+    this.send({ type: 'ack', seq });
   }
 
   /** In the background no pictures are sent, but the session stays open. */
@@ -100,9 +108,7 @@ export class RemoteSocket {
       if (typeof event.data === 'string') {
         this.onMessage(JSON.parse(event.data) as HostMessage);
       } else {
-        const packet = readPacket(event.data);
-        this.send({ type: 'ack', seq: packet.seq });
-        this.events.onPicture(packet);
+        this.events.onPicture(readPacket(event.data));
       }
     };
     socket.onclose = () => {

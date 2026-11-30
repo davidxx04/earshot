@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
-  import { QUALITIES } from '../../lib/quality';
+  import { qualityNames } from '../../lib/qualityNames';
   import { app } from '../store.svelte';
 
   let { onclick }: { onclick: () => void } = $props();
@@ -32,7 +32,7 @@
   <span class="dot"></span>
   <span>{label}</span>
   {#if kind === 'live'}
-    <span class="detail">{QUALITIES[app.quality].codec}</span>
+    <span class="detail" data-testid="status-quality">{t(qualityNames[app.quality])}</span>
   {/if}
 </button>
 

@@ -13,8 +13,14 @@ public sealed record RemoteMessage
 
     // start
     public string? Window { get; init; }
-    public bool Metered { get; init; }
     public bool Jpeg { get; init; }
+
+    // start, quality: "max", "high" or "saver". Versions of the app before it only said whether the network was metered.
+    public string? Quality { get; init; }
+    public bool Metered { get; init; }
+
+    /// <summary>The quality asked for, or the one that corresponds to the network for older versions of the app.</summary>
+    public VideoQuality VideoQuality => VideoProfile.ParseQuality(Quality) ?? (Metered ? VideoQuality.Saver : VideoQuality.High);
 
     // tap, doubleTap, longPress, scroll: 0 to 1 over the client area
     public double X { get; init; } = double.NaN;

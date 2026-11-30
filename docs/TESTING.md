@@ -45,7 +45,8 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] The media app follows the change of output **while it is playing** (most do; some need to be restarted once).
 - [ ] The default output is back after quitting Earshot from the tray, and after killing it in the Task Manager and opening it again.
 - [ ] Maximum, High and Saver sound right, for 10 minutes each.
-- [ ] The measured kbps and the buffer make sense (about 2 s in Opus, 3 s in FLAC).
+- [ ] The measured kbps and the buffer make sense (about 1 s in Opus, 1.5 s in FLAC).
+- [ ] Pausing on the phone is silent at once. Playing again, the music comes back in about 1–2 s.
 - [ ] Auto: Maximum on wifi. Turning wifi off changes to High.
 
 ### In the street
@@ -59,6 +60,7 @@ These need a person, a phone, or changes on the system that the tests never make
 
 ### Lock screen and headphones
 - [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.
+- [ ] Pause and then play **from the lock screen**, several times: it plays every time.
 - [ ] The buttons of the Bluetooth headphones.
 
 ### Player bridge
@@ -71,6 +73,7 @@ These need a person, a phone, or changes on the system that the tests never make
 
 ### Remote view
 - [ ] Choose the media app: it comes to the front, sharp with zoom.
+- [ ] A tap shows its result quickly. Compare High and Saver on mobile data, and Maximum on wifi.
 - [ ] Double tap plays a track from a list. Long press opens its menu. Scroll and zoom feel natural.
 - [ ] Search: tap the box, write with the keyboard of the phone (predictive text too), Enter.
 - [ ] With the display of the PC **off**: opening the view turns it on and the picture appears.

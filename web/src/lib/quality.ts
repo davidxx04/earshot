@@ -9,10 +9,11 @@ export interface Quality {
   codec: string;
 }
 
+/** The target is also the delay: what is buffered is what has not been heard yet. FLAC needs more data for the same time. */
 export const QUALITIES: Record<QualityName, Quality> = {
-  max: { mime: 'audio/mp4; codecs="flac"', target: 3, megabytesPerHour: 380, codec: 'FLAC' },
-  high: { mime: 'audio/mp4; codecs="opus"', target: 2, megabytesPerHour: 85, codec: 'Opus 192' },
-  saver: { mime: 'audio/mp4; codecs="opus"', target: 2, megabytesPerHour: 45, codec: 'Opus 96' },
+  max: { mime: 'audio/mp4; codecs="flac"', target: 1.5, megabytesPerHour: 380, codec: 'FLAC' },
+  high: { mime: 'audio/mp4; codecs="opus"', target: 1, megabytesPerHour: 85, codec: 'Opus 192' },
+  saver: { mime: 'audio/mp4; codecs="opus"', target: 1, megabytesPerHour: 45, codec: 'Opus 96' },
 };
 
 export const QUALITY_SETTINGS: QualitySetting[] = ['auto', 'max', 'high', 'saver'];
@@ -32,4 +33,12 @@ export function resolveQuality(setting: QualitySetting, limited: boolean): Quali
     return setting;
   }
   return limited ? 'high' : 'max';
+}
+
+/** For the remote view, Auto means High on wifi and Saver on mobile data or through a relay. Maximum only when chosen. */
+export function resolveVideoQuality(setting: QualitySetting, limited: boolean): QualityName {
+  if (setting !== 'auto') {
+    return setting;
+  }
+  return limited ? 'saver' : 'high';
 }

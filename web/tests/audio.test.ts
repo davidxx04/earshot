@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Backoff } from '../src/lib/backoff';
-import { jumpToLive, StallDetector } from '../src/lib/liveBuffer';
-import { isMetered, isQualitySetting, QUALITIES, resolveQuality } from '../src/lib/quality';
+import { jumpToLive, liveWhilePaused, StallDetector } from '../src/lib/liveBuffer';
+import { isMetered, isQualitySetting, QUALITIES, resolveQuality, resolveVideoQuality } from '../src/lib/quality';
 import { SilenceWatch } from '../src/lib/silence';
 import { Throughput } from '../src/lib/throughput';
 
@@ -22,13 +22,24 @@ describe('Backoff', () => {
 
 describe('jumpToLive', () => {
   it('does nothing while the delay is acceptable', () => {
-    expect(jumpToLive(10, 12, 2)).toBeNull();
-    expect(jumpToLive(10, 18, 2)).toBeNull();
+    expect(jumpToLive(10, 11, 1)).toBeNull();
+    expect(jumpToLive(10, 14, 1)).toBeNull();
   });
 
-  it('jumps to the target when it is more than 8 seconds behind', () => {
-    expect(jumpToLive(10, 18.5, 2)).toBe(16.5);
-    expect(jumpToLive(0, 60, 3)).toBe(57);
+  it('jumps to the target when it is more than 3 seconds over it', () => {
+    expect(jumpToLive(10, 14.5, 1)).toBe(13.5);
+    expect(jumpToLive(0, 60, 1.5)).toBe(58.5);
+  });
+});
+
+describe('liveWhilePaused', () => {
+  it('stays at the target from live, so playing again has the least delay', () => {
+    expect(liveWhilePaused(10, 14, 1)).toBe(13);
+  });
+
+  it('does not move for little, nor backwards', () => {
+    expect(liveWhilePaused(10, 11.2, 1)).toBeNull();
+    expect(liveWhilePaused(10, 10.5, 1)).toBeNull();
   });
 });
 
@@ -76,6 +87,13 @@ describe('SilenceWatch', () => {
     expect(watch.isDead(10_999)).toBe(false);
   });
 
+  it('says how long it has been quiet, and without a connection, forever', () => {
+    const watch = new SilenceWatch(6000);
+    expect(watch.quietFor(100)).toBe(Infinity);
+    watch.heard(1000);
+    expect(watch.quietFor(2500)).toBe(1500);
+  });
+
   it('without a connection there is nothing to notice', () => {
     const watch = new SilenceWatch(6000);
     expect(watch.isDead(99_999)).toBe(false);
@@ -109,9 +127,16 @@ describe('quality', () => {
     expect(isQualitySetting(null)).toBe(false);
   });
 
-  it('Opus keeps about two seconds and FLAC about three', () => {
-    expect(QUALITIES.high.target).toBe(2);
-    expect(QUALITIES.max.target).toBe(3);
+  it('Opus keeps one second and FLAC one and a half, which is also the delay', () => {
+    expect(QUALITIES.high.target).toBe(1);
+    expect(QUALITIES.saver.target).toBe(1);
+    expect(QUALITIES.max.target).toBe(1.5);
+  });
+
+  it('the picture is High on wifi and Saver on mobile data, and Maximum only when chosen', () => {
+    expect(resolveVideoQuality('auto', false)).toBe('high');
+    expect(resolveVideoQuality('auto', true)).toBe('saver');
+    expect(resolveVideoQuality('max', true)).toBe('max');
   });
 });
 

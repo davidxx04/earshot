@@ -1,13 +1,22 @@
 namespace Earshot.Core.Remote;
 
+/// <summary>What the phone asks for. Auto, on the phone, is High on wifi and Saver on mobile data or through a relay.</summary>
+public enum VideoQuality
+{
+    /// <summary>Full resolution, for good wifi and zooming in.</summary>
+    Max,
+
+    /// <summary>Enough for the screen of a phone, with room to zoom.</summary>
+    High,
+
+    /// <summary>Small and light, for mobile data.</summary>
+    Saver,
+}
+
 /// <summary>One H.264 encoder of FFmpeg, set up for low latency: no B-frames, no lookahead, one picture out for each picture in.</summary>
 public sealed record VideoProfile(string Codec, string PixelFormat, Func<int, IReadOnlyList<string>> Options)
 {
     public const int MaxFramesPerSecond = 30;
-    public const int MaxWidth = 2560;
-
-    private const int WifiKbps = 8000;
-    private const int MeteredKbps = 2500;
 
     /// <summary>Order of preference: NVIDIA, Intel, whatever Windows offers, and software, which works everywhere.</summary>
     public static IReadOnlyList<VideoProfile> Candidates { get; } =
@@ -31,23 +40,42 @@ public sealed record VideoProfile(string Codec, string PixelFormat, Func<int, IR
         ]),
     ];
 
-    public static int BitrateFor(bool metered) => metered ? MeteredKbps : WifiKbps;
-
-    /// <summary>Size of the encoded picture: even numbers, as H.264 needs, and no wider than the limit.</summary>
-    public static (int Width, int Height) OutputSize(int width, int height)
+    /// <summary>
+    /// Widest picture and most kbps of each quality. Smaller pictures arrive sooner and are decoded sooner: a phone of 720 pixels
+    /// shows a window of 2560 at less than half its size anyway.
+    /// </summary>
+    public static (int MaxWidth, int Kbps) LimitsOf(VideoQuality quality) => quality switch
     {
-        if (width > MaxWidth)
+        VideoQuality.Max => (2560, 8000),
+        VideoQuality.High => (1600, 4000),
+        _ => (1280, 1500),
+    };
+
+    public static VideoQuality? ParseQuality(string? name) => name switch
+    {
+        "max" => VideoQuality.Max,
+        "high" => VideoQuality.High,
+        "saver" => VideoQuality.Saver,
+        _ => null,
+    };
+
+    /// <summary>Size of the encoded picture: even numbers, as H.264 needs, and no wider than the limit of the quality.</summary>
+    public static (int Width, int Height) OutputSize(int width, int height, VideoQuality quality)
+    {
+        var maxWidth = LimitsOf(quality).MaxWidth;
+        if (width > maxWidth)
         {
-            height = (int)Math.Round(height * (double)MaxWidth / width);
-            width = MaxWidth;
+            height = (int)Math.Round(height * (double)maxWidth / width);
+            width = maxWidth;
         }
         return (Math.Max(2, width & ~1), Math.Max(2, height & ~1));
     }
 
     /// <summary>FFmpeg arguments: BGRA pictures on stdin, FLV on stdout (see <see cref="FlvReader"/>).</summary>
-    public IReadOnlyList<string> FfmpegArguments(int width, int height, int kbps)
+    public IReadOnlyList<string> FfmpegArguments(int width, int height, VideoQuality quality)
     {
-        var (outWidth, outHeight) = OutputSize(width, height);
+        var (outWidth, outHeight) = OutputSize(width, height, quality);
+        var kbps = LimitsOf(quality).Kbps;
         return
         [
             "-hide_banner", "-loglevel", "error", "-nostats",

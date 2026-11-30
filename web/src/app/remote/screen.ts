@@ -35,17 +35,27 @@ export function readPacket(buffer: ArrayBuffer): Packet {
   };
 }
 
+/** Browsers before 2022 do not say when the decoder takes a picture. */
+const tellsDequeue = 'VideoDecoder' in globalThis && 'ondequeue' in VideoDecoder.prototype;
+
 export class Screen {
   private decoder: VideoDecoder | null = null;
   private codec = '';
   private needsKey = true;
   private frames = 0;
+  /** Numbers of the pictures given to the decoder that it has not taken yet. */
+  private queued: number[] = [];
   private readonly context: CanvasRenderingContext2D;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     /** The decoder has lost track and needs to start from a key picture. */
     private readonly onNeedsKey: () => void,
+    /**
+     * This picture, and every one before it, is out of the way. A slow phone decodes slower than the PC sends, so it is said
+     * when the decoder takes it and not when it arrives: the PC sends less instead of the delay growing in a queue here.
+     */
+    private readonly onDone: (seq: number) => void,
   ) {
     this.context = canvas.getContext('2d', { alpha: false, desynchronized: true })!;
   }
@@ -64,15 +74,21 @@ export class Screen {
 
   show(packet: Packet): void {
     if (packet.kind !== VIDEO) {
-      void this.showJpeg(packet.data);
+      void this.showJpeg(packet);
       return;
     }
     if (!this.decoder || this.decoder.state !== 'configured' || (this.needsKey && !packet.isKey)) {
+      this.onDone(packet.seq);
       return;
     }
     this.needsKey = false;
     // No description in the configuration: the data is Annex B.
     this.decoder.decode(new EncodedVideoChunk({ type: packet.isKey ? 'key' : 'delta', timestamp: packet.seq * 33_333, data: packet.data }));
+    if (tellsDequeue) {
+      this.queued.push(packet.seq);
+    } else {
+      this.onDone(packet.seq);
+    }
   }
 
   close(): void {
@@ -95,22 +111,43 @@ export class Screen {
         }
       },
     });
+    decoder.addEventListener('dequeue', () => this.taken(decoder));
     decoder.configure({ codec: this.codec, optimizeForLatency: true });
     this.decoder = decoder;
   }
 
+  private taken(decoder: VideoDecoder): void {
+    let last: number | undefined;
+    while (this.decoder === decoder && this.queued.length > decoder.decodeQueueSize) {
+      last = this.queued.shift();
+    }
+    if (last !== undefined) {
+      this.onDone(last);
+    }
+  }
+
+  /** What was waiting for a decoder that is gone will never be taken. */
   private closeDecoder(): void {
     if (this.decoder && this.decoder.state !== 'closed') {
       this.decoder.close();
     }
     this.decoder = null;
+    const last = this.queued.at(-1);
+    this.queued = [];
+    if (last !== undefined) {
+      this.onDone(last);
+    }
   }
 
-  private async showJpeg(data: Uint8Array<ArrayBuffer>): Promise<void> {
-    const bitmap = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
-    this.context.drawImage(bitmap, 0, 0, this.canvas.width, this.canvas.height);
-    bitmap.close();
-    this.count();
+  private async showJpeg(packet: Packet): Promise<void> {
+    try {
+      const bitmap = await createImageBitmap(new Blob([packet.data], { type: 'image/jpeg' }));
+      this.context.drawImage(bitmap, 0, 0, this.canvas.width, this.canvas.height);
+      bitmap.close();
+      this.count();
+    } finally {
+      this.onDone(packet.seq);
+    }
   }
 
   /** Visible from the tests. */

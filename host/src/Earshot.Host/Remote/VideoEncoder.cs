@@ -13,14 +13,14 @@ internal sealed class VideoEncoder : IDisposable
     private readonly FlvReader _reader = new();
     private readonly FfmpegProcess _process;
 
-    public VideoEncoder(string ffmpeg, VideoProfile profile, int width, int height, int kbps, Action<VideoFrame, string> onFrame, Action onExit, ILogger logger)
+    public VideoEncoder(string ffmpeg, VideoProfile profile, int width, int height, VideoQuality quality, Action<VideoFrame, string> onFrame, Action onExit, ILogger logger)
     {
         Width = width;
         Height = height;
-        Kbps = kbps;
+        Quality = quality;
         _process = new FfmpegProcess(
             ffmpeg,
-            profile.FfmpegArguments(width, height, kbps),
+            profile.FfmpegArguments(width, height, quality),
             InputQueue,
             data =>
             {
@@ -35,7 +35,7 @@ internal sealed class VideoEncoder : IDisposable
 
     public int Width { get; }
     public int Height { get; }
-    public int Kbps { get; }
+    public VideoQuality Quality { get; }
 
     public void Encode(byte[] pixels) => _process.Write(pixels);
 
@@ -88,7 +88,7 @@ internal sealed class EncoderSelector(FfmpegLocator ffmpeg, ILogger logger)
     {
         var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var encoder = new VideoEncoder(
-            path, profile, ProbeWidth, ProbeHeight, VideoProfile.BitrateFor(metered: false),
+            path, profile, ProbeWidth, ProbeHeight, VideoQuality.Max,
             (frame, _) => result.TrySetResult(frame.IsKey),
             () => result.TrySetResult(false),
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);

@@ -71,11 +71,12 @@ flowchart LR
 
 | Quality | Format | Per hour |
 |---|---|---|
-| Maximum | FLAC, lossless | about 300–450 MB |
+| Maximum quality | FLAC, lossless | about 300–450 MB |
 | High | Opus 192 kbps | about 85 MB |
 | Saver | Opus 96 kbps | about 45 MB |
 
-The remote view only uses data while it is open and the window changes.
+The remote view only uses data while it is open and the window changes. Its quality is chosen in the view: Maximum, High
+(up to 1600 pixels wide, 4 Mbps at most) or Saver (1280, 1.5 Mbps).
 
 ## Security
 

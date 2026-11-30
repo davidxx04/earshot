@@ -7,8 +7,11 @@ namespace Earshot.Core.Remote;
 /// </summary>
 public sealed class FrameGate(TimeProvider clock)
 {
-    /// <summary>Pictures on their way to the phone.</summary>
-    public const int MaxInFlight = 4;
+    /// <summary>
+    /// Pictures on their way to the phone, or waiting for its decoder. Each one adds its time to the delay, so few; but enough to
+    /// keep the pace while the answers come back.
+    /// </summary>
+    public const int MaxInFlight = 3;
 
     /// <summary>
     /// Copies of the last picture sent after the window stops changing. Some decoders do not show a picture until the next

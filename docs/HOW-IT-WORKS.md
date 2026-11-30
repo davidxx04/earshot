@@ -34,7 +34,7 @@ app → "CABLE Input" (default output) → "CABLE Output" → WASAPI capture →
 3. **Silence filler** (`SilenceFiller`). Windows delivers *nothing* when nothing plays, and a stream with no data stalls the
    phone. This adds exactly the silence that is missing so that time always advances.
 4. **Encoders** (`AudioHub`, `AudioLane`). One FFmpeg per quality, shared by all its listeners. Its output is cut into fragments
-   of 0.4 s (`Fmp4Splitter`), and each listener has its own queue. A new one gets the header and the last two seconds at once, so
+   of 0.2 s (`Fmp4Splitter`), and each listener has its own queue. A new one gets the header and the last 1.2 s (1.7 s in FLAC) at once, so
    its buffer starts full.
 5. **The phone** (`audioEngine.ts`) reads the stream with `fetch` and feeds it to Media Source Extensions. This gives full control
    of the buffer: jump to live when it is late, join a new connection with the old one without a gap, and change quality without
@@ -59,8 +59,14 @@ Every change is pushed to the phones by `StateHub` over a WebSocket. Orders go t
 **Likes feel instant** because the phone shows the heart at once and corrects it later if the player says otherwise
 (`store.svelte.ts`, "optimistic").
 
-**The lock screen** works through the Media Session API. When you pause, the player of the PC pauses but the stream stays open with
-silence, so Android keeps showing the controls and resuming is immediate.
+**The delay** is what the phone keeps in its buffer: about 1 s in Opus and 1.5 s in FLAC, plus a fragment. A stall on the way adds its
+length; if that goes over 3 s, the phone jumps back to live.
+
+**The lock screen** works through the Media Session API. When you pause on the phone, the `<audio>` element pauses at once (what is still
+in the buffer was played on the PC before the pause) and the player of the PC pauses too. The stream stays open, and while paused the
+position follows live, so playing again starts with the least delay. The element really pauses so that what the lock screen shows is what
+happens: with the element playing under a "paused" lock screen, its play button did not work. If the PC plays by itself, or the remote
+view is opened, the phone sounds again.
 
 ## What happens when the signal is lost
 
@@ -83,8 +89,10 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
 
 - **Nothing runs until it is opened.** Opening it wakes the display (a window is not drawn while it is off), brings the window to the
   front and starts capturing.
-- Windows only delivers a frame **when the window changes**. The phone acknowledges the pictures it receives, and the host keeps at
-  most four on their way (`FrameGate`), so a slow network lowers the frame rate instead of adding delay.
+- Windows only delivers a frame **when the window changes**. The phone acknowledges each picture when its decoder takes it, and the
+  host keeps at most three on their way (`FrameGate`), so a slow network or a slow phone lowers the frame rate instead of adding delay.
+- **Picture quality**, chosen in the view: Maximum (up to 2560 pixels wide, 8 Mbps), High (1600, 4 Mbps) and Saver (1280, 1.5 Mbps).
+  *Auto* is High on wifi and Saver on mobile data or through a relay. Smaller pictures travel and decode sooner.
 - FFmpeg writes **FLV** only because its packets say how long they are, so a picture can be sent as soon as it is ready
   (`FlvReader`). The phone decodes it with WebCodecs, or receives JPEG pictures if the browser has no WebCodecs.
 - **Gestures** (`gestures.ts`): two fingers move the view; one finger uses the window. A tap waits 250 ms to see if it becomes a

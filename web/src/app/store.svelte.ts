@@ -1,6 +1,6 @@
 import { checkSession, command, pair, selectSession, type PairResult } from '../lib/api';
 import { makePalette, type Palette } from '../lib/color';
-import { isMetered, isQualitySetting, resolveQuality, type QualityName, type QualitySetting } from '../lib/quality';
+import { isMetered, isQualitySetting, resolveQuality, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
 import { currentPosition } from '../lib/time';
 import type { MediaSnapshot, PhoneState } from '../lib/types';
 import { AudioEngine, type EngineStatus } from './audioEngine';
@@ -14,6 +14,7 @@ export type Screen = 'loading' | 'pairing' | 'player' | 'offline';
 const OPTIMISTIC_MS = 2500;
 
 const QUALITY_KEY = 'earshot.quality';
+const PICTURE_KEY = 'earshot.pictureQuality';
 
 /** Chrome on Android tells the kind of connection. Other browsers do not. */
 interface NetworkInformation extends EventTarget {
@@ -40,7 +41,8 @@ class EarshotApp {
   engineStatus = $state<EngineStatus>('idle');
   kbps = $state<number | null>(null);
   bufferSeconds = $state(0);
-  setting = $state<QualitySetting>(readSetting());
+  setting = $state<QualitySetting>(readSetting(QUALITY_KEY));
+  pictureSetting = $state<QualitySetting>(readSetting(PICTURE_KEY));
   metered = $state(isMetered(network()?.type, network()?.saveData));
   remoteOpen = $state(false);
   /** Advances while playing, so the progress bar moves. */
@@ -57,6 +59,8 @@ class EarshotApp {
   private reloadPending = false;
   /** The music stopped because the user said so here, so there is nothing to explain. */
   private stoppedHere = $state(false);
+  /** The user paused here, so the phone is silent until something plays again. */
+  private held = false;
   private readonly socket = new StateSocket({
     onState: (state) => this.onState(state),
     onOnline: () => this.onOnline(),
@@ -70,6 +74,7 @@ class EarshotApp {
   /** The connection is not for lossless audio. */
   readonly limited = $derived(this.metered || this.relayed);
   readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.limited));
+  readonly pictureQuality = $derived<QualityName>(resolveVideoQuality(this.pictureSetting, this.limited));
   readonly palette = $derived<Palette>(this.cover?.palette ?? makePalette(null));
 
   readonly playing = $derived.by(() => {
@@ -154,6 +159,7 @@ class EarshotApp {
 
   listen(): void {
     this.stoppedHere = false;
+    this.held = false;
     this.engine.start(this.quality);
     this.socket.setListening(true);
     this.playWhenKnown = true;
@@ -162,6 +168,7 @@ class EarshotApp {
 
   stopListening(): void {
     this.stoppedHere = true;
+    this.held = false;
     this.playWhenKnown = false;
     this.engine.stop();
     this.socket.setListening(false);
@@ -175,15 +182,19 @@ class EarshotApp {
     this.reloadIfIdle();
   }
 
-  /** The stream stays open in pause, so the lock screen controls survive and resuming is immediate. */
+  /** The stream stays open in pause, so the lock screen controls survive and playing again starts from live. */
   play(): void {
+    this.held = false;
     this.engine.resume();
     this.optimisticPlaying = this.optimistic(true);
     void command('play');
     this.updateMediaSession();
   }
 
+  /** The phone goes silent at once, without waiting for the PC: what is still in the buffer was before the pause. */
   pause(): void {
+    this.held = true;
+    this.applyHold();
     this.optimisticPlaying = this.optimistic(false);
     void command('pause');
     this.updateMediaSession();
@@ -226,6 +237,7 @@ class EarshotApp {
   openRemote(): void {
     history.pushState({ remote: true }, '');
     this.remoteOpen = true;
+    this.applyHold();
   }
 
   closeRemote(): void {
@@ -233,6 +245,7 @@ class EarshotApp {
     if ((history.state as { remote?: boolean } | null)?.remote) {
       history.back();
     }
+    this.applyHold();
     this.reloadIfIdle();
   }
 
@@ -240,6 +253,26 @@ class EarshotApp {
     this.setting = setting;
     localStorage.setItem(QUALITY_KEY, setting);
     this.applyQuality();
+  }
+
+  setPictureSetting(setting: QualitySetting): void {
+    this.pictureSetting = setting;
+    localStorage.setItem(PICTURE_KEY, setting);
+  }
+
+  /**
+   * Silent after a pause here. While the remote view is open, though, the PC is being used from here, and everything it sounds is
+   * wanted (a video, for example, while the player stays paused).
+   */
+  private applyHold(): void {
+    if (!this.listening) {
+      return;
+    }
+    if (this.held && !this.remoteOpen) {
+      this.engine.hold();
+    } else {
+      this.engine.resume();
+    }
   }
 
   /** Listening also starts the player of the PC. */
@@ -280,6 +313,11 @@ class EarshotApp {
     }
     if ((media.state === 'playing') === this.optimisticPlaying?.value) {
       this.optimisticPlaying = null;
+    }
+    // Somebody played it from somewhere else: on the PC, or in the remote view.
+    if (this.held && before && before.state !== 'playing' && media.state === 'playing') {
+      this.held = false;
+      this.applyHold();
     }
     void this.updateCover(media.coverKey);
     this.playIfAsked();
@@ -363,8 +401,8 @@ class EarshotApp {
   }
 }
 
-function readSetting(): QualitySetting {
-  const saved = localStorage.getItem(QUALITY_KEY);
+function readSetting(key: string): QualitySetting {
+  const saved = localStorage.getItem(key);
   return isQualitySetting(saved) ? saved : 'auto';
 }
 

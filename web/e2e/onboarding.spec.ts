@@ -95,7 +95,7 @@ test.describe('how the phone is connected', () => {
     await changeState(page, { connection: 'relayed' });
     await host.open(page);
     await page.getByTestId('listen').click();
-    await expect(page.getByTestId('status')).toContainText('Opus 192', { timeout: 20_000 });
+    await expect(page.getByTestId('status-quality')).toHaveText('High', { timeout: 20_000 });
   });
 });
 

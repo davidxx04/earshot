@@ -4,6 +4,8 @@
   import { GestureRecognizer, type GestureEvent, type Point } from '../../lib/gestures';
   import Icon from '../../lib/Icon.svelte';
   import { t, type TextKey } from '../../lib/i18n';
+  import { QUALITY_SETTINGS, type QualitySetting } from '../../lib/quality';
+  import { qualityNames } from '../../lib/qualityNames';
   import type { WindowInfo } from '../../lib/types';
   import { Viewport } from '../../lib/viewport';
   import { app } from '../store.svelte';
@@ -23,6 +25,7 @@
   let zoomed = $state(false);
   let locked = $state(false);
   let typing = $state(false);
+  let choosingQuality = $state(false);
   let ripples = $state<{ id: number; at: Point; kind: string }[]>([]);
 
   const viewport = new Viewport();
@@ -33,6 +36,13 @@
   let nextRipple = 0;
   /** Changes with every attempt and when the view is closed, so what arrives late from a previous one is ignored. */
   let attempt = 0;
+
+  const pictureHints: Record<QualitySetting, TextKey> = {
+    auto: 'pictureAutoHint',
+    max: 'pictureMaxHint',
+    high: 'pictureHighHint',
+    saver: 'pictureSaverHint',
+  };
 
   const reasons: Record<CloseReason, TextKey> = {
     windowClosed: 'remoteClosed',
@@ -56,7 +66,7 @@
       return;
     }
     socket = new RemoteSocket(
-      { window, metered: app.limited, jpeg },
+      { window, quality: app.pictureQuality, jpeg },
       {
         // Every connection starts without knowing it. The PC says it at once if it is locked.
         onStarted: () => (locked = false),
@@ -202,12 +212,16 @@
   }
 
   $effect(() => {
-    const metered = app.limited;
-    socket?.setMetered(metered);
+    const quality = app.pictureQuality;
+    socket?.setQuality(quality);
   });
 
   onMount(() => {
-    screen = new Screen(canvas, () => socket?.send({ type: 'keyframe' }));
+    screen = new Screen(
+      canvas,
+      () => socket?.send({ type: 'keyframe' }),
+      (seq) => socket?.ack(seq),
+    );
 
     const resize = new ResizeObserver(() => {
       viewport.setScreen({ width: stage.clientWidth, height: stage.clientHeight });
@@ -283,10 +297,37 @@
     <button aria-label={t('backspace')} data-testid="key-backspace" onclick={() => key('Backspace')}><Icon name="backspace" /></button>
     <button class="text" aria-label={t('escape')} data-testid="key-escape" onclick={() => key('Escape')}>{t('escape')}</button>
     <span></span>
+    <button
+      class:on={choosingQuality}
+      aria-label={t('pictureQuality')}
+      aria-expanded={choosingQuality}
+      data-testid="picture-quality"
+      onclick={() => (choosingQuality = !choosingQuality)}><Icon name="tune" /></button
+    >
     <button aria-label={t('resetZoom')} data-testid="reset-zoom" disabled={!zoomed} onclick={resetZoom}><Icon name="fit" /></button>
     <button aria-label={t('changeWindow')} data-testid="change-window" onclick={choose}><Icon name="windows" /></button>
     <button aria-label={t('close')} data-testid="close-remote" onclick={() => app.closeRemote()}><Icon name="close" /></button>
   </div>
+
+  {#if choosingQuality}
+    <div class="qualities" role="radiogroup" aria-label={t('pictureQuality')} data-testid="picture-qualities">
+      {#each QUALITY_SETTINGS as setting (setting)}
+        <button
+          role="radio"
+          aria-checked={app.pictureSetting === setting}
+          class:on={app.pictureSetting === setting}
+          data-testid="picture-{setting}"
+          onclick={() => {
+            app.setPictureSetting(setting);
+            choosingQuality = false;
+          }}
+        >
+          <strong>{t(qualityNames[setting])}</strong>
+          <small>{t(pictureHints[setting])}</small>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   <TextInput
     bind:this={textInput}
@@ -439,5 +480,37 @@
   .bar .text {
     font-weight: 650;
     font-size: 0.95rem;
+  }
+
+  .qualities {
+    position: absolute;
+    right: max(env(safe-area-inset-right), 0.4rem);
+    bottom: calc(3.4rem + env(safe-area-inset-bottom) + 0.4rem);
+    width: min(20rem, calc(100% - 0.8rem));
+    display: grid;
+    gap: 0.3rem;
+    padding: 0.4rem;
+    border-radius: 1.1rem;
+    background: var(--background);
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.5);
+  }
+
+  .qualities button {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.8rem;
+    background: var(--surface);
+    text-align: left;
+  }
+
+  .qualities button.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .qualities small {
+    font-size: 0.8rem;
+    opacity: 0.75;
   }
 </style>

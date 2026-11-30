@@ -336,21 +336,41 @@ public class VideoProfileTests
     [InlineData(5120, 1441, 2560, 720)]
     [InlineData(1, 1, 2, 2)]
     public void Output_sizes_are_even_and_limited(int width, int height, int outWidth, int outHeight) =>
-        Assert.Equal((outWidth, outHeight), VideoProfile.OutputSize(width, height));
+        Assert.Equal((outWidth, outHeight), VideoProfile.OutputSize(width, height, VideoQuality.Max));
+
+    [Theory]
+    [InlineData(VideoQuality.High, 2560, 1600, 1600, 1000)]
+    [InlineData(VideoQuality.Saver, 2560, 1600, 1280, 800)]
+    [InlineData(VideoQuality.Saver, 1000, 700, 1000, 700)]
+    public void Lower_qualities_send_smaller_pictures(VideoQuality quality, int width, int height, int outWidth, int outHeight) =>
+        Assert.Equal((outWidth, outHeight), VideoProfile.OutputSize(width, height, quality));
+
+    [Fact]
+    public void Each_quality_costs_less_than_the_one_above()
+    {
+        Assert.True(VideoProfile.LimitsOf(VideoQuality.Saver).Kbps < VideoProfile.LimitsOf(VideoQuality.High).Kbps);
+        Assert.True(VideoProfile.LimitsOf(VideoQuality.High).Kbps < VideoProfile.LimitsOf(VideoQuality.Max).Kbps);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"start","quality":"max"}""", VideoQuality.Max)]
+    [InlineData("""{"type":"quality","quality":"saver"}""", VideoQuality.Saver)]
+    [InlineData("""{"type":"start","metered":true}""", VideoQuality.Saver)]
+    [InlineData("""{"type":"start","metered":false}""", VideoQuality.High)]
+    [InlineData("""{"type":"start","quality":"ultra"}""", VideoQuality.High)]
+    public void The_phone_chooses_the_quality(string json, VideoQuality expected) =>
+        Assert.Equal(expected, RemoteMessage.Parse(json)!.VideoQuality);
 
     [Fact]
     public void Tries_the_encoders_in_order() =>
         Assert.Equal(["h264_nvenc", "h264_qsv", "h264_mf", "libx264"], VideoProfile.Candidates.Select(c => c.Codec));
 
     [Fact]
-    public void Mobile_data_gets_a_lower_bitrate() => Assert.True(VideoProfile.BitrateFor(metered: true) < VideoProfile.BitrateFor(metered: false));
-
-    [Fact]
     public void Every_encoder_is_set_up_for_low_latency()
     {
         foreach (var profile in VideoProfile.Candidates)
         {
-            var arguments = profile.FfmpegArguments(1280, 800, 4000);
+            var arguments = profile.FfmpegArguments(1280, 800, VideoQuality.High);
             Assert.Equal("0", arguments[arguments.ToList().IndexOf("-bf") + 1]);
             Assert.Contains("passthrough", arguments);
             Assert.DoesNotContain("nobuffer", arguments); // it makes FFmpeg drop the first picture

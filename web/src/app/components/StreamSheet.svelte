@@ -2,6 +2,7 @@
   import Icon from '../../lib/Icon.svelte';
   import { t, type TextKey } from '../../lib/i18n';
   import { QUALITIES, QUALITY_SETTINGS, resolveQuality, type QualitySetting } from '../../lib/quality';
+  import { qualityNames } from '../../lib/qualityNames';
   import { app } from '../store.svelte';
 
   let { open = $bindable() }: { open: boolean } = $props();
@@ -15,11 +16,11 @@
     }
   });
 
-  const names: Record<QualitySetting, [TextKey, TextKey]> = {
-    auto: ['qualityAuto', 'qualityAutoHint'],
-    max: ['qualityMax', 'qualityMaxHint'],
-    high: ['qualityHigh', 'qualityHighHint'],
-    saver: ['qualitySaver', 'qualitySaverHint'],
+  const hints: Record<QualitySetting, TextKey> = {
+    auto: 'qualityAutoHint',
+    max: 'qualityMaxHint',
+    high: 'qualityHighHint',
+    saver: 'qualitySaverHint',
   };
 
   const perHour = (setting: QualitySetting) => QUALITIES[resolveQuality(setting, app.limited)].megabytesPerHour;
@@ -50,8 +51,8 @@
           data-testid="quality-{setting}"
           onclick={() => app.setSetting(setting)}
         >
-          <span class="name">{t(names[setting][0])}</span>
-          <span class="what">{t(names[setting][1])}</span>
+          <span class="name">{t(qualityNames[setting])}</span>
+          <span class="what">{t(hints[setting])}</span>
           <span class="data">{t('perHour', perHour(setting))}</span>
         </button>
       {/each}

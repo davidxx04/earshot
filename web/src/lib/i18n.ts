@@ -22,8 +22,8 @@ const en = {
 
   quality: 'Audio quality',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Maximum on wifi, High on mobile data or through a relay',
-  qualityMax: 'Maximum',
+  qualityAutoHint: 'Maximum quality on wifi, High on mobile data or through a relay',
+  qualityMax: 'Maximum quality',
   qualityMaxHint: 'Lossless (FLAC)',
   qualityHigh: 'High',
   qualityHighHint: 'Opus 192 kbps',
@@ -79,6 +79,11 @@ const en = {
   remoteTaken: 'Another device opened the remote view.',
   remoteLocked: 'The PC is locked. Unlock it there to use the remote view. The sound and the controls still work.',
   changeWindow: 'Change window',
+  pictureQuality: 'Picture quality',
+  pictureAutoHint: 'High on wifi, Saver on mobile data or through a relay',
+  pictureMaxHint: 'Full resolution, for good wifi',
+  pictureHighHint: 'Up to 1600 pixels wide, 4 Mbps',
+  pictureSaverHint: 'Up to 1280 pixels wide, 1.5 Mbps',
 };
 
 export type TextKey = keyof typeof en;
@@ -107,8 +112,8 @@ const es: Record<TextKey, string> = {
 
   quality: 'Calidad de audio',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Máxima con wifi, Alta con datos o por retransmisión',
-  qualityMax: 'Máxima',
+  qualityAutoHint: 'Calidad máxima con wifi, Alta con datos o por retransmisión',
+  qualityMax: 'Calidad máxima',
   qualityMaxHint: 'Sin pérdidas (FLAC)',
   qualityHigh: 'Alta',
   qualityHighHint: 'Opus 192 kbps',
@@ -164,6 +169,11 @@ const es: Record<TextKey, string> = {
   remoteTaken: 'Otro dispositivo ha abierto la vista remota.',
   remoteLocked: 'El PC está bloqueado. Desbloquéalo allí para usar la vista remota. El sonido y los controles siguen funcionando.',
   changeWindow: 'Cambiar de ventana',
+  pictureQuality: 'Calidad de imagen',
+  pictureAutoHint: 'Alta con wifi, Ahorro con datos o por retransmisión',
+  pictureMaxHint: 'Resolución completa, para una buena wifi',
+  pictureHighHint: 'Hasta 1600 píxeles de ancho, 4 Mbps',
+  pictureSaverHint: 'Hasta 1280 píxeles de ancho, 1,5 Mbps',
 };
 
 export function pickLanguage(language: string | undefined): 'en' | 'es' {

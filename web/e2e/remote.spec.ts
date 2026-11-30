@@ -254,6 +254,22 @@ test('follows the movement', async ({ page, host }) => {
   expect(perSecond).toBeLessThan(33);
 });
 
+test('the quality of the picture is chosen in the view', async ({ page, host }) => {
+  await host.open(page);
+  await openRemote(page);
+  await page.getByTestId('picture-quality').click();
+  await expect(page.getByTestId('picture-auto')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('picture-saver')).toContainText('1280');
+  await page.getByTestId('picture-saver').click();
+  await expect(page.getByTestId('picture-qualities')).toBeHidden();
+  // The encoder starts again with the new quality, and the pictures keep coming.
+  await target.do('animate');
+  const before = await frames(page);
+  await expect.poll(() => frames(page)).toBeGreaterThan(before + 10);
+  await page.getByTestId('picture-quality').click();
+  await expect(page.getByTestId('picture-saver')).toHaveAttribute('aria-checked', 'true');
+});
+
 test('in the background it stops sending, and comes back at once', async ({ page, host }) => {
   await host.open(page);
   await openRemote(page);

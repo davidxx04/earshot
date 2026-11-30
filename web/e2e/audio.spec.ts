@@ -48,9 +48,10 @@ for (const quality of ['max', 'high', 'saver']) {
       expect(now.ahead).toBeLessThan(8);
       previous = now.time;
     }
-    // It played in real time, give or take one second.
+    // It played in real time, give or take one second, and with little delay.
     expect(previous - start.time).toBeGreaterThan(29);
     expect((await waits.jsonValue()).waiting).toBe(0);
+    expect((await readAudio(page)).ahead).toBeLessThan(quality === 'max' ? 2.2 : 1.7);
 
     await page.getByTestId('status').click();
     await expect(page.getByTestId('kbps')).toHaveText(/^\d+ kbps$/);
@@ -59,6 +60,17 @@ for (const quality of ['max', 'high', 'saver']) {
     expect(kbps).toBeGreaterThan(20);
   });
 }
+
+test('the status says the quality by its name', async ({ page, host }) => {
+  await host.open(page);
+  await choose(page, 'saver');
+  await page.getByTestId('listen').click();
+  await expect(page.getByTestId('status-quality')).toHaveText('Saver');
+  await choose(page, 'max');
+  await expect(page.getByTestId('status-quality')).toHaveText('Maximum quality');
+  await page.getByTestId('status').click();
+  await expect(page.getByTestId('quality-max')).toContainText('Lossless (FLAC)');
+});
 
 test('changes quality without stopping', async ({ page, host }) => {
   await host.open(page);

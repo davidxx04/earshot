@@ -50,9 +50,12 @@ internal sealed class PeerTunnel : IAsyncDisposable
     private string? _device;
     private int _disposed;
 
-    public PeerTunnel(string peer, RtcPeerConfiguration configuration, HttpClient http, int publicPort, ILogger logger)
+    private readonly SignalSwitch _signal;
+
+    public PeerTunnel(string peer, RtcPeerConfiguration configuration, HttpClient http, int publicPort, SignalSwitch signal, ILogger logger)
     {
         Peer = peer;
+        _signal = signal;
         _http = http;
         _local = new Uri($"http://127.0.0.1:{publicPort}");
         _logger = logger;
@@ -151,7 +154,7 @@ internal sealed class PeerTunnel : IAsyncDisposable
 
     private void Attach(IRtcDataChannel raw)
     {
-        var channel = new TunnelChannel(raw);
+        var channel = new TunnelChannel(raw, _signal);
         lock (_lock)
         {
             _channels.Add(channel);
@@ -162,6 +165,7 @@ internal sealed class PeerTunnel : IAsyncDisposable
             {
                 _channels.Remove(channel);
             }
+            _logger.LogInformation("Channel {Label} of {Peer} closed", channel.Label, Peer);
         }, TaskScheduler.Default);
 
         var label = channel.Label;

@@ -211,11 +211,11 @@ public sealed class AdminTests : IAsyncLifetime
     {
         var response = await _admin.PostAsJsonAsync("/api/setup/dry-run", new { });
         var lines = (await response.Content.ReadFromJsonAsync<string[]>())!;
-        Assert.Equal(8, lines.Length);
+        Assert.Equal(5, lines.Length);
         Assert.Contains(lines, l => l.Contains("Copy this program to"));
-        Assert.Contains(lines, l => l.Contains("Tailscale.Tailscale"));
         Assert.Contains(lines, l => l.Contains("Only one cable"));
-        Assert.Contains(lines, l => l.Contains("tailscale serve --bg"));
+        // Phones connect over WebRTC: nothing to install or sign in to for that.
+        Assert.DoesNotContain(lines, l => l.Contains("ailscale"));
         Assert.Empty(_host.Commands.Commands);
         Assert.False(_host.Startup.IsEnabled);
     }

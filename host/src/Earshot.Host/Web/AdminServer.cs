@@ -118,6 +118,27 @@ public sealed class AdminServer : IAsyncDisposable
             return Results.NoContent();
         });
         _app.MapPost("/api/media/{command}", ExecuteAsync);
+        if (_host.Options.Safe)
+        {
+            _app.MapPost("/api/test/signal/{state}", (string state) =>
+            {
+                if (_host.Peers is not { } peers || state is not ("lost" or "back"))
+                {
+                    return Results.BadRequest();
+                }
+                peers.SignalLost = state == "lost";
+                return Results.NoContent();
+            });
+            _app.MapPost("/api/test/locked/{state}", (string state) =>
+            {
+                if (_host.System.Session is not { } session || state is not ("on" or "off"))
+                {
+                    return Results.BadRequest();
+                }
+                session.Locked = state == "on";
+                return Results.NoContent();
+            });
+        }
     }
 
     private async Task ServePanelAsync(HttpContext context)

@@ -22,19 +22,12 @@ describe('installStep', () => {
 });
 
 describe('phoneStep', () => {
-  const start = { reachable: true, phoneOnline: false, skipped: false, paired: false };
-
-  it('goes from Tailscale to the code of the PC and to the end', () => {
-    expect(phoneStep(start)).toBe('tailscale');
-    expect(phoneStep({ ...start, phoneOnline: true })).toBe('pair');
-    expect(phoneStep({ ...start, phoneOnline: true, paired: true })).toBe('done');
+  it('shows the code of the PC as soon as phones can find it, and then the end', () => {
+    expect(phoneStep({ reachable: true, paired: false })).toBe('pair');
+    expect(phoneStep({ reachable: true, paired: true })).toBe('done');
   });
 
-  it('does not insist on Tailscale', () => {
-    expect(phoneStep({ ...start, skipped: true })).toBe('pair');
-  });
-
-  it('first of all the PC has to be ready', () => {
-    expect(phoneStep({ ...start, reachable: false, phoneOnline: true })).toBe('pc');
+  it('first of all the PC has to be online', () => {
+    expect(phoneStep({ reachable: false, paired: false })).toBe('pc');
   });
 });

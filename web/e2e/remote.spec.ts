@@ -1,6 +1,5 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, test } from './host';
-import { FlakyProxy } from './proxy';
 import { TestWindow } from './testWindow';
 
 // These tests move the mouse and write for real, but only inside of a window of their own: the host refuses to see any other.
@@ -347,17 +346,15 @@ test('only one phone at a time', async ({ page, host, browser }) => {
 });
 
 test('recovers when the signal is lost without anything failing', async ({ page, host }) => {
-  const proxy = await FlakyProxy.start(host.publicPort);
-  await host.open(page, proxy.port);
+  await host.open(page);
   await openRemote(page);
-  proxy.loseSignal();
+  await host.loseSignal();
   await expect(page.getByTestId('remote-view')).toHaveAttribute('data-phase', 'lost', { timeout: 20_000 });
-  proxy.recoverSignal();
+  await host.loseSignal(false);
   await expect(page.getByTestId('remote-view')).toHaveAttribute('data-phase', 'live', { timeout: 30_000 });
   await tap(page, target.point('button'));
   await expect.poll(() => target.events('button').length).toBe(1);
   await page.close();
-  await proxy.stop();
 });
 
 test('the back button closes it', async ({ page, host }) => {
@@ -391,4 +388,16 @@ test('it also works with windows that do not know about DPI', async ({ page, hos
     await expect.poll(() => target.events('button').length, `${x},${y}`).toBe(before + 1);
     await page.waitForTimeout(300);
   }
+});
+
+test('while the PC is locked, the remote view explains it', async ({ page, host }) => {
+  await host.open(page);
+  await openRemote(page);
+  await host.admin('POST', '/test/locked/on');
+  await expect(page.getByTestId('remote-locked')).toContainText('The PC is locked', { timeout: 5000 });
+  await host.admin('POST', '/test/locked/off');
+  await expect(page.getByTestId('remote-locked')).toHaveCount(0, { timeout: 5000 });
+  await waitLive(page);
+  await page.getByTestId('close-remote').click();
+  await expect(page.getByTestId('remote-view')).toHaveCount(0);
 });

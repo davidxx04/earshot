@@ -38,12 +38,9 @@ internal static class SetupSteps
     [
         new ProgramStep(setup),
         new FfmpegStep(setup),
-        new TailscaleInstallStep(setup),
-        new TailscaleSignInStep(setup),
         new StartupStep(setup),
         new AudioCableStep(setup),
         new ExtraCableStep(setup),
-        new ServeRouteStep(setup),
     ];
 
     /// <summary>winget with the options that avoid questions.</summary>

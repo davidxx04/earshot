@@ -54,12 +54,7 @@ const en = {
   sourceAuto: 'Automatic',
 
   pairTitle: 'Connect to your PC',
-  pairHint: 'On the PC, open Earshot from the tray and choose “Connect a phone”. Scan the QR code, or type the 6-digit code.',
-  pairCode: '6-digit code',
-  pairButton: 'Connect',
-  pairWorking: 'Connecting…',
-  pairRejected: 'That code is not valid or has expired. Create a new one on the PC.',
-  pairTooMany: 'Too many attempts. Wait a minute and try again.',
+  pairHint: 'On the PC, open Earshot from the tray and choose “Connect a phone”. Then scan the QR code with the camera of this phone.',
 
   offlineTitle: 'Can’t reach your PC',
   offlineHint:
@@ -146,12 +141,7 @@ const es: Record<TextKey, string> = {
   sourceAuto: 'Automática',
 
   pairTitle: 'Conecta con tu PC',
-  pairHint: 'En el PC, abre Earshot desde la bandeja y elige “Connect a phone”. Escanea el QR o escribe el código de 6 cifras.',
-  pairCode: 'Código de 6 cifras',
-  pairButton: 'Conectar',
-  pairWorking: 'Conectando…',
-  pairRejected: 'Ese código no vale o ha caducado. Crea otro en el PC.',
-  pairTooMany: 'Demasiados intentos. Espera un minuto y vuelve a probar.',
+  pairHint: 'En el PC, abre Earshot desde la bandeja y elige “Conectar un móvil”. Después escanea el QR con la cámara de este móvil.',
 
   offlineTitle: 'No se puede contactar con el PC',
   offlineHint:

@@ -32,6 +32,9 @@ public sealed class SystemServices
 
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>In safe mode, what the tests say about the lock screen. Null otherwise.</summary>
+    public SafeSession? Session { get; init; }
+
     public static SystemServices Create(HostOptions options, ILoggerFactory loggers)
     {
         IAudioSourceFactory sources = options.TestSource is { } test
@@ -55,14 +58,26 @@ public sealed class SystemServices
         };
     }
 
-    public static SystemServices CreateSafe(IAudioSourceFactory sources) => new()
+    public static SystemServices CreateSafe(IAudioSourceFactory sources)
     {
-        AudioSources = sources,
-        Output = new FakeAudioOutputSwitcher(),
-        Power = new FakePowerManager(),
-        Startup = new FakeStartupRegistration(),
-        Commands = new FakeCommandRunner(),
-        Program = new FakeProgramInstaller(),
-        FindTailscale = () => null,
-    };
+        var session = new SafeSession();
+        return new()
+        {
+            AudioSources = sources,
+            Output = new FakeAudioOutputSwitcher(),
+            Power = new FakePowerManager(),
+            Startup = new FakeStartupRegistration(),
+            Commands = new FakeCommandRunner(),
+            Program = new FakeProgramInstaller(),
+            FindTailscale = () => null,
+            IsSessionLocked = () => session.Locked,
+            Session = session,
+        };
+    }
+}
+
+/// <summary>The lock screen of safe mode, which only the tests change.</summary>
+public sealed class SafeSession
+{
+    public volatile bool Locked;
 }

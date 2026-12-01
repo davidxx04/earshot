@@ -9,12 +9,12 @@
   }: { status: Status; refresh: () => Promise<void>; ongo: (page: 'setup' | 'phone') => void } = $props();
 
   /** What is still missing, so it is never necessary to look for it. */
-  const todo = $derived(status.tailscale.route === null ? 'setup' : status.devices === 0 ? 'phone' : null);
+  const todo = $derived(!status.setupCompleted ? 'setup' : status.devices === 0 ? 'phone' : null);
 
   type Tone = 'good' | 'warn' | 'bad' | 'none';
 
   const rows = $derived.by((): { name: string; value: string; tone: Tone }[] => {
-    const { audio, bridge, tailscale, ports } = status;
+    const { audio, bridge, peers, ports } = status;
     return [
       audio.error
         ? { name: t('audioSource'), value: t('sourceError', audio.error), tone: 'bad' }
@@ -29,15 +29,9 @@
             tone: bridge.connected ? 'good' : 'none',
           },
       {
-        name: t('tailscale'),
-        value: !tailscale.installed
-          ? t('tsMissing')
-          : !tailscale.signedIn
-            ? t('tsSignedOut')
-            : tailscale.route === null
-              ? t('tsNoRoute')
-              : `${t('tsReady')}: ${tailscale.dnsName}`,
-        tone: tailscale.route === null ? 'warn' : 'good',
+        name: t('phones'),
+        value: !peers ? t('peersOff') : peers.online ? t('peersOnline', peers.connected) : t('peersOffline'),
+        tone: peers?.online ? 'good' : 'warn',
       },
       {
         name: t('afterRestart'),

@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './host';
-import { FlakyProxy } from './proxy';
 
 interface AudioState {
   time: number;
@@ -95,17 +94,16 @@ test('changes quality without stopping', async ({ page, host }) => {
 });
 
 test('recovers when the signal is lost without anything failing', async ({ page, host }) => {
-  const proxy = await FlakyProxy.start(host.publicPort);
-  await host.open(page, proxy.port);
+  await host.open(page);
   await page.getByTestId('listen').click();
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
   await page.waitForTimeout(2000);
 
-  proxy.loseSignal();
-  await expect(page.getByTestId('status')).not.toHaveAttribute('data-status', 'live', { timeout: 12_000 });
+  await host.loseSignal();
+  await expect(page.getByTestId('status')).not.toHaveAttribute('data-status', 'live', { timeout: 15_000 });
   // Long enough for several attempts to be hanging.
   await page.waitForTimeout(15_000);
-  proxy.recoverSignal();
+  await host.loseSignal(false);
 
   const start = Date.now();
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live', { timeout: 30_000 });
@@ -114,22 +112,21 @@ test('recovers when the signal is lost without anything failing', async ({ page,
   await page.waitForTimeout(2000);
   expect((await readAudio(page)).time - before.time).toBeGreaterThan(1.5);
   await page.close();
-  await proxy.stop();
 });
 
-test('connects again by itself when the network is lost', async ({ page, host, context }) => {
+test('connects again by itself when the network is lost', async ({ page, host }) => {
   await host.open(page);
   await page.getByTestId('listen').click();
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live');
   await page.waitForTimeout(2000);
 
-  // The requests in flight die and the new ones fail, as when going out of the wifi.
-  await context.setOffline(true);
+  // Going out of the wifi: what was open goes silent, and the phone says that the network changed.
+  await host.loseSignal();
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await expect(page.getByTestId('status')).not.toHaveAttribute('data-status', 'live', { timeout: 20_000 });
   await page.waitForTimeout(4000);
-  await context.setOffline(false);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live', { timeout: 15_000 });
+  await host.loseSignal(false);
+  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'live', { timeout: 30_000 });
 
   const before = await readAudio(page);
   await page.waitForTimeout(3000);
@@ -162,5 +159,6 @@ test('stops listening', async ({ page, host }) => {
   await page.getByTestId('status').click();
   await page.getByTestId('stop').click();
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'idle');
-  await expect(async () => expect((await host.admin<{ listeners: number }>('GET', '/status')).listeners).toBe(0)).toPass({ timeout: 5000 });
+  // A phone of an earlier test that closed without a word counts until the PC hears nothing from it for a while.
+  await expect(async () => expect((await host.admin<{ listeners: number }>('GET', '/status')).listeners).toBe(0)).toPass({ timeout: 15_000 });
 });

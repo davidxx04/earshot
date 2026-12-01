@@ -1,5 +1,6 @@
 import { devices, type Page } from '@playwright/test';
 import { expect, test, type TestHost } from './host';
+import { changeState, linkKind } from './tunnel';
 
 const phone = { ...devices['Pixel 7'], locale: 'en-US' };
 
@@ -13,17 +14,6 @@ async function becomeInstallable(page: Page) {
       },
     });
     dispatchEvent(event);
-  });
-}
-
-/** Changes what the PC says about itself on its way to the phone. */
-async function changeState(page: Page, changes: object) {
-  await page.routeWebSocket(/\/api\/ws/, (socket) => {
-    const server = socket.connectToServer();
-    server.onMessage((message) => {
-      const parsed = JSON.parse(message.toString()) as { type: string };
-      socket.send(JSON.stringify(parsed.type === 'state' ? { ...parsed, ...changes } : parsed));
-    });
   });
 }
 
@@ -73,7 +63,9 @@ test.describe('how the phone is connected', () => {
     ['relayed', 'Relay'],
   ]) {
     test(`a ${connection} connection is shown`, async ({ page, host }) => {
-      await changeState(page, { connection });
+      if (connection === 'relayed') {
+        await linkKind(page, 'relay');
+      }
       await host.open(page);
       await page.getByTestId('status').click();
       await expect(page.getByTestId('connection')).toHaveText(text!);
@@ -83,6 +75,7 @@ test.describe('how the phone is connected', () => {
   }
 
   test('when it is not known, nothing is said', async ({ page, host }) => {
+    await linkKind(page, 'unknown');
     await host.open(page);
     await page.getByTestId('status').click();
     await expect(page.getByTestId('buffer')).toBeVisible();
@@ -98,127 +91,71 @@ test.describe('how the phone is connected', () => {
   });
 
   test('through a relay the audio that plays is not lossless', async ({ page, host }) => {
-    await changeState(page, { connection: 'relayed' });
+    await linkKind(page, 'relay');
     await host.open(page);
     await page.getByTestId('listen').click();
     await expect(page.getByTestId('status-quality')).toHaveText('High', { timeout: 20_000 });
   });
 });
 
-test('while the PC is locked, the remote view explains it', async ({ page, host }) => {
-  let toPhone: ((message: string) => void) | undefined;
-  const fromPhone: string[] = [];
-  await page.route('**/api/remote/windows', (route) =>
-    route.fulfill({ json: [{ id: '1', processName: 'player', title: 'Player', selected: true }] }),
-  );
-  await page.routeWebSocket(/\/api\/remote\/ws/, (socket) => {
-    toPhone = (message) => socket.send(message);
-    socket.onMessage((message) => {
-      fromPhone.push((JSON.parse(message.toString()) as { type: string }).type);
-      if (fromPhone.length === 1) {
-        socket.send('{"type":"started","title":"Player","process":"player"}');
-        socket.send('{"type":"locked","value":true}');
-      }
-    });
-  });
-  await host.open(page);
-  await page.getByTestId('remote').click();
-  await expect(page.getByTestId('remote-locked')).toContainText('The PC is locked');
-  expect(fromPhone).toEqual(['start']);
-
-  toPhone!('{"type":"locked","value":false}');
-  await expect(page.getByTestId('remote-locked')).toHaveCount(0);
-  await page.getByTestId('close-remote').click();
-  await expect(page.getByTestId('remote-view')).toHaveCount(0);
-});
-
 test.describe('the panel guides to connect a phone', () => {
   test.use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
 
-  /** A PC that is ready, as Tailscale would say it, while the test decides what happens with the phone. */
-  async function openGuide(page: Page, host: TestHost, situation: { phones: object[]; devices: number; route: number | null }) {
+  /** The real status of the PC, with what the test decides about the phones. */
+  async function openGuide(page: Page, host: TestHost, situation: { online: boolean; devices?: number }) {
     await page.route('**/api/status', async (route) => {
       const response = await route.fetch();
-      const status = (await response.json()) as { tailscale: object };
+      const status = (await response.json()) as { peers: object; devices: number };
       await route.fulfill({
-        json: {
-          ...status,
-          devices: situation.devices,
-          tailscale: {
-            ...status.tailscale,
-            installed: true,
-            signedIn: true,
-            dnsName: 'laptop.tail1234.ts.net',
-            account: 'someone@example.com',
-            route: situation.route,
-            phones: situation.phones,
-          },
-        },
+        json: { ...status, devices: situation.devices ?? status.devices, peers: { ...status.peers, online: situation.online } },
       });
     });
     await page.goto(`${host.adminUrl}/#${host.adminToken}&phone`);
   }
 
-  test('first Tailscale, then the code of this PC, and then the app', async ({ page, host }) => {
-    const situation = { phones: [{ name: 'pixel', online: false }] as object[], devices: 0, route: 443 };
-    await openGuide(page, host, situation);
+  test('the code of this PC, and then the app', async ({ page, host, browser }) => {
+    await openGuide(page, host, { online: true });
     const step = page.getByTestId('phone-step');
-    await expect(step).toHaveAttribute('data-step', 'tailscale');
-    await expect(page.getByTestId('tailscale-qr')).toContainText('sign in with someone@example.com');
-    await expect(page.getByTestId('tailscale-qr').getByAltText('QR')).toBeVisible();
-    await expect(page.getByTestId('qr')).toHaveCount(0);
-
-    situation.phones = [{ name: 'pixel', online: true }];
     await expect(step).toHaveAttribute('data-step', 'pair');
-    const code = await page.getByTestId('qr').getAttribute('data-url');
+    const url = (await page.getByTestId('qr').getAttribute('data-url'))!;
+    expect(url).toMatch(new RegExp(`^${host.url}/pair#k=[A-Za-z0-9_-]+&t=`));
 
-    // If the phone goes away for a moment, the code it is about to scan stays.
-    situation.phones = [];
-    await page.waitForResponse('**/api/status');
-    await page.waitForResponse('**/api/status');
-    await expect(step).toHaveAttribute('data-step', 'pair');
-    expect(await page.getByTestId('qr').getAttribute('data-url')).toBe(code);
-
-    situation.devices = 1;
+    // The phone opens what the QR says, and the panel notices.
+    const phone = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' });
+    const app = await phone.newPage();
+    await app.goto(url);
+    await expect(app.getByTestId('status')).toBeVisible();
     await expect(step).toHaveAttribute('data-step', 'done');
     await expect(page.getByText('On the phone, press Install')).toBeVisible();
+    await phone.close();
 
     await page.getByTestId('another-phone').click();
     await expect(step).toHaveAttribute('data-step', 'pair');
     await expect(page.getByTestId('qr')).toBeVisible();
   });
 
-  test('a phone that already has Tailscale goes straight to the code', async ({ page, host }) => {
-    await openGuide(page, host, { phones: [], devices: 0, route: 443 });
-    await page.getByTestId('skip-tailscale').click();
+  test('while phones cannot find this PC, it says so, and the code comes by itself', async ({ page, host }) => {
+    const situation = { online: false };
+    await openGuide(page, host, situation);
+    await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');
+    await expect(page.getByTestId('qr')).toHaveCount(0);
+    situation.online = true;
     await expect(page.getByTestId('qr')).toBeVisible();
   });
 
-  test('when Tailscale opens a page, the panel says what to press there', async ({ page, host }) => {
-    const link = 'https://login.tailscale.com/f/serve?node=abc';
+  test('when Windows asks for permission, the panel says so', async ({ page, host }) => {
     await page.route('**/api/setup', (route) =>
       route.fulfill({
         json: {
           running: true,
-          steps: [
-            { id: 'tailscale', title: 'Tailscale', plan: '', state: 'done', message: '', link: null },
-            { id: 'serve', title: 'Remote access', plan: '', state: 'running', message: 'Waiting', link },
-          ],
+          steps: [{ id: 'cable16', title: 'Only one cable', plan: '', state: 'running', message: 'Waiting', link: null }],
         },
       }),
     );
     await page.goto(`${host.adminUrl}/#${host.adminToken}&setup`);
     const ask = page.getByTestId('setup-ask');
-    await expect(ask).toHaveAttribute('data-step', 'serve');
-    await expect(ask).toContainText('press the button that enables Serve');
-    await expect(ask.getByRole('link', { name: 'Open the page' })).toHaveAttribute('href', link);
+    await expect(ask).toHaveAttribute('data-step', 'cable16');
+    await expect(ask).toContainText('Windows will ask for permission');
     await expect(page.getByTestId('install-all')).toBeDisabled();
-  });
-
-  test('if this PC is not ready, it goes to the setup', async ({ page, host }) => {
-    await openGuide(page, host, { phones: [{ name: 'pixel', online: true }], devices: 0, route: null });
-    await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');
-    await page.getByTestId('go-setup').click();
-    await expect(page.getByTestId('install-all')).toBeVisible();
   });
 });

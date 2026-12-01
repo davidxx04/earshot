@@ -2,14 +2,14 @@
   import type { Snippet } from 'svelte';
   import Ear from './Ear.svelte';
 
-  let { title, text, children }: { title: string; text: string; children: Snippet } = $props();
+  let { title, text, children }: { title: string; text: string; children?: Snippet } = $props();
 </script>
 
 <div class="message">
   <div class="mark"><Ear /></div>
   <h1>{title}</h1>
   <p>{text}</p>
-  {@render children()}
+  {@render children?.()}
 </div>
 
 <style>

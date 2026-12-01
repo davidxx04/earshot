@@ -22,6 +22,8 @@ export interface Status {
     account: string | null;
     phones: { name: string; online: boolean }[];
   };
+  /** The connection of the phones over WebRTC. Null when there is no introduction server (safe mode without one). */
+  peers: { online: boolean; connected: number; server: string } | null;
   devices: number;
   startWithWindows: boolean;
   restartPending: boolean;

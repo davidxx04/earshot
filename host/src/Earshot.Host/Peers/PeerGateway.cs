@@ -40,6 +40,7 @@ public sealed class PeerGateway : IAsyncDisposable
     private readonly SemaphoreSlim _iceLock = new(1, 1);
     private readonly Channel<JsonObject> _outbox = Channel.CreateUnbounded<JsonObject>(new() { SingleReader = true });
     private Task? _sending;
+    private readonly SignalSwitch _signal = new();
     private string[] _ice = FallbackIce;
     private DateTimeOffset _iceFetched = DateTimeOffset.MinValue;
 
@@ -64,6 +65,26 @@ public sealed class PeerGateway : IAsyncDisposable
     public bool Online => _signaling.Connected;
 
     public int Connected => _peers.Count;
+
+    /// <summary>
+    /// For the tests: see <see cref="SignalSwitch"/>. When the signal comes back, the connections that were open are as dead as
+    /// after changing networks, and the phones have to open new ones.
+    /// </summary>
+    public bool SignalLost
+    {
+        get => _signal.Lost;
+        set
+        {
+            _signal.Lost = value;
+            if (!value)
+            {
+                foreach (var peer in _peers.Values)
+                {
+                    _ = peer.DisposeAsync().AsTask();
+                }
+            }
+        }
+    }
 
     /// <summary>The link of the QR: the app, with the key of this PC and a pairing token after the #, which is never sent anywhere.</summary>
     public string PairingLink(string token) => $"{_server.GetLeftPart(UriPartial.Authority)}/pair#k={PublicKey}&t={token}";
@@ -93,7 +114,7 @@ public sealed class PeerGateway : IAsyncDisposable
 
     private void OnMessage(JsonObject message)
     {
-        if (message["from"]?.GetValue<string>() is not { Length: > 0 and <= 64 } from)
+        if (_signal.Lost || message["from"]?.GetValue<string>() is not { Length: > 0 and <= 64 } from)
         {
             return;
         }
@@ -133,7 +154,7 @@ public sealed class PeerGateway : IAsyncDisposable
                 MaxMessageSize = MaxMessageSize,
                 CertificateType = rtcCertificateType.RTC_CERTIFICATE_ECDSA,
             };
-            var peer = new PeerTunnel(from, configuration, _local, _publicPort(), _logger);
+            var peer = new PeerTunnel(from, configuration, _local, _publicPort(), _signal, _logger);
             if (_peers.TryRemove(from, out var old))
             {
                 await old.DisposeAsync();

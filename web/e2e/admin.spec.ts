@@ -6,18 +6,6 @@ const openPanel = async (page: Page, host: TestHost, where = '') => {
   await expect(page.getByTestId('nav-overview')).toBeVisible();
 };
 
-/** In safe mode there is no Tailscale. The panel is told that this PC is ready and a phone is in the tailnet. */
-const readyForPhones = (page: Page) =>
-  page.route('**/api/status', async (route) => {
-    const status = (await (await route.fetch()).json()) as { tailscale: object };
-    await route.fulfill({
-      json: {
-        ...status,
-        tailscale: { ...status.tailscale, signedIn: true, dnsName: 'laptop.tail1234.ts.net', route: 443, phones: [{ name: 'pixel', online: true }] },
-      },
-    });
-  });
-
 test.use({ viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
 
 test('without the token the panel shows nothing', async ({ page, host }) => {
@@ -46,15 +34,7 @@ test('what is missing is always one button away', async ({ page, host }) => {
   await expect(page.getByTestId('install-all')).toHaveText('Continue');
 });
 
-test('without remote access there is no QR to scan', async ({ page, host }) => {
-  await openPanel(page, host, 'phone');
-  await expect(page.getByTestId('phone-step')).toHaveAttribute('data-step', 'pc');
-  await expect(page.getByTestId('qr')).toHaveCount(0);
-  await expect(page.getByTestId('new-code')).toHaveCount(0);
-});
-
 test('a phone pairs with the QR, and only once', async ({ page, host, browser }) => {
-  await readyForPhones(page);
   await openPanel(page, host, 'phone');
   const url = (await page.getByTestId('qr').getAttribute('data-url'))!;
 
@@ -67,36 +47,16 @@ test('a phone pairs with the QR, and only once', async ({ page, host, browser })
   const other = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' });
   const stranger = await other.newPage();
   await stranger.goto(url);
-  await expect(stranger.getByTestId('pair-code')).toBeVisible();
+  await expect(stranger.getByTestId('pairing')).toBeVisible();
 
   // It appears in the list, and removing it sends the phone back to the pairing screen.
   await page.getByTestId('nav-devices').click();
   await expect(page.getByTestId('device')).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByTestId('device')).toHaveCount(0);
-  await expect(app.getByTestId('pair-code')).toBeVisible();
+  await expect(app.getByTestId('pairing')).toBeVisible();
   await phone.close();
   await other.close();
-});
-
-test('a phone pairs with the code', async ({ page, host, browser }) => {
-  await readyForPhones(page);
-  await openPanel(page, host, 'phone');
-  await page.getByText('Without a camera').click();
-  await page.getByTestId('new-code').click();
-  const code = (await page.getByTestId('code').textContent())!;
-
-  const phone = await browser.newContext({ ...devices['Pixel 7'], locale: 'es-ES' });
-  const app = await phone.newPage();
-  await app.goto(host.url);
-  await expect(app.getByRole('heading', { name: 'Conecta con tu PC' })).toBeVisible();
-  await app.getByTestId('pair-code').fill(code === '000000' ? '000001' : '000000');
-  await app.getByTestId('pair-submit').click();
-  await expect(app.getByRole('alert')).toHaveText('Ese código no vale o ha caducado. Crea otro en el PC.');
-  await app.getByTestId('pair-code').fill(code);
-  await app.getByTestId('pair-submit').click();
-  await expect(app.getByTestId('title')).toBeVisible();
-  await phone.close();
 });
 
 test('saves the settings', async ({ page, host }) => {
@@ -118,19 +78,17 @@ test('saves the settings', async ({ page, host }) => {
 test('the assistant lists what is missing and says what it would do', async ({ page, host }) => {
   await openPanel(page, host, 'setup');
   await expect(page.getByTestId('install-all')).toBeVisible();
-  await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'missing');
-  await page.getByTestId('show-plan').click();
-  await expect(page.getByTestId('step-tailscale')).toContainText('Install Tailscale.Tailscale with winget');
   await expect(page.getByTestId('step-program')).toHaveAttribute('data-state', 'missing');
+  await page.getByTestId('show-plan').click();
+  await expect(page.getByTestId('step-program')).toContainText('Copy this program to');
+  // Phones connect over WebRTC: there is nothing to install for that.
+  await expect(page.getByTestId('step-tailscale')).toHaveCount(0);
 
-  // In safe mode it runs against fakes: the steps that need real programs fail, and the rest is done.
+  // In safe mode it runs against fakes, and everything gets done: the panel goes on to the phone.
   await page.getByTestId('install-all').click();
-  await expect(page.getByTestId('step-program')).toHaveAttribute('data-state', 'done');
-  await expect(page.getByTestId('step-startup')).toHaveAttribute('data-state', 'done');
-  await expect(page.getByTestId('step-cable')).toHaveAttribute('data-state', 'done');
-  await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'failed');
-  await expect(page.getByTestId('install-all')).toBeEnabled();
-  await expect(page.getByTestId('setup-ask')).toContainText('Press Continue to try again');
+  await expect(page.getByTestId('setup-done').or(page.getByTestId('phone-step'))).toBeVisible({ timeout: 20_000 });
+  const steps = await host.admin<{ steps: { id: string; state: string }[] }>('GET', '/setup');
+  expect(steps.steps.filter((step) => step.state !== 'done').map((step) => step.id)).toEqual([]);
 });
 
 test('shows the log', async ({ page, host }) => {

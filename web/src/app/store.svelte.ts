@@ -1,4 +1,4 @@
-import { checkSession, command, pair, selectSession, type PairResult } from '../lib/api';
+import { checkSession, command, pair, selectSession } from '../lib/api';
 import { makePalette, type Palette } from '../lib/color';
 import { isMetered, isQualitySetting, resolveQuality, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
 import { currentPosition } from '../lib/time';
@@ -65,6 +65,8 @@ class EarshotApp {
   private stoppedHere = $state(false);
   /** The user paused here, so the phone is silent until something plays again. */
   private held = false;
+  /** The PC has said that it is not playing since the pause here: playing again after that was somebody else. */
+  private heldSawPause = false;
   private readonly socket = new StateSocket({
     onState: (state) => this.onState(state),
     onOnline: () => this.onOnline(),
@@ -150,14 +152,6 @@ class EarshotApp {
     }
   }
 
-  async pairWithCode(code: string): Promise<PairResult> {
-    const result = await pair({ code });
-    if (result === 'ok') {
-      this.enter();
-    }
-    return result;
-  }
-
   /** The big button: starts listening, or plays and pauses the player of the PC. */
   toggle(): void {
     if (!this.listening) {
@@ -207,6 +201,7 @@ class EarshotApp {
   /** The phone goes silent at once, without waiting for the PC: what is still in the buffer was before the pause. */
   pause(): void {
     this.held = true;
+    this.heldSawPause = false;
     this.applyHold();
     this.optimisticPlaying = this.optimistic(false);
     void command('pause');
@@ -336,14 +331,30 @@ class EarshotApp {
     if ((media.state === 'playing') === this.optimisticPlaying?.value) {
       this.optimisticPlaying = null;
     }
-    // Somebody played it from somewhere else: on the PC, or in the remote view.
-    if (this.held && before && before.state !== 'playing' && media.state === 'playing') {
-      this.held = false;
-      this.applyHold();
+    if (this.held && (media.state !== 'playing' || (before !== undefined && before.state !== 'playing'))) {
+      this.heldSawPause = true;
     }
+    this.checkHeld();
     void this.updateCover(media.coverKey);
     this.playIfAsked();
     this.updateMediaSession();
+  }
+
+  /**
+   * Somebody played it from somewhere else: on the PC, or in the remote view. The pause and the play may come so close that the
+   * PC only says the second, so playing once the pause here should have arrived counts too.
+   */
+  private checkHeld(): void {
+    if (!this.held || this.state?.media.state !== 'playing') {
+      return;
+    }
+    const wait = (this.optimisticPlaying?.until ?? 0) - Date.now();
+    if (this.heldSawPause || wait <= 0) {
+      this.held = false;
+      this.applyHold();
+    } else {
+      setTimeout(() => this.checkHeld(), wait + 50);
+    }
   }
 
   private async updateCover(key: string | null): Promise<void> {

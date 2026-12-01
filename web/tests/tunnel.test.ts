@@ -7,7 +7,7 @@ function bytes(length: number): Uint8Array<ArrayBuffer> {
 }
 
 describe('fragments', () => {
-  for (const [size, count] of [[0, 1], [10, 1], [MAX_FRAGMENT_DATA, 1], [MAX_FRAGMENT_DATA + 1, 2], [3 * MAX_FRAGMENT_DATA + 5, 4]]) {
+  for (const [size, count] of [[0, 1], [10, 1], [MAX_FRAGMENT_DATA, 1], [MAX_FRAGMENT_DATA + 1, 2], [3 * MAX_FRAGMENT_DATA + 5, 4]] as const) {
     it(`a message of ${size} bytes goes in ${count} and comes back whole`, () => {
       const data = bytes(size);
       const parts = split(data, false);

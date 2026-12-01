@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import { test as base, expect, type Page } from '@playwright/test';
 
 const REPO = resolve(import.meta.dirname, '../..');
+/** The local copy of the Worker (playwright.config.ts): it serves the app and introduces the phones to the host. */
+export const APP = 'http://127.0.0.1:8799';
 const EXE = process.env.EARSHOT_EXE ?? join(REPO, 'host/src/Earshot.Host/bin/Debug/net10.0-windows10.0.22621.0/Earshot.exe');
 
 export interface HostSettings {
@@ -30,7 +32,7 @@ export class TestHost {
       [
         '--safe', '--no-tray', '--no-browser', '--data-dir', this.data,
         '--public-port', String(publicPort), '--admin-port', String(adminPort), '--bridge-port', String(bridgePort),
-        ...extra,
+        '--signal-url', APP, ...extra,
       ],
       { env: { ...process.env, EARSHOT_FFMPEG: findFfmpeg() ?? '' }, stdio: 'ignore' },
     );
@@ -39,12 +41,14 @@ export class TestHost {
   static async start(settings: HostSettings): Promise<TestHost> {
     const bridgePort = settings.bridge ? await freePort() : 0;
     const host = new TestHost(await freePort(), await freePort(), bridgePort, settings.args);
-    await expect(async () => expect((await fetch(`${host.url}/health`)).ok).toBe(true)).toPass({ timeout: 20_000 });
+    await expect(async () => expect((await fetch(`http://127.0.0.1:${host.publicPort}/health`)).ok).toBe(true)).toPass({ timeout: 20_000 });
+    await host.waitOnline();
     return host;
   }
 
+  /** The app, which is not served by the host any more. */
   get url(): string {
-    return `http://localhost:${this.publicPort}`;
+    return APP;
   }
 
   get adminUrl(): string {
@@ -66,11 +70,22 @@ export class TestHost {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  /** Opens the app already paired, through a one-time link as the QR would. With `port`, through something in between. */
-  async open(page: Page, port = this.publicPort): Promise<void> {
+  /** Opens the app already paired, through a one-time link as the QR would. */
+  async open(page: Page): Promise<void> {
     const link = await this.admin<{ url: string }>('POST', '/pairing/link');
-    await page.goto(link.url.replace(`:${this.publicPort}/`, `:${port}/`));
-    await expect(page.getByTestId('status')).toBeVisible();
+    await page.goto(link.url);
+    // Opening the connection takes a moment more than reaching a server did.
+    await expect(page.getByTestId('status')).toBeVisible({ timeout: 15_000 });
+  }
+
+  /** The signal is lost the way it is really lost: nothing is closed, everything goes silent. Only in safe mode. */
+  async loseSignal(lost = true): Promise<void> {
+    await this.admin('POST', `/test/signal/${lost ? 'lost' : 'back'}`);
+  }
+
+  /** The host waits in its room of the introduction server. */
+  async waitOnline(): Promise<void> {
+    await expect(async () => expect((await this.admin<{ peers: { online: boolean } }>('GET', '/status')).peers.online).toBe(true)).toPass({ timeout: 20_000 });
   }
 
   log(): string {

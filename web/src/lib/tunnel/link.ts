@@ -395,6 +395,12 @@ export class HostLink {
       }
     };
     setInterval(() => check(SILENCE_MS), 2000);
+    // Closing the app closes the connection properly, so the PC knows at once instead of after its silence.
+    addEventListener('pagehide', (event) => {
+      if (!event.persisted && this.pc) {
+        this.drop(this.pc);
+      }
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         check(SILENCE_WHEN_BACK_MS);

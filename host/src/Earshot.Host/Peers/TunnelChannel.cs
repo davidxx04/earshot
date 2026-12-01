@@ -23,10 +23,13 @@ internal sealed class TunnelChannel
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _sending = new();
 
+    private readonly SignalSwitch _signal;
+
     /// <summary>Must be called inside the event that announces the channel, so that nothing it receives is lost.</summary>
-    public TunnelChannel(IRtcDataChannel channel)
+    public TunnelChannel(IRtcDataChannel channel, SignalSwitch signal)
     {
         _channel = channel;
+        _signal = signal;
         Label = channel.Label;
         channel.OnBinaryReceivedSafe += (_, message) => Receive(message.Data);
         channel.OnClose += _ => Finish();
@@ -60,6 +63,10 @@ internal sealed class TunnelChannel
 
     public bool Send(ReadOnlyMemory<byte> data, bool text)
     {
+        if (_signal.Lost)
+        {
+            return true;
+        }
         lock (_sending)
         {
             try
@@ -99,6 +106,10 @@ internal sealed class TunnelChannel
 
     private void Receive(ReadOnlySpan<byte> fragment)
     {
+        if (_signal.Lost)
+        {
+            return;
+        }
         try
         {
             if (_reassembler.Add(fragment, out var message, out var text))
@@ -122,4 +133,13 @@ internal sealed class TunnelChannel
     /// <summary>The handle of the channel in the native library, which the wrapper does not show.</summary>
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_channelId")]
     private static extern ref int ChannelId(RtcDataChannel channel);
+}
+
+/// <summary>
+/// For the tests, in safe mode only: the signal is lost the way it really is lost. Nothing is closed, nothing more arrives, and
+/// new phones get no answer.
+/// </summary>
+internal sealed class SignalSwitch
+{
+    public volatile bool Lost;
 }

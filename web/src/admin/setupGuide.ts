@@ -9,6 +9,7 @@ const titles: Record<string, AdminKey> = {
   startup: 'titleStartup',
   cable: 'titleCable',
   cable16: 'titleCable16',
+  firewall: 'titleFirewall',
   serve: 'titleServe',
 };
 
@@ -32,6 +33,7 @@ export function askFor(step: SetupStep): AdminKey | null {
         case 'cable':
           return 'askCable';
         case 'cable16':
+        case 'firewall':
           return 'askWindowsPrompt';
         case 'serve':
           return step.link ? 'askServe' : null;

@@ -1,4 +1,5 @@
 import type { CDPSession, Page } from '@playwright/test';
+import { WebSocket } from 'ws';
 import { expect, test } from './host';
 import { TestWindow } from './testWindow';
 
@@ -208,19 +209,19 @@ test('touching outside of the window does nothing', async ({ page, host }) => {
   const box = (await page.getByTestId('screen').boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y - 40);
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 40);
-  // Not even if somebody writes the messages by hand.
-  await page.evaluate(async () => {
-    const socket = new WebSocket(`ws://${location.host}/api/remote/ws`);
-    await new Promise((done) => (socket.onopen = done));
-    socket.send(JSON.stringify({ type: 'start', window: null, metered: false, jpeg: true }));
-    for (const [x, y] of [[-0.1, 0.5], [1.1, 0.5], [0.5, -0.2], [0.5, 7], [1e9, -1e9]]) {
-      for (const type of ['tap', 'doubleTap', 'longPress', 'scroll']) {
-        socket.send(JSON.stringify({ type, x, y, dx: 0.1, dy: 0.1 }));
-      }
+  // Not even if somebody writes the messages by hand, with the token of the phone.
+  const { device } = JSON.parse((await page.evaluate(() => localStorage.getItem('earshot.host')))!) as { device: string };
+  const origin = `http://127.0.0.1:${host.publicPort}`;
+  const socket = new WebSocket(`ws://127.0.0.1:${host.publicPort}/api/remote/ws`, { headers: { origin, cookie: `__Host-earshot=${device}` } });
+  await new Promise((done, fail) => socket.once('open', done).once('error', fail));
+  socket.send(JSON.stringify({ type: 'start', window: null, metered: false, jpeg: true }));
+  for (const [x, y] of [[-0.1, 0.5], [1.1, 0.5], [0.5, -0.2], [0.5, 7], [1e9, -1e9]]) {
+    for (const type of ['tap', 'doubleTap', 'longPress', 'scroll']) {
+      socket.send(JSON.stringify({ type, x, y, dx: 0.1, dy: 0.1 }));
     }
-    await new Promise((done) => setTimeout(done, 1500));
-    socket.close();
-  });
+  }
+  await page.waitForTimeout(1500);
+  socket.close();
   expect(target.all().filter((e) => e.e !== 'ready' && e.e !== 'did')).toEqual([]);
 });
 

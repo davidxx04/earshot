@@ -1,3 +1,4 @@
+using Earshot.Core.Config;
 using Microsoft.Win32;
 
 namespace Earshot.Host.Setup;
@@ -14,7 +15,7 @@ public interface IStartupRegistration
 public sealed class StartupRegistration(IProgramInstaller program) : IStartupRegistration
 {
     private const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Earshot";
+    private const string ValueName = Product.Name;
 
     public bool IsEnabled
     {

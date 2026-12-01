@@ -17,10 +17,10 @@ public sealed class EarshotConfig
 public sealed class PortsConfig
 {
     /// <summary>The only port the Tailscale proxy points at.</summary>
-    public int Public { get; set; } = 47821;
+    public int Public { get; set; } = Product.PublicPort;
 
     /// <summary>Settings panel. Loopback only, never proxied.</summary>
-    public int Admin { get; set; } = 47822;
+    public int Admin { get; set; } = Product.AdminPort;
 
     /// <summary>WebNowPlaying server. Loopback only, never proxied.</summary>
     public int Bridge { get; set; } = 8974;

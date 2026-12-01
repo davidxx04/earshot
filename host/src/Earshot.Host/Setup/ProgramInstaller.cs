@@ -1,4 +1,5 @@
 using System.Reflection;
+using Earshot.Core.Config;
 
 namespace Earshot.Host.Setup;
 
@@ -20,10 +21,10 @@ public interface IProgramInstaller
 public sealed class ProgramInstaller : IProgramInstaller
 {
     private static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Earshot");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Product.Name);
 
     private static readonly string Shortcut =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Earshot.lnk");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), $"{Product.Name}.lnk");
 
     public string Target => IsSingleFile ? Path.Combine(Folder, "Earshot.exe") : Environment.ProcessPath!;
 

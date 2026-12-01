@@ -10,8 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: null,
       manifest: {
-        name: 'Earshot',
-        short_name: 'Earshot',
+        // P2P while the version that connects over WebRTC is tried next to the other one (see Product.cs on the host).
+        name: 'Earshot P2P',
+        short_name: 'Earshot P2P',
         description: 'Hear your PC from your phone.',
         id: '/',
         start_url: '/',

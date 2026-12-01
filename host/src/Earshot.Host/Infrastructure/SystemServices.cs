@@ -21,6 +21,9 @@ public sealed class SystemServices
     /// <summary>Whether Windows is showing its lock screen.</summary>
     public Func<bool> IsSessionLocked { get; init; } = () => false;
 
+    /// <summary>Whether the firewall has a rule of this name that lets this program receive connections.</summary>
+    public Func<string, string, bool> IsFirewallOpen { get; init; } = (_, _) => false;
+
     /// <summary>Whether an update of Windows is waiting for a restart.</summary>
     public Func<bool> IsRestartPending { get; init; } = () => false;
 
@@ -55,6 +58,7 @@ public sealed class SystemServices
             Program = program,
             IsSessionLocked = WindowsSession.IsLocked,
             IsRestartPending = WindowsSession.IsRestartPending,
+            IsFirewallOpen = Firewall.AllowsInbound,
         };
     }
 

@@ -21,6 +21,7 @@ public sealed class InstallTests : IDisposable
     private readonly FakeProgramInstaller _program = new();
     private readonly ConfigStore _config;
     private readonly SetupContext _setup;
+    private bool _firewallOpen;
 
     public InstallTests()
     {
@@ -34,6 +35,7 @@ public sealed class InstallTests : IDisposable
             Startup = _startup,
             Commands = _commands,
             Program = _program,
+            IsFirewallOpen = (name, program) => _firewallOpen && name == Product.Name && program == _program.Target,
         };
         _setup = new SetupContext(
             _config, paths, new FfmpegLocator(_config, paths), new Tailscale(_commands, _config, NullLogger<Tailscale>.Instance, () => null),
@@ -202,6 +204,32 @@ public sealed class InstallTests : IDisposable
 
         Assert.Equal(SetupState.Done, outcome.State);
         Assert.Equal([$@"elevated pnputil /disable-device SWD\MMDEVAPI\{id}"], _commands.Commands);
+    }
+
+    [Fact]
+    public async Task Without_its_rule_the_firewall_is_missing_and_looking_runs_nothing()
+    {
+        var outcome = await new FirewallStep(_setup).CheckAsync(CancellationToken.None);
+        Assert.Equal(SetupState.Missing, outcome.State);
+        Assert.Empty(_commands.Commands);
+    }
+
+    [Fact]
+    public async Task The_firewall_lets_in_only_this_program_and_only_udp()
+    {
+        var program = _setup.System.Program.Target;
+        _commands.Answer = _ =>
+        {
+            _firewallOpen = true; // what Windows does
+            return new CommandResult(0, "Ok.");
+        };
+
+        var outcome = await new FirewallStep(_setup).RunAsync((_, _) => { }, CancellationToken.None);
+
+        Assert.Equal(SetupState.Done, outcome.State);
+        Assert.Equal(
+            [$"elevated netsh advfirewall firewall add rule name={Product.Name} dir=in action=allow program={program} protocol=UDP enable=yes profile=any"],
+            _commands.Commands);
     }
 
     private Task<SetupOutcome> InstallCableAsync() =>

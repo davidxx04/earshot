@@ -39,6 +39,7 @@ internal static class SetupSteps
         new ProgramStep(setup),
         new FfmpegStep(setup),
         new StartupStep(setup),
+        new FirewallStep(setup),
         new AudioCableStep(setup),
         new ExtraCableStep(setup),
     ];
@@ -367,4 +368,38 @@ internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep
             // The phone will try again anyway.
         }
     }
+}
+
+/// <summary>
+/// Phones connect straight to this PC, so the Windows firewall has to let their packets in: UDP, and only for this program.
+/// Without the rule, Windows asks the first time a phone connects, when nobody is at the PC to answer.
+/// </summary>
+internal sealed class FirewallStep(SetupContext setup) : ISetupStep
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
+
+    public string Id => "firewall";
+    public string Title => "Phones can connect";
+    public string Plan => $"Let the connections of the phones reach {Product.Name} through the Windows firewall (netsh, as administrator)";
+
+    private string Program => setup.System.Program.Target;
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.System.IsFirewallOpen(Product.Name, Program)
+            ? SetupOutcome.Done("Phones can reach this PC")
+            : SetupOutcome.Missing("Windows would ask the first time a phone connects"));
+
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
+    {
+        if (setup.Safe)
+        {
+            return SetupOutcome.Failed("Not available in safe mode");
+        }
+        report("Accept the Windows prompt");
+        var result = await setup.System.Commands.RunElevatedAsync("netsh.exe", Rule(Program), Timeout);
+        return result.Ok ? await CheckAsync(cancel) : SetupOutcome.Failed(result.Output);
+    }
+
+    internal static string[] Rule(string program) =>
+        ["advfirewall", "firewall", "add", "rule", $"name={Product.Name}", "dir=in", "action=allow", $"program={program}", "protocol=UDP", "enable=yes", "profile=any"];
 }

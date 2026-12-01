@@ -95,7 +95,7 @@ finally {
 }
 
 # The dry run on the real folders and the real registry, which must stay exactly as they were.
-$folders = @((Join-Path $env:APPDATA 'Earshot'), (Join-Path $env:LOCALAPPDATA 'Earshot'))
+$folders = @((Join-Path $env:APPDATA 'Earshot P2P'), (Join-Path $env:LOCALAPPDATA 'Earshot P2P'))
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $before = ($folders | ForEach-Object { Get-FolderState $_ }) -join "`n"
 $runBefore = (Get-ItemProperty $runKey | Out-String)
@@ -103,7 +103,7 @@ $plan = Join-Path ([IO.Path]::GetTempPath()) ('earshot-plan-' + [Guid]::NewGuid(
 $dryRun = Start-Process $exe -ArgumentList @('setup', '--dry-run') -PassThru -Wait -RedirectStandardOutput $plan
 $lines = @(Get-Content $plan)
 Remove-Item $plan
-if ($dryRun.ExitCode -ne 0 -or $lines.Count -ne 7) { throw "The dry run failed ($($dryRun.ExitCode)): $lines" }
+if ($dryRun.ExitCode -ne 0 -or $lines.Count -ne 6) { throw "The dry run failed ($($dryRun.ExitCode)): $lines" }
 if ((($folders | ForEach-Object { Get-FolderState $_ }) -join "`n") -ne $before) { throw 'The dry run changed files' }
 if ((Get-ItemProperty $runKey | Out-String) -ne $runBefore) { throw 'The dry run changed the Run key' }
 Write-Host '  setup --dry-run:'

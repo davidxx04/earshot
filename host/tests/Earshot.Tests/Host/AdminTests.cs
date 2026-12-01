@@ -211,7 +211,7 @@ public sealed class AdminTests : IAsyncLifetime
     {
         var response = await _admin.PostAsJsonAsync("/api/setup/dry-run", new { });
         var lines = (await response.Content.ReadFromJsonAsync<string[]>())!;
-        Assert.Equal(5, lines.Length);
+        Assert.Equal(6, lines.Length);
         Assert.Contains(lines, l => l.Contains("Copy this program to"));
         Assert.Contains(lines, l => l.Contains("Only one cable"));
         // Phones connect over WebRTC: nothing to install or sign in to for that.

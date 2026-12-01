@@ -198,7 +198,7 @@ public sealed class ConfigStoreTests : IDisposable
     public void Has_the_documented_defaults()
     {
         var config = new ConfigStore(FilePath).Read(c => c);
-        Assert.Equal((47821, 47822, 8974), (config.Ports.Public, config.Ports.Admin, config.Ports.Bridge));
+        Assert.Equal((Product.PublicPort, Product.AdminPort, 8974), (config.Ports.Public, config.Ports.Admin, config.Ports.Bridge));
         Assert.True(config.Audio.SwitchOutput);
         Assert.Equal((20, 6), (config.Playback.GraceSeconds, config.Playback.ResumeWindowHours));
         Assert.True(config.Power.PreventSleep);

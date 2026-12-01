@@ -90,6 +90,7 @@ const en = {
   titleStartup: 'Start with Windows',
   titleCable: 'Virtual audio cable',
   titleCable16: 'Only one cable in the list',
+  titleFirewall: 'Phones can connect',
   titleServe: 'Remote access',
 
   groupAudio: 'Audio',
@@ -218,6 +219,7 @@ const es: Record<AdminKey, string> = {
   titleStartup: 'Arrancar con Windows',
   titleCable: 'Cable de audio virtual',
   titleCable16: 'Un solo cable en la lista',
+  titleFirewall: 'Los móviles pueden conectarse',
   titleServe: 'Acceso remoto',
 
   groupAudio: 'Audio',

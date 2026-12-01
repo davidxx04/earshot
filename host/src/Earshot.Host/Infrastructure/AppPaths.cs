@@ -1,3 +1,5 @@
+using Earshot.Core.Config;
+
 namespace Earshot.Host.Infrastructure;
 
 /// <summary>Where Earshot keeps its files.</summary>
@@ -5,8 +7,8 @@ public sealed class AppPaths
 {
     public AppPaths(string? dataDirectory)
     {
-        Data = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Earshot");
-        var local = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Earshot");
+        Data = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Product.Name);
+        var local = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Product.Name);
         Logs = Path.Combine(local, "logs");
         Ffmpeg = Path.Combine(local, "ffmpeg", "ffmpeg.exe");
     }

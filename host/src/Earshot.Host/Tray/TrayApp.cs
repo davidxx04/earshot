@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using Earshot.Core.Config;
 using Earshot.Host.Infrastructure;
 using Microsoft.Win32;
 
@@ -83,7 +84,7 @@ internal sealed class TrayApp : ApplicationContext
         var remote = _host.RemoteView.IsActive;
         var text = remote ? "Remote view open" : listeners switch { 0 => "Nobody listening", 1 => "1 phone listening", _ => $"{listeners} phones listening" };
         _icon.Icon = remote ? _remote : listeners > 0 ? _listening : _idle;
-        _icon.Text = $"Earshot: {text}";
+        _icon.Text = $"{Product.Name}: {text}";
         _status.Text = text;
         _pause.Text = _host.Audio.Paused ? "Resume streaming" : "Pause streaming";
     }

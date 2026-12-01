@@ -55,6 +55,8 @@ app → "CABLE Input" (default output) → "CABLE Output" → WASAPI capture →
    somebody listens, the host makes it the default output of Windows, so the apps play there and the speakers stay silent. It
    saves the previous output first, and puts it back when nobody listens (`OutputSwitchService`).
 2. **Capture** (`AudioSources.cs`). If there is no cable, it records whatever the default output plays.
+   **Level** (`AutoLevel`): the phone gets the volume of the player, and a player at half volume sounds quiet on a phone at its
+   loudest. Quiet audio is raised, up to 18 dB, never past the top, and audio that already reaches the top passes as it is.
 3. **Silence filler** (`SilenceFiller`). Windows delivers *nothing* when nothing plays, and a stream with no data stalls the
    phone. This adds exactly the silence that is missing so that time always advances.
 4. **Encoders** (`AudioHub`, `AudioLane`). One FFmpeg per quality, shared by all its listeners. Its output is cut into fragments

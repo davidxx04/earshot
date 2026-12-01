@@ -148,13 +148,13 @@ test.describe('the panel guides to connect a phone', () => {
       route.fulfill({
         json: {
           running: true,
-          steps: [{ id: 'cable16', title: 'Only one cable', plan: '', state: 'running', message: 'Waiting', link: null }],
+          steps: [{ id: 'firewall', title: 'Firewall', plan: '', state: 'running', message: 'Waiting', link: null }],
         },
       }),
     );
     await page.goto(`${host.adminUrl}/#${host.adminToken}&setup`);
     const ask = page.getByTestId('setup-ask');
-    await expect(ask).toHaveAttribute('data-step', 'cable16');
+    await expect(ask).toHaveAttribute('data-step', 'firewall');
     await expect(ask).toContainText('Windows will ask for permission');
     await expect(page.getByTestId('install-all')).toBeDisabled();
   });

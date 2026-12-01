@@ -188,22 +188,17 @@ public sealed class InstallTests : IDisposable
     }
 
     [Fact]
-    public async Task The_cable_of_16_channels_is_disabled_as_administrator()
+    public async Task The_cable_of_16_channels_is_disabled_without_asking_windows()
     {
-        const string id = "{0.0.0.00000000}.{0bbb5593-5603-4fec-8321-97e53ef58dcf}";
-        _output.ExtraCableId = id;
-        _commands.Answer = command =>
-        {
-            _output.ExtraCableId = null; // what Windows does
-            return new CommandResult(0, "");
-        };
+        _output.ExtraCableId = "{0.0.0.00000000}.{0bbb5593-5603-4fec-8321-97e53ef58dcf}";
         var step = new ExtraCableStep(_setup) { DeviceWait = TimeSpan.Zero };
         Assert.Equal(SetupState.Missing, (await step.CheckAsync(CancellationToken.None)).State);
 
         var outcome = await step.RunAsync((_, _) => { }, CancellationToken.None);
 
         Assert.Equal(SetupState.Done, outcome.State);
-        Assert.Equal([$@"elevated pnputil /disable-device SWD\MMDEVAPI\{id}"], _commands.Commands);
+        Assert.Equal(["hide extra cable"], _output.Log);
+        Assert.Empty(_commands.Commands);
     }
 
     [Fact]

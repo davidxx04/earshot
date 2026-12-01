@@ -34,6 +34,9 @@ public sealed class AudioConfig
     /// <summary>Make the virtual cable the default output while somebody listens.</summary>
     public bool SwitchOutput { get; set; } = true;
 
+    /// <summary>Raise quiet audio, as when the player is not at full volume.</summary>
+    public bool AutoLevel { get; set; } = true;
+
     /// <summary>
     /// Default output to go back to. Saved before switching so that it can be restored
     /// even if the program was killed while switched.

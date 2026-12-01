@@ -32,7 +32,6 @@ export function askFor(step: SetupStep): AdminKey | null {
           return 'askSignIn';
         case 'cable':
           return 'askCable';
-        case 'cable16':
         case 'firewall':
           return 'askWindowsPrompt';
         case 'serve':

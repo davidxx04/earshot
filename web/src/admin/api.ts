@@ -33,6 +33,7 @@ export interface Status {
 
 export interface Config {
   switchOutput: boolean;
+  autoLevel: boolean;
   ffmpegPath: string | null;
   autoPause: boolean;
   graceSeconds: number;

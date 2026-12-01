@@ -317,8 +317,12 @@ nothing to choose. The QR link pairs the phone before installing, so the app ope
 automated tests still see everything.
 
 ### Only one cable
-The setup disables *CABLE In 16ch* (`pnputil /disable-device`, as administrator: one more Windows prompt), so only one cable
-appears in the outputs of Windows. It can be enabled again from the sound settings.
+The setup disables *CABLE In 16ch*, so only one cable appears in the outputs of Windows. It can be enabled again from the sound
+settings.
+
+At first this used `pnputil /disable-device`, as administrator. It disables the device, but Windows keeps the output in the list as
+active, so the step never ended. It now does what the sound settings do (`IPolicyConfig.SetEndpointVisibility`), which needs no
+administrator and no prompt.
 
 ## M12. Phones connect over WebRTC instead of Tailscale (on trial)
 
@@ -352,3 +356,19 @@ did not let the phone and the PC meet.
 - **Tests:** the end to end tests start a local copy of the Worker (`wrangler dev`). Playwright cannot route data channels, so the
   tests that changed what the phone sees do it at the edge of the browser API (`e2e/tunnel.ts`), and losing the signal is a switch of
   the host in safe mode, which stops everything without closing anything, like a real loss.
+
+## After the first real tests
+
+### Quiet audio is raised
+The phone got the volume of the player, which was at half: on the PC the speakers made up for it, and the phone at its loudest
+was still quiet. Earshot cannot set the volume of every player, so it raises the audio itself (`AutoLevel`, before the encoders).
+- The gain follows the loudest recent peaks: down at once when a sample would pass the top, up at 1.5 dB per second after 4 seconds
+  with no peak near the top. So it settles where the player would be at full volume, and the music keeps its own ups and downs.
+- At most +18 dB, and never below 1: audio that already reaches the top passes as it is, also in lossless.
+- It starts high, and the first loud sample brings it down, so the start is not quiet. A setting in the panel turns it off.
+- **Discarded:** a normalizer like FFmpeg's `loudnorm` or `dynaudnorm`, which need seconds of audio ahead, and so seconds more of
+  delay.
+
+### The port of the player bridge
+Two copies of Earshot (the trial next to the installed one) want the same port for the player bridge. The second one tried again
+every 30 seconds, and each failed start wrote a long error to the log. It now looks whether the port is free before starting.

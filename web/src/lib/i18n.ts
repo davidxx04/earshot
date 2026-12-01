@@ -35,7 +35,7 @@ const en = {
   connection: 'Connection',
   connectionDirect: 'Direct',
   connectionRelayed: 'Relay',
-  relayedHint: 'This network does not allow a direct connection, so the sound goes through a Tailscale server. It may cut out more often.',
+  relayedHint: 'This network does not allow a direct connection, so the sound goes through a relay server. It may cut out more often.',
   restartPending: 'Windows is waiting to restart on the PC. After a restart, Earshot only works when somebody signs in.',
 
   install: 'Install',
@@ -58,7 +58,7 @@ const en = {
 
   offlineTitle: 'Can’t reach your PC',
   offlineHint:
-    'Check that the PC is on and that Tailscale is connected on this phone. If the PC has restarted, Earshot waits until somebody signs in to Windows.',
+    'Check that the PC is on and has internet, and that this phone has it too. If the PC has restarted, Earshot waits until somebody signs in to Windows.',
   retry: 'Try again',
 
   close: 'Close',
@@ -122,7 +122,7 @@ const es: Record<TextKey, string> = {
   connection: 'Conexión',
   connectionDirect: 'Directa',
   connectionRelayed: 'Retransmitida',
-  relayedHint: 'Esta red no permite una conexión directa, así que el sonido pasa por un servidor de Tailscale. Puede cortarse más.',
+  relayedHint: 'Esta red no permite una conexión directa, así que el sonido pasa por un servidor intermedio. Puede cortarse más.',
   restartPending: 'Windows tiene pendiente reiniciar en el PC. Tras un reinicio, Earshot no funciona hasta que alguien inicia sesión.',
 
   install: 'Instalar',
@@ -145,7 +145,7 @@ const es: Record<TextKey, string> = {
 
   offlineTitle: 'No se puede contactar con el PC',
   offlineHint:
-    'Comprueba que el PC está encendido y que Tailscale está conectado en este móvil. Si el PC se ha reiniciado, Earshot espera a que alguien inicie sesión en Windows.',
+    'Comprueba que el PC está encendido y con internet, y que este móvil también lo tiene. Si el PC se ha reiniciado, Earshot espera a que alguien inicie sesión en Windows.',
   retry: 'Reintentar',
 
   close: 'Cerrar',

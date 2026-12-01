@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { call, type Config, type SetupStep } from '../api';
+  import { call, type Config } from '../api';
   import { t } from '../texts';
 
   let { refresh }: { refresh: () => Promise<void> } = $props();
@@ -10,25 +10,11 @@
   let saved = $state(false);
   let undone = $state(false);
   let routeLeft = $state(false);
-  let remoteStep = $state<SetupStep | null>(null);
 
   async function save() {
     config = await call<Config>('PUT', '/config', config);
     saved = true;
     setTimeout(() => (saved = false), 2000);
-    await refresh();
-  }
-
-  async function setUpRemoteAccess() {
-    await call('POST', '/setup/run', { step: 'serve' });
-    for (let i = 0; i < 90; i++) {
-      await new Promise((done) => setTimeout(done, 1000));
-      const setup = await call<{ running: boolean; steps: SetupStep[] }>('GET', '/setup');
-      remoteStep = setup.steps.find((s) => s.id === 'serve') ?? null;
-      if (!setup.running) {
-        break;
-      }
-    }
     await refresh();
   }
 
@@ -47,7 +33,7 @@
   });
 </script>
 
-{#snippet check(key: 'switchOutput' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows', hint: string)}
+{#snippet check(key: 'switchOutput' | 'autoLevel' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows', hint: string)}
   <label class="check">
     <input type="checkbox" bind:checked={config![key]} data-testid="config-{key}" />
     <span>{t(key)}{#if hint}<small>{hint}</small>{/if}</span>
@@ -61,6 +47,7 @@
     <section class="group">
       <h2>{t('groupAudio')}</h2>
       {@render check('switchOutput', t('switchOutputHint'))}
+      {@render check('autoLevel', t('autoLevelHint'))}
       <label>
         <span>{t('ffmpegPath')}</span>
         <input bind:value={config.ffmpegPath} spellcheck="false" />
@@ -105,16 +92,6 @@
     </div>
 
     <section class="group">
-      <h2>{t('remoteAccess')}</h2>
-      <p class="muted">{t('remoteAccessHint')}</p>
-      {#if remoteStep}
-        <p>{remoteStep.message}</p>
-        {#if remoteStep.link}<a href={remoteStep.link} target="_blank" rel="noreferrer">{t('openLink')}</a>{/if}
-      {/if}
-      <div><button data-testid="remote-access" onclick={setUpRemoteAccess}>{t('remoteAccess')}</button></div>
-    </section>
-
-    <section class="group">
       <h2>{t('undoTitle')}</h2>
       <p class="muted">{t('undoHint')}</p>
       <div class="row">
@@ -146,10 +123,5 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
-  }
-
-  a {
-    color: var(--accent);
-    font-weight: 600;
   }
 </style>

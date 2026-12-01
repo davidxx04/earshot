@@ -96,6 +96,8 @@ const en = {
   groupAudio: 'Audio',
   switchOutput: 'Use the virtual cable while somebody listens',
   switchOutputHint: 'The default output goes back to what it was when nobody listens, so your speakers keep their own mute.',
+  autoLevel: 'Make quiet audio louder',
+  autoLevelHint: 'The phone gets the volume of the player: if it is low, Earshot raises it, up to 18 dB and never past the top.',
   groupPlayback: 'Playback',
   autoPause: 'Pause when the last phone is lost',
   autoPauseHint: 'And resume when it comes back.',
@@ -109,8 +111,6 @@ const en = {
   targetProcess: 'App to show',
   targetAny: 'Ask on the phone',
   ffmpegPath: 'FFmpeg path (empty to look for it)',
-  remoteAccess: 'Set up remote access',
-  remoteAccessHint: 'Creates a Tailscale Serve route to this PC. Only your own devices can reach it.',
   save: 'Save',
   saved: 'Saved',
 
@@ -120,7 +120,7 @@ const en = {
   revoke: 'Remove',
 
   undoTitle: 'Undo setup',
-  undoHint: 'Removes the start with Windows, the Tailscale route that Earshot created and the paired phones, and restores the audio output. Installed programs stay.',
+  undoHint: 'Removes the start with Windows and the paired phones, and restores the audio output. Installed programs stay.',
   undo: 'Undo setup',
   undoConfirm: 'Undo the setup of Earshot on this PC?',
   undone: 'Done.',
@@ -225,6 +225,8 @@ const es: Record<AdminKey, string> = {
   groupAudio: 'Audio',
   switchOutput: 'Usar el cable virtual mientras alguien escucha',
   switchOutputHint: 'Cuando nadie escucha, la salida vuelve a la de antes: tus altavoces conservan su silencio.',
+  autoLevel: 'Subir el audio que llega flojo',
+  autoLevelHint: 'El móvil recibe el volumen del reproductor: si está bajo, Earshot lo sube, hasta 18 dB y sin pasarse del máximo.',
   groupPlayback: 'Reproducción',
   autoPause: 'Pausar al perder el último móvil',
   autoPauseHint: 'Y reanudar cuando vuelve.',
@@ -238,8 +240,6 @@ const es: Record<AdminKey, string> = {
   targetProcess: 'Aplicación que se muestra',
   targetAny: 'Preguntar en el móvil',
   ffmpegPath: 'Ruta de FFmpeg (vacía para buscarlo)',
-  remoteAccess: 'Configurar el acceso remoto',
-  remoteAccessHint: 'Crea una ruta de Tailscale Serve hacia este PC. Solo pueden llegar tus propios dispositivos.',
   save: 'Guardar',
   saved: 'Guardado',
 
@@ -249,7 +249,7 @@ const es: Record<AdminKey, string> = {
   revoke: 'Quitar',
 
   undoTitle: 'Deshacer la configuración',
-  undoHint: 'Quita el arranque con Windows, la ruta de Tailscale que creó Earshot y los móviles emparejados, y restaura la salida de audio. Los programas instalados se quedan.',
+  undoHint: 'Quita el arranque con Windows y los móviles emparejados, y restaura la salida de audio. Los programas instalados se quedan.',
   undo: 'Deshacer la configuración',
   undoConfirm: '¿Deshacer la configuración de Earshot en este PC?',
   undone: 'Hecho.',

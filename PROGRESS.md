@@ -205,7 +205,7 @@ Phones connect straight to the PC over WebRTC; a Cloudflare Worker serves the ap
 | `dotnet test host/Earshot.sln` | 456 passed, 0 failed |
 | `npm run build --prefix web` | 447 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 92 passed |
-| `npm run e2e --prefix web` (local Worker, all suites, remote view included) | see below |
+| `npx playwright test`, suite by suite (local Worker) | admin, onboarding, audio, media and remote view (24, with the mouse) passed. The run of everything at once was stopped by Claude Code for lack of memory on the PC |
 | `scripts/publish.ps1` | `Earshot.exe` of 70.1 MB, smoke test passed, nothing changed |
 | Against the deployed Worker, installed exe | paired, connected directly in about 1 s |
 

@@ -84,11 +84,14 @@ test('the assistant lists what is missing and says what it would do', async ({ p
   // Phones connect over WebRTC: there is nothing to install for that.
   await expect(page.getByTestId('step-tailscale')).toHaveCount(0);
 
-  // In safe mode it runs against fakes, and everything gets done: the panel goes on to the phone.
+  // In safe mode it runs against fakes: the steps that need the real system fail, and the rest is done.
   await page.getByTestId('install-all').click();
-  await expect(page.getByTestId('setup-done').or(page.getByTestId('phone-step'))).toBeVisible({ timeout: 20_000 });
-  const steps = await host.admin<{ steps: { id: string; state: string }[] }>('GET', '/setup');
-  expect(steps.steps.filter((step) => step.state !== 'done').map((step) => step.id)).toEqual([]);
+  await expect(page.getByTestId('step-program')).toHaveAttribute('data-state', 'done');
+  await expect(page.getByTestId('step-startup')).toHaveAttribute('data-state', 'done');
+  await expect(page.getByTestId('step-cable')).toHaveAttribute('data-state', 'done');
+  await expect(page.getByTestId('step-firewall')).toHaveAttribute('data-state', 'failed');
+  await expect(page.getByTestId('install-all')).toBeEnabled();
+  await expect(page.getByTestId('setup-ask')).toContainText('Press Continue to try again');
 });
 
 test('shows the log', async ({ page, host }) => {

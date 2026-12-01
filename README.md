@@ -3,8 +3,8 @@
 **Hear your PC from your phone, wherever you are.** Earshot streams whatever your Windows PC is playing to your Android phone,
 lets you control the player (play, skip, like, volume...), and opens a remote view of any window when you need it.
 
-It works with any app, because it captures the audio of the PC. No accounts, no servers of ours, no ads: your phone talks
-directly to your PC through your own [Tailscale](https://tailscale.com) network.
+It works with any app, because it captures the audio of the PC. No accounts, no VPN, no ads: your phone talks directly to your PC
+over WebRTC, end to end encrypted. A small server only introduces them, and then steps aside.
 
 <!-- Screenshots: docs/images/now-playing.png, docs/images/quality.png, docs/images/remote-view.png, docs/images/settings.png -->
 | Now playing | Audio quality | Remote view | Settings panel |
@@ -28,11 +28,10 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 ## Quick start
 
 1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Continue**.
-2. Do what the box of the panel says: accept the Windows prompts, sign in to Tailscale, and enable Serve in the page that opens.
+2. Do what the box of the panel says: accept the Windows prompts.
 3. Restart if the audio driver asks for it (Earshot continues where it was).
-4. Scan the first code with the phone: it installs Tailscale. Sign in with the **same account**, and the second code appears.
-5. Scan the second code: the phone is connected. Press **Install**.
-6. For likes: enable the WebNowPlaying integration of your player.
+4. Scan the code with the camera of the phone: it is connected. Press **Install**.
+5. For likes: enable the WebNowPlaying integration of your player.
 
 The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
 checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. To update, quit Earshot from the tray, open
@@ -55,13 +54,14 @@ flowchart LR
     server --> input[Mouse and keyboard, only in that window]
     panel[Settings panel on 127.0.0.1, never exposed]
   end
-  subgraph Tailnet [Your Tailscale network]
-    serve[tailscale serve, HTTPS]
+  subgraph Worker [Cloudflare Worker]
+    signal[The app, and the introductions]
   end
   subgraph Phone [Android phone]
     pwa[PWA: audio, controls, remote view]
   end
-  server <--> serve <--> pwa
+  server <-. introduction .-> signal <-. introduction .-> pwa
+  server <-- WebRTC, direct --> pwa
 ```
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains every piece in plain words, and
@@ -80,11 +80,12 @@ The remote view only uses data while it is open and the window changes. Its qual
 
 ## Security
 
-- Nothing is exposed to the internet. The server only listens on `127.0.0.1`, and `tailscale serve` publishes it **inside your
-  tailnet**, with HTTPS. The public variant of Tailscale (Funnel) is never used.
-- Every request needs the token of a paired phone: 256 random bits in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The
-  PC only keeps its hash, and you can remove a phone at any time.
-- Pairing uses a one-time QR (10 minutes) or a 6-digit code (5 minutes, limited attempts).
+- Nothing listens on the internet. The server only listens on `127.0.0.1`; phones reach it through a WebRTC connection that the
+  PC accepts, encrypted end to end. The QR carries the key of the PC, and the phone refuses a PC that does not sign with it, so the
+  server that introduces them can neither read nor pretend.
+- Every request needs the token of a paired phone: 256 random bits. The PC only keeps its hash, and you can remove a phone at any
+  time.
+- Pairing uses a one-time QR (10 minutes).
 - The settings panel has its own port, which is never published, and its own token.
 - The remote view only sends input to the window being shown. Everything else is ignored.
 
@@ -92,14 +93,13 @@ The full model is in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Undoing everything
 
-In the settings panel, **Undo setup** removes the start with Windows, the Tailscale route Earshot created and the paired phones,
-and restores the audio output. To remove the rest by hand:
+In the settings panel, **Undo setup** removes the start with Windows and the paired phones, and restores the audio output. To remove the rest by hand:
 
 | What | How |
 |---|---|
 | Earshot | Quit it from the tray and delete `%LOCALAPPDATA%\Earshot`, `%APPDATA%\Earshot` and the shortcut in the Start menu |
 | Virtual audio cable | Run the installer of [VB-CABLE](https://vb-audio.com/Cable/) again as administrator and choose *Remove Driver*, then restart |
-| Tailscale | Settings → Apps → Tailscale → Uninstall |
+| Firewall rule | `netsh advfirewall firewall delete rule name="Earshot P2P"` as administrator |
 | FFmpeg | It is inside of `%LOCALAPPDATA%\Earshot`, unless you already had it |
 
 ## Control it from Claude (MCP)

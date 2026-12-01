@@ -4,21 +4,45 @@ A plain explanation of every piece and of the path the data follows. Start here 
 
 ## The two halves
 
-- **The host** is one program on the PC (`Earshot.exe`). It captures, encodes, controls, and serves web pages.
-- **The phone app** is a web page that the host itself serves (a PWA). The phone installs nothing else, and does nothing heavy.
+- **The host** is one program on the PC (`Earshot.exe`). It captures, encodes, controls, and serves the settings panel.
+- **The phone app** is a web page (a PWA) served by a small Cloudflare Worker (`signal/`), which also introduces the phone to its PC.
+  The phone installs nothing else, and does nothing heavy.
 
-They talk over three kinds of connection: plain HTTP requests (orders, covers, pairing), one HTTP response that never ends (the
-audio), and two WebSockets (the state of the player, and the remote view).
+They talk over one direct WebRTC connection. Inside it go the same three kinds of exchange the app always used: plain requests
+(orders, covers, pairing), one response that never ends (the audio), and two WebSockets (the state of the player, and the remote
+view).
 
 ## Getting from the street to the PC
 
-The host only listens on `127.0.0.1`, which is the PC itself. Tailscale joins your own devices in a private network, and
-`tailscale serve` puts an HTTPS address in front of the host *inside that network*. The phone opens that address. Nothing is
-open to the internet.
+```
+phone --offer--> Worker (room of the PC) --> PC        the introduction: a few small messages, then the Worker leaves
+phone <---------- WebRTC, direct (UDP) ----------> PC  everything else: audio, picture, orders
+```
 
-A consequence worth remembering: requests that come from the phone reach the host **from 127.0.0.1**, because Tailscale
-forwards them. So "it comes from localhost" proves nothing, and every request is checked. It is also why the settings panel lives on
-a different port, which Tailscale is never pointed at.
+1. **The room.** The PC has a key of its own (`HostIdentity`, `peer-key.pem` in its data folder). The name of its room in the Worker
+   comes from the public half, and only the owner of the private half can take it: the PC signs the name and the time when it connects
+   (`SignalingClient`). It stays connected to its room all the time, with a ping every 30 s that does not wake the Worker up.
+2. **The QR** carries the public key and a one-time token, after the `#`, which browsers never send anywhere. So the phone knows which
+   room to knock on, and who has to answer.
+3. **The introduction.** The phone opens the room, sends an offer and its candidates (the addresses where it can be reached), and the
+   PC answers. The answer carries the fingerprint of the encryption of the connection, and the PC signs it: the phone refuses an answer
+   that its PC did not sign. So the Worker cannot read anything, nor pretend to be the PC.
+4. **The connection.** Both try their addresses against each other (ICE, with the STUN servers of Cloudflare and Google to learn their
+   public ones) and keep the first pair that works. On the same wifi that is the local address; elsewhere, usually the public one of
+   each router. When no pair works (some mobile networks), a TURN relay is needed: the Worker hands out credentials of Cloudflare's
+   TURN server once it has a key (`TURN_KEY_ID`, `TURN_KEY_TOKEN`).
+5. **The tunnel.** The phone opens data channels, and the host turns each one into what the app used before, made on the PC itself
+   against the public server on loopback, with the token of the phone as its cookie (`PeerTunnel`): `rpc` for requests and responses,
+   `ws /path` for a WebSocket and `get /path` for the audio. Messages travel in fragments of 60 KB (`TunnelFrames`, `frames.ts`). So the
+   server, its checks and everything behind it stay as they were.
+
+The host still only listens on `127.0.0.1`. Requests from the phones reach it **from 127.0.0.1**, through the tunnel, so "it comes from
+localhost" proves nothing, and every request is checked. The settings panel lives on a different port, which the tunnel never
+reaches: it only forwards paths that start with `/api/`, to the public port.
+
+**Signs of life.** The PC pings on `rpc` every 2 s and the phone answers. Silence of 12 s on the PC, or 9 s on the phone, means that the
+other side is gone, even though nothing was closed: a phone that loses the signal closes nothing. Closing the app closes the
+connection properly, so the PC knows at once.
 
 ## The audio path
 
@@ -107,19 +131,15 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
 
 ## Direct or through a relay
 
-Tailscale joins the phone and the PC directly when the networks in between allow it, and through one of its servers when they do not. The
-second is slower, and worth knowing when something cuts out. The host asks `tailscale status` every 20 s while a phone is connected, finds
-the phone by the address that Tailscale puts in `X-Forwarded-For`, and tells it. Every connection starts through a relay for a moment, so it
-only counts the second time (`ConnectionWatch`). With a relay, *Auto* uses Opus instead of lossless.
+The phone reads which pair of addresses the connection chose (`getStats`) and says *Direct* or *Relay* in the sheet of the stream. A relay
+is slower, and worth knowing when something cuts out. With a relay, *Auto* uses Opus instead of lossless.
 
 ## Pairing
 
-The panel goes step by step (`phoneSteps.ts`): if no phone is connected to the tailnet, it shows the code to install Tailscale and the
-account to sign in with. As soon as `tailscale status` lists a phone that is connected, it shows the code of this PC, and when the phone is
-paired it says so.
-
-The panel shows a QR with a one-time token after the `#`, which browsers never send to a server. The app reads it, exchanges it for a
-permanent cookie, and removes it from the address. The PC stores only the hash of the cookie.
+The panel shows the QR as soon as this PC is in its room (`phoneSteps.ts`), and says when the phone is paired. The QR has the key of the PC
+and a one-time token after the `#`. The app keeps the key, connects, and exchanges the token for a permanent one, which it keeps too: there
+is no cookie between the phone and the PC, so the tunnel adds it to every request. The PC stores only the hash. There is no code to type:
+without the key from the QR, the phone could not find the PC.
 
 ## The assistant
 
@@ -128,14 +148,11 @@ running them in order (`SetupRunner`). The first one copies the program to `%LOC
 was opened from. Since they only look at the real state, it can be run again at any time, and it
 continues by itself after a restart. The dry run only checks and explains.
 
-There is one button. Whatever the user has to do (a Windows prompt, signing in, enabling Serve in a page of Tailscale, a restart) is
-said in a box above the list, in the language of the panel (`setupGuide.ts`), with the page or the restart one press away. A step that
-needs a page opens it by itself and waits for it: `tailscale serve` is run again every few seconds until Serve is enabled, so nothing
-has to be pressed here afterwards. When the route exists, the host visits it once, because Tailscale gets the HTTPS certificate on
-the first visit and that can take longer than the phone waits.
+There is one button. Whatever the user has to do (a Windows prompt, a restart) is said in a box above the list, in the language of the
+panel (`setupGuide.ts`), with the restart one press away. One of the steps lets the packets of the phones in through the Windows firewall
+(UDP, only for this program): otherwise Windows would ask the first time a phone connects, when nobody is at the PC to answer.
 
-The page to connect a phone shows no code while this PC cannot be reached from the tailnet: only *Continue*, which leads here. The
-overview says what is missing in the same way.
+The page to connect a phone shows no code while this PC is not in its room (no internet): it says so, and the code appears by itself.
 
 Earshot starts when the user signs in to Windows, not before: the audio, the windows and the player belong to that session. After a restart
 nobody can listen until somebody signs in, so the panel and the phone say when Windows is waiting to restart.

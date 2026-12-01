@@ -196,7 +196,34 @@ of the remote view came late, and the status showed codec names. Details in DECI
 
 Buffer measured in the tests, which is also the delay: Maximum 1.6–1.8 s (was 3.4), High 1.3 s and Saver 1.1 s (were 2.1).
 
+## M12. WebRTC instead of Tailscale (trial, branch `webrtc`): DONE
+
+Phones connect straight to the PC over WebRTC; a Cloudflare Worker serves the app and introduces them. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 456 passed, 0 failed |
+| `npm run build --prefix web` | 447 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 92 passed |
+| `npm run e2e --prefix web` (local Worker, all suites, remote view included) | see below |
+| `scripts/publish.ps1` | `Earshot.exe` of 70.1 MB, smoke test passed, nothing changed |
+| Against the deployed Worker, installed exe | paired, connected directly in about 1 s |
+
 ## Para Davinson
+
+### Prueba de WebRTC (M12, rama `webrtc`, sin subir)
+Está instalado **al lado** del de Tailscale como «Earshot P2P» (`%LOCALAPPDATA%\Earshot P2P`, puertos 47831 y 47832, acceso directo en
+el escritorio). Los dos pueden estar abiertos; para comparar, mejor uno cada vez.
+
+1. Doble clic en **Earshot P2P** del escritorio: abre su panel. Pulsa **Continuar** en *Preparar este PC* y acepta los avisos de
+   Windows (firewall, cable de 16 canales, inicio con Windows).
+2. *Conectar un móvil*: escanea el QR con la cámara. La app se llama **Earshot P2P** y vive en `earshot.davinson-webs.workers.dev`.
+   No hace falta Tailscale en el móvil.
+3. Probar en wifi y con datos: lo que tarda en conectar, los botones, la vista remota, y en el estado si pone *Directa* o *Relé*.
+4. Si con datos no conecta: falta un relé TURN. Se crea en Cloudflare (Realtime → TURN) y se guardan sus dos claves con
+   `npx wrangler secret put TURN_KEY_ID` y `TURN_KEY_TOKEN` en `signal/`.
+
+Si te convence: se quita Tailscale del código, el nombre vuelve a «Earshot» (`Product.cs` y el manifiesto) y se sube.
 
 ### Antes de nada: la fase S no estaba hecha
 El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca

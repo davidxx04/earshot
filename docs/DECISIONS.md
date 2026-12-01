@@ -319,3 +319,36 @@ automated tests still see everything.
 ### Only one cable
 The setup disables *CABLE In 16ch* (`pnputil /disable-device`, as administrator: one more Windows prompt), so only one cable
 appears in the outputs of Windows. It can be enabled again from the sound settings.
+
+## M12. Phones connect over WebRTC instead of Tailscale (on trial)
+
+Tailscale worked, but it was a second app on the phone, an account, a VPN to keep on, and several steps in the setup. The delay of the
+remote view and of the orders also came largely from the way there: TCP inside a VPN, and through a relay of Tailscale when the networks
+did not let the phone and the PC meet.
+
+- **Decision:** the phone and the PC open a WebRTC connection between them, and a small Cloudflare Worker (`signal/`) serves the app and
+  introduces them. Nothing to install on the phone, no account for the user, and UDP straight from one to the other, as game streaming
+  does.
+- **Decision:** the connection carries what the app already used. The phone opens data channels (`rpc`, `ws /path`, `get /path`) and
+  the host turns them into requests to its own public server on loopback (`PeerTunnel`). The server, its checks, the audio in FLAC or
+  Opus with Media Source Extensions, and the remote view with WebCodecs stay as they were.
+- **Discarded:** WebRTC media tracks for the audio and the picture. Their audio is Opus only, so no lossless, and Android does not show
+  the controls of the lock screen for them. The picture could go as a video track later, if the data channel turns out to be the limit.
+- **Library:** libdatachannel through DataChannelDotnet (MPL-2.0 and MIT), native, used widely, about 10 MB more in the exe.
+  SIPSorcery is pure C#, but its license adds a restriction of use that does not fit an open source project.
+- **Security:** the QR carries the public key of the PC. The PC signs its answer, which has the fingerprint of the encryption, and the
+  phone refuses one it did not sign, so the Worker can neither read nor pretend. Only the owner of the key can take the room of the PC,
+  whose name comes from the key. The pairing token and the token of the phone go inside the encrypted connection. The 6-digit code is
+  gone: without the key of the QR the phone cannot find the PC.
+- **Signs of life:** pings every 2 s on `rpc`. The PC closes a silent phone after 12 s, the phone after 9 s, and closing the app
+  closes the connection at once.
+- **Firewall:** a step of the setup lets UDP in for this program. Without it Windows asks the first time a phone connects.
+- **What it costs:** a server on the internet (free plan of Cloudflare Workers and Durable Objects; it only carries introductions), and
+  networks where no direct pair works need a TURN relay, which is not set up yet: the Worker hands out credentials of Cloudflare's
+  TURN server as soon as it has a key.
+- **On trial:** the version is a product of its own (`Product.cs`: "Earshot P2P", ports 47831 and 47832, its own folders, shortcut and
+  start with Windows), so it can be installed next to the one with Tailscale and both can be compared. Tailscale is still in the code
+  until one of them is chosen.
+- **Tests:** the end to end tests start a local copy of the Worker (`wrangler dev`). Playwright cannot route data channels, so the
+  tests that changed what the phone sees do it at the edge of the browser API (`e2e/tunnel.ts`), and losing the signal is a switch of
+  the host in safe mode, which stops everything without closing anything, like a real loss.

@@ -50,6 +50,8 @@ const REQUEST_MS = 30_000;
 /** The PC pings every two seconds. */
 const SILENCE_MS = 9_000;
 const SILENCE_WHEN_BACK_MS = 6_000;
+/** Before using it: two pings missed. */
+const STALE_MS = 5_000;
 const MAX_MESSAGE = 16 * 1024 * 1024;
 const FALLBACK_ICE: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 
@@ -75,6 +77,10 @@ export class HostLink {
   }
 
   connect(): Promise<void> {
+    // A page that was frozen in the background may still believe in a connection that the PC closed long ago.
+    if (this.state === 'connected' && this.pc && performance.now() - this.lastHeard > STALE_MS) {
+      this.drop(this.pc);
+    }
     if (this.state === 'connected') {
       return Promise.resolve();
     }

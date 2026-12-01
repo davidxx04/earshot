@@ -1,4 +1,5 @@
 import { clientId } from '../lib/api';
+import { link } from '../lib/tunnel/link';
 import { Backoff } from '../lib/backoff';
 import { DelayTarget, jumpToLive, StallDetector, towardsLive } from '../lib/liveBuffer';
 import { QUALITIES, type QualityName } from '../lib/quality';
@@ -193,10 +194,7 @@ export class AudioEngine {
     const request = new AbortController();
     this.request = request;
     this.silence.heard(performance.now());
-    const response = await fetch(`/api/stream?quality=${this.quality}&client=${clientId}`, {
-      signal: request.signal,
-      cache: 'no-store',
-    });
+    const response = await link.stream(`/api/stream?quality=${this.quality}&client=${clientId}`, request.signal);
     if (response.status === 401) {
       this.events.onUnauthorized();
     }

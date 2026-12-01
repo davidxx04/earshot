@@ -1,4 +1,5 @@
-import { clientId, socketUrl } from '../../lib/api';
+import { clientId, openSocket } from '../../lib/api';
+import { TunnelSocket } from '../../lib/tunnel/link';
 import { Backoff } from '../../lib/backoff';
 import type { QualityName } from '../../lib/quality';
 import { SilenceWatch } from '../../lib/silence';
@@ -38,7 +39,7 @@ export interface StartOptions {
 
 /** The WebSocket of the remote view: pictures in, gestures out. */
 export class RemoteSocket {
-  private socket: WebSocket | null = null;
+  private socket: TunnelSocket | null = null;
   private readonly backoff = new Backoff();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private finished = false;
@@ -56,7 +57,7 @@ export class RemoteSocket {
 
   /** Sends a message if the connection is open. Gestures made without connection are lost on purpose. */
   send(message: object): void {
-    if (this.socket?.readyState === WebSocket.OPEN) {
+    if (this.socket?.readyState === TunnelSocket.OPEN) {
       this.socket.send(JSON.stringify(message));
     }
   }
@@ -93,7 +94,7 @@ export class RemoteSocket {
 
   private connect(): void {
     clearTimeout(this.retry);
-    const socket = new WebSocket(socketUrl(`/api/remote/ws?client=${clientId}`));
+    const socket = openSocket(`/api/remote/ws?client=${clientId}`);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
     this.silence.heard(performance.now());

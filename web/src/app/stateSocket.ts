@@ -1,4 +1,5 @@
-import { checkSession, clientId, socketUrl } from '../lib/api';
+import { checkSession, clientId, openSocket } from '../lib/api';
+import { TunnelSocket } from '../lib/tunnel/link';
 import { Backoff } from '../lib/backoff';
 import type { PhoneState } from '../lib/types';
 
@@ -21,7 +22,7 @@ export interface SocketEvents {
 
 /** The WebSocket that brings the state of the PC. Reconnects by itself. */
 export class StateSocket {
-  private socket: WebSocket | null = null;
+  private socket: TunnelSocket | null = null;
   private readonly backoff = new Backoff();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private lastMessage = 0;
@@ -42,7 +43,7 @@ export class StateSocket {
     this.stopped = false;
     clearTimeout(this.retry);
     this.drop();
-    const socket = new WebSocket(socketUrl(`/api/ws?client=${clientId}`));
+    const socket = openSocket(`/api/ws?client=${clientId}`);
     this.socket = socket;
     this.lastMessage = performance.now();
     socket.onopen = () => {
@@ -75,20 +76,20 @@ export class StateSocket {
   /** Something about the network has changed, or the phone is being looked at again. */
   private connectNow(): void {
     const silent = performance.now() - this.lastMessage;
-    const limit = this.socket?.readyState === WebSocket.OPEN ? DOUBTFUL_OPEN_MS : DOUBTFUL_CONNECT_MS;
+    const limit = this.socket?.readyState === TunnelSocket.OPEN ? DOUBTFUL_OPEN_MS : DOUBTFUL_CONNECT_MS;
     if (!this.stopped && (!this.socket || silent > limit)) {
       this.connect();
     }
   }
 
   private sendListening(): void {
-    if (this.socket?.readyState === WebSocket.OPEN) {
+    if (this.socket?.readyState === TunnelSocket.OPEN) {
       this.socket.send(JSON.stringify({ type: 'listening', value: this.listening }));
     }
   }
 
   private checkSilence(): void {
-    const limit = this.socket?.readyState === WebSocket.CONNECTING ? CONNECT_MS : SILENCE_MS;
+    const limit = this.socket?.readyState === TunnelSocket.CONNECTING ? CONNECT_MS : SILENCE_MS;
     if (this.socket && performance.now() - this.lastMessage > limit) {
       this.drop();
       void this.onClosed();

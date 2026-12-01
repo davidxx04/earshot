@@ -21,3 +21,6 @@ test-results/
 # Build output
 artifacts/
 *.log
+
+# Cloudflare
+.wrangler/

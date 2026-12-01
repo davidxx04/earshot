@@ -1,3 +1,4 @@
+import { loadBlob } from '../lib/api';
 import { dominantColor, makePalette, type Palette } from '../lib/color';
 
 export interface Cover {
@@ -13,11 +14,10 @@ const SAMPLE_SIZE = 48;
 /** Downloads a cover from the PC and finds its colors. Null if it is not available. */
 export async function loadCover(key: string): Promise<Cover | null> {
   try {
-    const response = await fetch(`/api/cover/${key}`);
-    if (!response.ok) {
+    const blob = await loadBlob(`/api/cover/${key}`);
+    if (!blob) {
       return null;
     }
-    const blob = await response.blob();
     return { key, url: URL.createObjectURL(blob), type: blob.type, palette: await paletteOf(blob) };
   } catch {
     return null;

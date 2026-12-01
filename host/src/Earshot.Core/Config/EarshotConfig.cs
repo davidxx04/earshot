@@ -83,6 +83,9 @@ public sealed class NetworkConfig
 {
     /// <summary>Extra host names accepted on the public port, besides loopback and the MagicDNS name.</summary>
     public List<string> ExtraHosts { get; set; } = [];
+
+    /// <summary>Where the phone app and its introduction server live. Empty means the public one of Earshot.</summary>
+    public string? SignalUrl { get; set; }
 }
 
 public sealed class SetupConfig

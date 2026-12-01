@@ -1,3 +1,4 @@
+import { LinkError, link, TunnelSocket } from './tunnel/link';
 import type { WindowInfo } from './types';
 
 /** Identifies this page among the ones a phone may have open. New on every load. */
@@ -8,13 +9,13 @@ export type SessionCheck = 'paired' | 'unpaired' | 'unreachable';
 /** Asks the PC whether this phone is paired. */
 export async function checkSession(): Promise<SessionCheck> {
   try {
-    const response = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    const response = await link.fetch('/api/session', { signal: AbortSignal.timeout(20_000) });
     if (response.ok) {
       return 'paired';
     }
     return response.status === 401 ? 'unpaired' : 'unreachable';
-  } catch {
-    return 'unreachable';
+  } catch (error) {
+    return error instanceof LinkError && error.problem === 'unpaired' ? 'unpaired' : 'unreachable';
   }
 }
 
@@ -50,23 +51,27 @@ export async function selectSession(id: string | null): Promise<void> {
 }
 
 export async function listWindows(): Promise<WindowInfo[]> {
-  const response = await fetch('/api/remote/windows', { cache: 'no-store' });
+  const response = await link.fetch('/api/remote/windows');
   return response.ok ? ((await response.json()) as WindowInfo[]) : [];
 }
 
-export function socketUrl(path: string): string {
-  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${scheme}://${location.host}${path}`;
+/** A WebSocket of the PC, through the connection to it. */
+export function openSocket(path: string): TunnelSocket {
+  return new TunnelSocket(link, path);
+}
+
+/** Something of the PC as a local address, for an image. Null if it is not available. */
+export async function loadBlob(path: string): Promise<Blob | null> {
+  try {
+    const response = await link.fetch(path);
+    return response.ok ? await response.blob() : null;
+  } catch {
+    return null;
+  }
 }
 
 function post(path: string, body: unknown): Promise<Response> {
-  return fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    // Orders can be sent from the lock screen, when the page may be about to be suspended.
-    keepalive: true,
-  });
+  return link.fetch(path, { method: 'POST', body: JSON.stringify(body) });
 }
 
 /** Something to recognize the phone by in the list of paired devices. */

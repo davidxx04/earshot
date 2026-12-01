@@ -3,8 +3,10 @@ using Earshot.Core.Config;
 using Earshot.Core.Media;
 using Earshot.Core.Playback;
 using Earshot.Core.Setup;
+using Earshot.Core.Tunnel;
 using Earshot.Host.Audio;
 using Earshot.Host.Media;
+using Earshot.Host.Peers;
 using Earshot.Host.Power;
 using Earshot.Host.Remote;
 using Earshot.Host.Setup;
@@ -89,6 +91,12 @@ public sealed class HostApp : IAsyncDisposable
         Setup = new SetupRunner(SetupSteps.Create(new SetupContext(Config, Paths, Ffmpeg, Tailscale, Output, System, () => PublicPort, options.Safe)));
         _public = new PublicServer(this, options.PublicPort ?? ports.Public);
         _admin = new AdminServer(this, options.AdminPort ?? ports.Admin);
+        // In safe mode, only with an explicit server: the tests start their own.
+        var signal = options.SignalUrl ?? (options.Safe ? null : Config.Read(c => c.Network.SignalUrl) ?? PeerGateway.DefaultServer);
+        if (Uri.TryCreate(signal, UriKind.Absolute, out var server))
+        {
+            Peers = new PeerGateway(server, HostIdentity.LoadOrCreate(Paths.PeerKey), () => PublicPort, Loggers);
+        }
         _refresh = new Timer(_ => _ = RefreshAsync());
     }
 
@@ -113,6 +121,9 @@ public sealed class HostApp : IAsyncDisposable
     public Tailscale Tailscale { get; }
     public ConnectionWatch Connections { get; } = new();
     public SetupRunner Setup { get; }
+
+    /// <summary>How phones connect without a VPN. Null when there is no introduction server (safe mode without one).</summary>
+    public PeerGateway? Peers { get; }
 
     public int PublicPort => _public.Port;
     public int AdminPort => _admin.Port;
@@ -141,6 +152,7 @@ public sealed class HostApp : IAsyncDisposable
         }
         await _public.StartAsync();
         await _admin.StartAsync();
+        Peers?.Start();
         _refresh.Change(TimeSpan.Zero, RefreshInterval);
         Loggers.CreateLogger<HostApp>().LogInformation(
             "Earshot {Version} started. Public port {Public}, admin port {Admin}", typeof(HostApp).Assembly.GetName().Version, PublicPort, AdminPort);
@@ -155,6 +167,10 @@ public sealed class HostApp : IAsyncDisposable
         // Every piece is closed even if another one fails: the PC must never be left on the silent cable.
         await CloseAsync(_refresh.DisposeAsync);
         await CloseAsync(RemoteView.Dispose);
+        if (Peers is not null)
+        {
+            await CloseAsync(Peers.DisposeAsync);
+        }
         await CloseAsync(_public.DisposeAsync);
         await CloseAsync(_admin.DisposeAsync);
         await CloseAsync(Playback.DisposeAsync);

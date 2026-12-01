@@ -2,6 +2,8 @@ import { checkSession, command, pair, selectSession, type PairResult } from '../
 import { makePalette, type Palette } from '../lib/color';
 import { isMetered, isQualitySetting, resolveQuality, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
 import { currentPosition } from '../lib/time';
+import { loadHost, parsePairLink, saveHost } from '../lib/tunnel/hostInfo';
+import { link, type LinkKind } from '../lib/tunnel/link';
 import type { MediaSnapshot, PhoneState } from '../lib/types';
 import { AudioEngine, type EngineStatus } from './audioEngine';
 import { loadCover, type Cover } from './cover';
@@ -45,6 +47,8 @@ class EarshotApp {
   pictureSetting = $state<QualitySetting>(readSetting(PICTURE_KEY));
   metered = $state(isMetered(network()?.type, network()?.saveData));
   remoteOpen = $state(false);
+  /** Direct or through a relay, as the connection to the PC says. */
+  linkKind = $state<LinkKind>('unknown');
   /** Advances while playing, so the progress bar moves. */
   now = $state(Date.now());
 
@@ -70,7 +74,7 @@ class EarshotApp {
 
   readonly media = $derived<MediaSnapshot | null>(this.state && this.state.media.source !== 'none' ? this.state.media : null);
   readonly listening = $derived(this.engineStatus !== 'idle');
-  readonly relayed = $derived(this.state?.connection === 'relayed');
+  readonly relayed = $derived(this.linkKind === 'relay');
   /** The connection is not for lossless audio. */
   readonly limited = $derived(this.metered || this.relayed);
   readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.limited));
@@ -115,13 +119,21 @@ class EarshotApp {
     network()?.addEventListener('change', () => this.onNetworkChange());
     addEventListener('online', () => this.engine.reconnect());
     addEventListener('popstate', () => (this.remoteOpen = false));
+    link.onChange(() => (this.linkKind = link.kind));
 
     if (location.pathname === '/pair') {
-      const token = location.hash.slice(1);
+      const secret = parsePairLink(location.hash);
       history.replaceState(null, '', '/');
-      if (token && (await pair({ token })) === 'ok') {
-        this.enter();
-        return;
+      if (secret) {
+        // The QR says which PC this is. Another PC than before means starting again with it.
+        if (loadHost()?.key !== secret.key) {
+          saveHost({ key: secret.key });
+          link.reset();
+        }
+        if ((await pair({ token: secret.token })) === 'ok') {
+          this.enter();
+          return;
+        }
       }
     }
     await this.retry();

@@ -21,4 +21,7 @@ public sealed class AppPaths
 
     /// <summary>Secret that protects the settings panel. Only this Windows user can read the folder.</summary>
     public string AdminToken => Path.Combine(Data, "admin-token");
+
+    /// <summary>Private key of this PC for the phones (<c>HostIdentity</c>). Same folder, same protection.</summary>
+    public string PeerKey => Path.Combine(Data, "peer-key.pem");
 }

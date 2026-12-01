@@ -23,6 +23,8 @@ public sealed record HostOptions
                                 bridge unless --bridge-port is given
           --remote-only <name>  The remote view only sees the windows of this process. In safe mode it sees
                                 none without this option
+          --signal-url <url>    Where the phone app and its introduction server live. Empty disables WebRTC.
+                                In safe mode there is none unless given
           --no-tray             Do not show the tray icon
           --no-browser          Do not open the settings panel on the first start
         """;
@@ -36,6 +38,7 @@ public sealed record HostOptions
     public bool FakeMedia { get; init; }
     public bool Safe { get; init; }
     public string? RemoteOnly { get; init; }
+    public string? SignalUrl { get; init; }
     public bool NoTray { get; init; }
     public bool NoBrowser { get; init; }
     public bool DryRun { get; init; }
@@ -62,6 +65,7 @@ public sealed record HostOptions
                 "--media" => options with { FakeMedia = Next() == "fake" },
                 "--remote-only" => options with { RemoteOnly = Next() },
                 "--safe" => options with { Safe = true },
+                "--signal-url" => options with { SignalUrl = Next() },
                 "--no-tray" => options with { NoTray = true },
                 "--no-browser" => options with { NoBrowser = true },
                 "--dry-run" => options with { DryRun = true },

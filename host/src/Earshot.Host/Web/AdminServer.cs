@@ -156,6 +156,9 @@ public sealed class AdminServer : IAsyncDisposable
                 tailscale.Account,
                 phones = tailscale.Peers.Where(p => p.IsPhone).Select(p => new { p.Name, p.Online }),
             },
+            peers = _host.Peers is { } peers
+                ? new { online = peers.Online, connected = peers.Connected, server = peers.Server.GetLeftPart(UriPartial.Authority) }
+                : null,
             devices = _host.Devices.List().Count,
             startWithWindows = _host.System.Startup.IsEnabled,
             restartPending = _host.RestartPending,
@@ -195,10 +198,15 @@ public sealed class AdminServer : IAsyncDisposable
     /// <summary>The QR of the link a phone has to open.</summary>
     private async Task<IResult> CreateLinkAsync()
     {
+        var (token, expires) = _host.Pairing.CreateLink();
+        if (_host.Peers is { } peers)
+        {
+            var link = peers.PairingLink(token);
+            return Results.Json(new { url = link, svg = Qr(link), expires, remote = true });
+        }
         var status = await _host.Tailscale.ReadStatusAsync();
         var route = status.SignedIn ? await _host.Tailscale.FindRouteAsync(_host.PublicPort) : null;
         var baseUrl = route is { } port ? _host.Tailscale.PublicUrl(port) : null;
-        var (token, expires) = _host.Pairing.CreateLink();
         // Without a route, the link only works on this PC, which is still useful to try the app.
         var url = $"{baseUrl ?? $"http://localhost:{_host.PublicPort}"}/pair#{token}";
         return Results.Json(new { url, svg = Qr(url), expires, remote = baseUrl is not null });

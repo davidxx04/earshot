@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { listWindows } from '../../lib/api';
+  import { hostImage } from '../hostImage';
   import { GestureRecognizer, type GestureEvent, type Point } from '../../lib/gestures';
   import Icon from '../../lib/Icon.svelte';
   import { t, type TextKey } from '../../lib/i18n';
@@ -271,7 +272,7 @@
       <h2>{t('chooseWindow')}</h2>
       {#each windows as window (window.id)}
         <button class="window" onclick={() => open(window.id)}>
-          <img src="/api/remote/icon/{window.id}" alt="" onerror={(event) => ((event.currentTarget as HTMLElement).style.visibility = 'hidden')} />
+          <img use:hostImage={`/api/remote/icon/${window.id}`} alt="" />
           <span><strong>{window.processName}</strong><small>{window.title}</small></span>
         </button>
       {:else}

@@ -67,7 +67,7 @@
         <dt>{t('buffer')}</dt>
         <dd data-testid="buffer">{app.listening ? `${app.bufferSeconds.toFixed(1)} s` : '–'}</dd>
       </div>
-      {#if app.state && app.state.connection !== 'unknown'}
+      {#if app.linkKind !== 'unknown'}
         <div class="wide">
           <dt>{t('connection')}</dt>
           <dd data-testid="connection">{app.relayed ? t('connectionRelayed') : t('connectionDirect')}</dd>

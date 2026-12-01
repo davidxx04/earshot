@@ -11,6 +11,9 @@ public interface IAudioOutputSwitcher
     /// <summary>Id of the virtual cable, or null if it is not installed.</summary>
     string? CableId { get; }
 
+    /// <summary>Id of "CABLE In 16ch", a second entry of the same cable for programs with many channels, while it is enabled.</summary>
+    string? ExtraCableId { get; }
+
     /// <summary>Default devices right now, or null if they cannot be read.</summary>
     SavedOutput? GetDefaults();
 
@@ -36,6 +39,15 @@ public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : I
         {
             using var devices = new MMDeviceEnumerator();
             return Outputs(devices).FirstOrDefault(IsCable)?.ID;
+        }
+    }
+
+    public string? ExtraCableId
+    {
+        get
+        {
+            using var devices = new MMDeviceEnumerator();
+            return Outputs(devices).FirstOrDefault(d => d.FriendlyName.StartsWith("CABLE In 16", StringComparison.OrdinalIgnoreCase))?.ID;
         }
     }
 
@@ -134,6 +146,8 @@ public sealed class FakeAudioOutputSwitcher : IAudioOutputSwitcher
     public Exception? Failure { get; set; }
 
     public string? CableId => HasCable ? Cable : null;
+
+    public string? ExtraCableId { get; set; }
 
     public bool IsCableDefault => Output.Multimedia == Cable;
 

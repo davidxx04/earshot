@@ -178,6 +178,32 @@ public sealed class InstallTests : IDisposable
         _ = WindowsSession.IsRestartPending();
     }
 
+    [Fact]
+    public async Task With_only_one_cable_there_is_nothing_to_do()
+    {
+        var step = new ExtraCableStep(_setup);
+        Assert.Equal(SetupState.Done, (await step.CheckAsync(CancellationToken.None)).State);
+    }
+
+    [Fact]
+    public async Task The_cable_of_16_channels_is_disabled_as_administrator()
+    {
+        const string id = "{0.0.0.00000000}.{0bbb5593-5603-4fec-8321-97e53ef58dcf}";
+        _output.ExtraCableId = id;
+        _commands.Answer = command =>
+        {
+            _output.ExtraCableId = null; // what Windows does
+            return new CommandResult(0, "");
+        };
+        var step = new ExtraCableStep(_setup) { DeviceWait = TimeSpan.Zero };
+        Assert.Equal(SetupState.Missing, (await step.CheckAsync(CancellationToken.None)).State);
+
+        var outcome = await step.RunAsync((_, _) => { }, CancellationToken.None);
+
+        Assert.Equal(SetupState.Done, outcome.State);
+        Assert.Equal([$@"elevated pnputil /disable-device SWD\MMDEVAPI\{id}"], _commands.Commands);
+    }
+
     private Task<SetupOutcome> InstallCableAsync() =>
         new AudioCableStep(_setup) { DeviceWait = TimeSpan.Zero }.InstallAsync(@"C:\nowhere\VBCABLE_Setup_x64.exe", _ => { }, CancellationToken.None);
 

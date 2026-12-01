@@ -3,7 +3,6 @@
   import { t } from '../../lib/i18n';
   import { app } from '../store.svelte';
   import Ear from './Ear.svelte';
-  import InstallCard from './InstallCard.svelte';
   import Progress from './Progress.svelte';
   import Status from './Status.svelte';
   import StreamSheet from './StreamSheet.svelte';
@@ -45,8 +44,6 @@
   </header>
 
   <section>
-    <InstallCard />
-
     {#if notice}
       <p class="notice" role="status">{notice}</p>
     {/if}

@@ -39,8 +39,10 @@ const en = {
   restartPending: 'Windows is waiting to restart on the PC. After a restart, Earshot only works when somebody signs in.',
 
   install: 'Install',
-  installText: 'Have Earshot with the rest of your apps',
-  installMenu: 'To have Earshot with the rest of your apps: menu ⋮ → Add to home screen',
+  installTitle: 'Install Earshot',
+  installWhy: 'Earshot is used as an app: it opens from your home screen like the rest, full screen.',
+  installMenu: 'In the menu ⋮ of the browser, choose "Install app" or "Add to home screen". If you already have it, "Open app".',
+  installDone: 'Installed. Open Earshot from your home screen.',
 
   statusIdle: 'Not listening',
   statusConnecting: 'Connecting',
@@ -129,8 +131,10 @@ const es: Record<TextKey, string> = {
   restartPending: 'Windows tiene pendiente reiniciar en el PC. Tras un reinicio, Earshot no funciona hasta que alguien inicia sesión.',
 
   install: 'Instalar',
-  installText: 'Ten Earshot con el resto de tus apps',
-  installMenu: 'Para tener Earshot con el resto de tus apps: menú ⋮ → Añadir a pantalla de inicio',
+  installTitle: 'Instala Earshot',
+  installWhy: 'Earshot se usa como app: se abre desde la pantalla de inicio como las demás, a pantalla completa.',
+  installMenu: 'En el menú ⋮ del navegador, elige «Instalar aplicación» o «Añadir a pantalla de inicio». Si ya la tienes, «Abrir aplicación».',
+  installDone: 'Instalada. Abre Earshot desde tu pantalla de inicio.',
 
   statusIdle: 'Sin escuchar',
   statusConnecting: 'Conectando',

@@ -28,35 +28,41 @@ async function changeState(page: Page, changes: object) {
 }
 
 test.describe('installing the app', () => {
-  test('there is a button as soon as the browser allows it', async ({ page, host }) => {
-    await host.open(page);
-    await expect(page.getByTestId('install-card')).toHaveAttribute('data-offer', 'menu');
+  // The tests use the app in the browser, as automation. Here the page has to believe it is a person on a phone.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+  });
+
+  test('on a phone the browser only installs the app', async ({ page, host }) => {
+    const link = await host.admin<{ url: string }>('POST', '/pairing/link');
+    await page.goto(link.url);
+    await expect(page.getByTestId('install-screen')).toHaveAttribute('data-step', 'menu');
+    await expect(page.getByTestId('install-menu')).toContainText('Install app');
+    await expect(page.getByTestId('listen')).toHaveCount(0);
+
     await becomeInstallable(page);
     await page.getByTestId('install').click();
     await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
-
     await page.evaluate(() => dispatchEvent(new Event('appinstalled')));
-    await expect(page.getByTestId('install-card')).toHaveCount(0);
+    await expect(page.getByTestId('install-screen')).toHaveAttribute('data-step', 'installed');
   });
 
-  test('closing the offer is remembered', async ({ page, host }) => {
-    await host.open(page);
-    await page.getByTestId('install-close').click();
-    await expect(page.getByTestId('install-card')).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByTestId('title')).toHaveText('Night Train Home');
-    await becomeInstallable(page);
-    await expect(page.getByTestId('install-card')).toHaveCount(0);
+  test('the link of the QR pairs the phone before installing, so the app opens ready', async ({ page, host }) => {
+    const paired = async () => (await host.admin<unknown[]>('GET', '/devices')).length;
+    const before = await paired();
+    const link = await host.admin<{ url: string }>('POST', '/pairing/link');
+    await page.goto(link.url);
+    await expect(page.getByTestId('install-screen')).toBeVisible();
+    await expect.poll(paired).toBe(before + 1);
   });
 
   test('everything fits on a small phone', async ({ browser, host }) => {
     const context = await browser.newContext({ ...phone, viewport: { width: 360, height: 640 } });
     const page = await context.newPage();
-    await host.open(page);
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await page.goto(host.url);
     await becomeInstallable(page);
-    for (const id of ['install', 'title', 'listen', 'remote']) {
-      await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
-    }
+    await expect(page.getByTestId('install')).toBeInViewport({ ratio: 1 });
     await context.close();
   });
 });

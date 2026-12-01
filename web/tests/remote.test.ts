@@ -6,51 +6,45 @@ import { MAX_ZOOM, Viewport } from '../src/lib/viewport';
 const types = (events: GestureEvent[]) => events.map((e) => e.type);
 
 describe('one finger', () => {
-  it('a tap waits in case a second one comes', () => {
+  it('a tap is a click as soon as the finger is lifted', () => {
     const g = new GestureRecognizer();
     expect(g.down(1, 100, 50, 0)).toEqual([]);
-    expect(g.up(1, 80)).toEqual([]);
-    expect(g.isWaiting).toBe(true);
-    expect(g.tick(80 + DOUBLE_TAP_MS - 1)).toEqual([]);
-    expect(g.tick(80 + DOUBLE_TAP_MS)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
+    expect(g.up(1, 80)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
     expect(g.isWaiting).toBe(false);
-  });
-
-  it('two taps are a double tap, and not a tap as well', () => {
-    const g = new GestureRecognizer();
-    g.down(1, 100, 50, 0);
-    g.up(1, 60);
-    g.down(1, 104, 53, 180);
-    expect(g.up(1, 240)).toEqual([{ type: 'doubleTap', at: { x: 100, y: 50 } }]);
     expect(g.tick(2000)).toEqual([]);
   });
 
-  it('two slow taps are two taps', () => {
+  it('the second tap of a double tap clicks on the same point as the first', () => {
+    const g = new GestureRecognizer();
+    g.down(1, 100, 50, 0);
+    expect(g.up(1, 60)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
+    g.down(1, 104, 53, 180);
+    expect(g.up(1, 240)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
+  });
+
+  it('two slow taps click where each one was', () => {
     const g = new GestureRecognizer();
     g.down(1, 100, 50, 0);
     g.up(1, 60);
-    expect(types(g.down(1, 100, 50, 400))).toEqual(['tap']);
-    g.up(1, 460);
-    expect(types(g.tick(1000))).toEqual(['tap']);
+    g.down(1, 110, 50, 400);
+    expect(g.up(1, 60 + DOUBLE_TAP_MS + 1)).toEqual([{ type: 'tap', at: { x: 110, y: 50 } }]);
   });
 
   it('two quick taps far from each other are two taps', () => {
     const g = new GestureRecognizer();
     g.down(1, 100, 50, 0);
-    g.up(1, 50);
+    expect(g.up(1, 50)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
     g.down(1, 300, 50, 100);
-    expect(g.up(1, 150)).toEqual([{ type: 'tap', at: { x: 100, y: 50 } }]);
-    expect(g.tick(600)).toEqual([{ type: 'tap', at: { x: 300, y: 50 } }]);
+    expect(g.up(1, 150)).toEqual([{ type: 'tap', at: { x: 300, y: 50 } }]);
   });
 
-  it('three taps are a double tap and a tap', () => {
+  it('a third quick tap starts a new pair', () => {
     const g = new GestureRecognizer();
     const events: GestureEvent[] = [];
-    for (const time of [0, 120, 240]) {
-      events.push(...g.down(1, 100, 50, time), ...g.up(1, time + 40));
+    for (const [x, time] of [[100, 0], [102, 120], [104, 240]] as const) {
+      events.push(...g.down(1, x, 50, time), ...g.up(1, time + 40));
     }
-    events.push(...g.tick(1000));
-    expect(types(events)).toEqual(['doubleTap', 'tap']);
+    expect(events.map((e) => (e as { at: { x: number } }).at.x)).toEqual([100, 100, 104]);
   });
 
   it('holding is a long press, only once, and lifting adds nothing', () => {
@@ -67,8 +61,7 @@ describe('one finger', () => {
     const g = new GestureRecognizer();
     g.down(1, 100, 100, 0);
     expect(g.move(1, 105, 103, 30)).toEqual([]);
-    g.up(1, 60);
-    expect(g.tick(400)).toEqual([{ type: 'tap', at: { x: 100, y: 100 } }]);
+    expect(g.up(1, 60)).toEqual([{ type: 'tap', at: { x: 100, y: 100 } }]);
   });
 
   it('dragging scrolls from where it started, and is not a tap', () => {
@@ -92,9 +85,9 @@ describe('one finger', () => {
   it('a tap followed by a drag is both things', () => {
     const g = new GestureRecognizer();
     g.down(1, 100, 100, 0);
-    g.up(1, 50);
+    expect(types(g.up(1, 50))).toEqual(['tap']);
     g.down(1, 100, 100, 150);
-    expect(types(g.move(1, 100, 140, 180))).toEqual(['tap', 'scroll']);
+    expect(types(g.move(1, 100, 140, 180))).toEqual(['scroll']);
   });
 
   it('a cancelled touch does nothing', () => {
@@ -153,8 +146,7 @@ describe('two fingers', () => {
     g.up(1, 20);
     g.up(2, 30);
     g.down(3, 70, 70, 100);
-    g.up(3, 130);
-    expect(g.tick(1000)).toEqual([{ type: 'tap', at: { x: 70, y: 70 } }]);
+    expect(g.up(3, 130)).toEqual([{ type: 'tap', at: { x: 70, y: 70 } }]);
   });
 });
 

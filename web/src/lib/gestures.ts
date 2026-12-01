@@ -4,10 +4,13 @@
  *
  * Two fingers move the view (pinch and pan). One finger uses the window:
  * tap = click, double tap = double click, long press = right click, drag = scroll.
+ *
+ * A tap is a click as soon as the finger is lifted, without waiting to see if a second one comes. A second tap close in time
+ * and place clicks again on the same point as the first, which Windows takes as a double click, like with a mouse.
  */
 
-/** How long a tap waits, in case a second one makes it a double tap. */
-export const DOUBLE_TAP_MS = 250;
+/** Longest time between the two taps of a double tap. */
+export const DOUBLE_TAP_MS = 300;
 export const LONG_PRESS_MS = 500;
 
 /** Pixels a finger can move and still be a tap. */
@@ -23,7 +26,6 @@ export interface Point {
 
 export type GestureEvent =
   | { type: 'tap'; at: Point }
-  | { type: 'doubleTap'; at: Point }
   | { type: 'longPress'; at: Point }
   | { type: 'scroll'; at: Point; dx: number; dy: number }
   | { type: 'pinch'; center: Point; scale: number; dx: number; dy: number };
@@ -39,7 +41,7 @@ export class GestureRecognizer {
   private fingers = new Map<number, Finger>();
   private mode: Mode = 'idle';
   private pressedAt = 0;
-  private pendingTap: { at: Point; time: number } | null = null;
+  private lastTap: { at: Point; time: number } | null = null;
 
   down(id: number, x: number, y: number, time: number): GestureEvent[] {
     const events = this.tick(time);
@@ -76,8 +78,6 @@ export class GestureRecognizer {
     }
     if (this.mode === 'pressing' && Math.hypot(x - finger.startX, y - finger.startY) > MOVE_TOLERANCE) {
       this.mode = 'scrolling';
-      // A tap that was waiting for its second half is not going to get it.
-      events.push(...this.flushTap());
     }
     if (this.mode === 'scrolling') {
       events.push({ type: 'scroll', at: { x: finger.startX, y: finger.startY }, dx: x - finger.x, dy: y - finger.y });
@@ -109,18 +109,14 @@ export class GestureRecognizer {
   cancel(): void {
     this.fingers.clear();
     this.mode = 'idle';
-    this.pendingTap = null;
+    this.lastTap = null;
   }
 
   /** Call it at least every few tens of milliseconds while there is activity, so time-based gestures fire. */
   tick(time: number): GestureEvent[] {
     const events: GestureEvent[] = [];
-    if (this.pendingTap && time - this.pendingTap.time >= DOUBLE_TAP_MS) {
-      events.push(...this.flushTap());
-    }
     if (this.mode === 'pressing' && time - this.pressedAt >= LONG_PRESS_MS) {
       const finger = [...this.fingers.values()][0]!;
-      events.push(...this.flushTap());
       events.push({ type: 'longPress', at: { x: finger.startX, y: finger.startY } });
       this.mode = 'done';
     }
@@ -129,26 +125,17 @@ export class GestureRecognizer {
 
   /** True if something is waiting for time to pass. */
   get isWaiting(): boolean {
-    return this.pendingTap !== null || this.mode === 'pressing';
+    return this.mode === 'pressing';
   }
 
   private finishTap(at: Point, time: number): GestureEvent[] {
-    const first = this.pendingTap;
-    if (first && Math.hypot(at.x - first.at.x, at.y - first.at.y) <= DOUBLE_TAP_DISTANCE) {
-      this.pendingTap = null;
-      return [{ type: 'doubleTap', at: first.at }];
+    const first = this.lastTap;
+    if (first && time - first.time <= DOUBLE_TAP_MS && Math.hypot(at.x - first.at.x, at.y - first.at.y) <= DOUBLE_TAP_DISTANCE) {
+      // The second half of a double tap. A third tap starts again.
+      this.lastTap = null;
+      return [{ type: 'tap', at: first.at }];
     }
-    const events = this.flushTap();
-    this.pendingTap = { at, time };
-    return events;
-  }
-
-  private flushTap(): GestureEvent[] {
-    if (!this.pendingTap) {
-      return [];
-    }
-    const at = this.pendingTap.at;
-    this.pendingTap = null;
+    this.lastTap = { at, time };
     return [{ type: 'tap', at }];
   }
 

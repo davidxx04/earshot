@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Backoff } from '../src/lib/backoff';
-import { jumpToLive, liveWhilePaused, StallDetector } from '../src/lib/liveBuffer';
+import { DelayTarget, jumpToLive, StallDetector, towardsLive } from '../src/lib/liveBuffer';
 import { isMetered, isQualitySetting, QUALITIES, resolveQuality, resolveVideoQuality } from '../src/lib/quality';
 import { SilenceWatch } from '../src/lib/silence';
 import { Throughput } from '../src/lib/throughput';
@@ -32,14 +32,26 @@ describe('jumpToLive', () => {
   });
 });
 
-describe('liveWhilePaused', () => {
-  it('stays at the target from live, so playing again has the least delay', () => {
-    expect(liveWhilePaused(10, 14, 1)).toBe(13);
+describe('towardsLive', () => {
+  it('goes to the target from live, so playing again or a command has the least delay', () => {
+    expect(towardsLive(10, 14, 1)).toBe(13);
   });
 
   it('does not move for little, nor backwards', () => {
-    expect(liveWhilePaused(10, 11.2, 1)).toBeNull();
-    expect(liveWhilePaused(10, 10.5, 1)).toBeNull();
+    expect(towardsLive(10, 11.2, 1)).toBeNull();
+    expect(towardsLive(10, 10.5, 1)).toBeNull();
+  });
+});
+
+describe('DelayTarget', () => {
+  it('starts small, and each stall raises it up to the safe value', () => {
+    const delay = new DelayTarget(0.5, 1);
+    expect(delay.value).toBe(0.5);
+    delay.onStall();
+    expect(delay.value).toBe(0.75);
+    delay.onStall();
+    delay.onStall();
+    expect(delay.value).toBe(1);
   });
 });
 
@@ -127,10 +139,10 @@ describe('quality', () => {
     expect(isQualitySetting(null)).toBe(false);
   });
 
-  it('Opus keeps one second and FLAC one and a half, which is also the delay', () => {
-    expect(QUALITIES.high.target).toBe(1);
-    expect(QUALITIES.saver.target).toBe(1);
-    expect(QUALITIES.max.target).toBe(1.5);
+  it('Opus starts with half a second and FLAC with 0.8, and a network that stalls gets up to one and one and a half', () => {
+    expect([QUALITIES.high.fastTarget, QUALITIES.high.target]).toEqual([0.5, 1]);
+    expect([QUALITIES.saver.fastTarget, QUALITIES.saver.target]).toEqual([0.5, 1]);
+    expect([QUALITIES.max.fastTarget, QUALITIES.max.target]).toEqual([0.8, 1.5]);
   });
 
   it('the picture is High on wifi and Saver on mobile data, and Maximum only when chosen', () => {

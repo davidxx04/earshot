@@ -170,6 +170,7 @@
       } else {
         socket?.send({ type: event.type, ...at });
         showRipple(event.at, event.type);
+        app.catchUp();
       }
     }
     keepTicking();
@@ -379,10 +380,6 @@
 
   .ripple.longPress {
     border-style: dashed;
-  }
-
-  .ripple.doubleTap {
-    border-width: 7px;
   }
 
   @keyframes ripple {

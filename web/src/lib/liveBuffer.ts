@@ -19,12 +19,38 @@ export function jumpToLive(currentTime: number, bufferedEnd: number, target: num
 }
 
 /**
- * While paused nothing is heard, so the position stays at the target from live: playing again starts with the least delay possible,
- * and the buffer does not grow. Null if it is already there.
+ * The position at the target from live, if playback is further behind. Used while paused, so playing again starts with the least
+ * delay and the buffer does not grow, and after a command, so its effect is heard sooner. Null if it is already there.
  */
-export function liveWhilePaused(currentTime: number, bufferedEnd: number, target: number): number | null {
+export function towardsLive(currentTime: number, bufferedEnd: number, target: number): number | null {
   const live = bufferedEnd - target;
   return live - currentTime > MIN_MOVE_SECONDS ? live : null;
+}
+
+/** Seconds that each stall adds to the target. */
+export const STALL_STEP_SECONDS = 0.25;
+
+/**
+ * The delay the phone aims for. It starts small, and each stall raises it a little, up to the safe value of the quality: a good
+ * network gets little delay, and a bad one stops stalling.
+ */
+export class DelayTarget {
+  private seconds: number;
+
+  constructor(
+    low: number,
+    private readonly high: number,
+  ) {
+    this.seconds = low;
+  }
+
+  get value(): number {
+    return this.seconds;
+  }
+
+  onStall(): void {
+    this.seconds = Math.min(this.high, this.seconds + STALL_STEP_SECONDS);
+  }
 }
 
 /** Notices when currentTime stops advancing. */

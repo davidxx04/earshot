@@ -3,7 +3,9 @@ export type QualitySetting = 'auto' | QualityName;
 
 export interface Quality {
   mime: string;
-  /** Seconds of audio to keep buffered. */
+  /** Seconds of audio buffered at first, which is also the delay. Each stall raises it, up to `target`. */
+  fastTarget: number;
+  /** Seconds of audio buffered on a network that stalls. */
   target: number;
   megabytesPerHour: number;
   codec: string;
@@ -11,9 +13,9 @@ export interface Quality {
 
 /** The target is also the delay: what is buffered is what has not been heard yet. FLAC needs more data for the same time. */
 export const QUALITIES: Record<QualityName, Quality> = {
-  max: { mime: 'audio/mp4; codecs="flac"', target: 1.5, megabytesPerHour: 380, codec: 'FLAC' },
-  high: { mime: 'audio/mp4; codecs="opus"', target: 1, megabytesPerHour: 85, codec: 'Opus 192' },
-  saver: { mime: 'audio/mp4; codecs="opus"', target: 1, megabytesPerHour: 45, codec: 'Opus 96' },
+  max: { mime: 'audio/mp4; codecs="flac"', fastTarget: 0.8, target: 1.5, megabytesPerHour: 380, codec: 'FLAC' },
+  high: { mime: 'audio/mp4; codecs="opus"', fastTarget: 0.5, target: 1, megabytesPerHour: 85, codec: 'Opus 192' },
+  saver: { mime: 'audio/mp4; codecs="opus"', fastTarget: 0.5, target: 1, megabytesPerHour: 45, codec: 'Opus 96' },
 };
 
 export const QUALITY_SETTINGS: QualitySetting[] = ['auto', 'max', 'high', 'saver'];

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { installer } from './installer.svelte';
   import { app } from './store.svelte';
+  import InstallScreen from './components/InstallScreen.svelte';
   import Offline from './components/Offline.svelte';
   import Pairing from './components/Pairing.svelte';
   import Player from './components/Player.svelte';
@@ -24,7 +26,9 @@
   style:--accent={app.palette.accent}
   style:--on-accent={app.palette.onAccent}
 >
-  {#if app.screen === 'player'}
+  {#if installer.step !== 'app'}
+    <InstallScreen />
+  {:else if app.screen === 'player'}
     <Player />
     {#if app.remoteOpen}
       <RemoteView />

@@ -409,3 +409,31 @@ public class RemoteMessageTests
     public void Rejects_texts_that_are_too_long() =>
         Assert.Null(RemoteMessage.Parse($$"""{"type":"text","text":"{{new string('x', RemoteMessage.MaxTextLength + 1)}}"}"""));
 }
+
+public class H264SpsTests
+{
+    // Real SPS, 1600x900, from the encoders that the host uses.
+    private const string Nvenc = "674d402895b01901cfe7c05a808080a000007d00001d4c1c000007a12000005f5e11779705";
+    private const string Software = "674d4028da01901cfe7c05a808080a000003000200000300791e306540";
+    private const string Windows = "6742c02895a01901cfe784000003000400000300f03682211a80";
+
+    [Fact]
+    public void Promises_that_pictures_are_not_reordered() => Assert.Equal(
+        Nvenc[..^2] + "07682211b8", // bitstream_restriction: max_num_reorder_frames 0, max_dec_frame_buffering 2
+        Convert.ToHexStringLower(H264Sps.WithoutReordering(Convert.FromHexString(Nvenc))));
+
+    [Fact]
+    public void Patching_twice_changes_nothing()
+    {
+        var once = H264Sps.WithoutReordering(Convert.FromHexString(Nvenc));
+        Assert.Equal(once, H264Sps.WithoutReordering(once));
+    }
+
+    [Theory]
+    [InlineData(Software)] // they already say so
+    [InlineData(Windows)]
+    [InlineData("674d4020")] // too short to read
+    [InlineData("68ee3c80")] // not an SPS
+    public void Leaves_alone_what_it_does_not_need_to_change(string unit) =>
+        Assert.Equal(unit, Convert.ToHexStringLower(H264Sps.WithoutReordering(Convert.FromHexString(unit))));
+}

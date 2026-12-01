@@ -292,3 +292,30 @@ and the kbps are in the sheet that opens when it is tapped. The picture uses the
 The cable installs *CABLE Input* and *CABLE In 16ch*, two entries of the same cable: the second one is for programs that want 16 channels.
 They sound the same. Earshot uses *CABLE Input* and only captures two channels. Nothing is hidden: that would mean disabling a device of
 Windows.
+
+## M11. Less delay in what you do, and only the app (on trial)
+
+### Taps and the picture
+- **A tap clicks as soon as the finger is lifted.** It used to wait 250 ms in case a second tap came. A quick second tap now
+  clicks again on the point of the first one, which Windows takes as a double click, like with a mouse.
+- **The SPS says that pictures are never reordered** (`H264Sps`, `bitstream_restriction` with `max_num_reorder_frames = 0`).
+  NVENC does not write it, and without it many phone decoders keep several pictures before showing one, so the result of a
+  tap waited for later pictures to push it out. Game streaming rewrites the SPS for the same reason.
+- The copies of the last picture go out 50 ms after a change instead of 120 ms, for the decoders that still keep pictures.
+- Measured on the PC itself, from a change of the window to the canvas: about 40–65 ms. The rest of the delay seen on the phone
+  is the network and its decoder.
+
+### Commands are heard sooner
+- **The audio buffer starts small** (0.5 s in Opus, 0.8 s in FLAC) and each stall raises it by 0.25 s, up to the old 1 s and
+  1.5 s. A good network gets little delay, and a bad one stops stalling.
+- **After a command** (next, previous, seek, volume, play, or a tap in the remote view) the phone skips what is buffered beyond
+  the target: it was from before the command.
+
+### Only the app
+On a phone, the page in the browser only installs the app; the player is used from the home screen. One way of using it,
+nothing to choose. The QR link pairs the phone before installing, so the app opens ready. Computers (while developing) and
+automated tests still see everything.
+
+### Only one cable
+The setup disables *CABLE In 16ch* (`pnputil /disable-device`, as administrator: one more Windows prompt), so only one cable
+appears in the outputs of Windows. It can be enabled again from the sound settings.

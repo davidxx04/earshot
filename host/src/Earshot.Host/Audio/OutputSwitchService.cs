@@ -29,6 +29,23 @@ public sealed class OutputSwitchService(IAudioOutputSwitcher switcher, ConfigSto
         }
     }
 
+    /// <summary>Id of "CABLE In 16ch" while it is enabled, or null.</summary>
+    public string? ExtraCableId
+    {
+        get
+        {
+            try
+            {
+                return switcher.ExtraCableId;
+            }
+            catch (Exception e)
+            {
+                logger.LogInformation("Audio devices not available: {Message}", e.Message);
+                return null;
+            }
+        }
+    }
+
     public void Switch() => Try("switched", () =>
     {
         if (switcher.CableId is not { } cable || switcher.GetDefaults() is not { } previous || previous.Multimedia == cable)

@@ -103,7 +103,7 @@ public sealed class FlvReader
                 throw new InvalidDataException("Broken H.264 unit");
             }
             output.Write(StartCode);
-            output.Write(body.Slice(4, length));
+            output.Write(Patched(body.Slice(4, length)));
             body = body[(4 + length)..];
         }
         return new VideoFrame(isKey, output.ToArray());
@@ -127,8 +127,12 @@ public sealed class FlvReader
         {
             var length = BinaryPrimitives.ReadUInt16BigEndian(record[offset..]);
             output.Write(StartCode);
-            output.Write(record.Slice(offset + 2, length));
+            output.Write(Patched(record.Slice(offset + 2, length)));
             offset += 2 + length;
         }
     }
+
+    /// <summary>The SPS says that pictures are never reordered, so phones show each one as soon as it is decoded.</summary>
+    private static ReadOnlySpan<byte> Patched(ReadOnlySpan<byte> unit) =>
+        unit.Length > 0 && (unit[0] & 0x1F) == 7 ? H264Sps.WithoutReordering(unit) : unit;
 }

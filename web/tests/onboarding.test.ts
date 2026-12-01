@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { installOffer } from '../src/lib/install';
+import { installStep } from '../src/lib/install';
 import { phoneStep } from '../src/lib/phoneSteps';
 
-describe('installOffer', () => {
-  const phone = { ready: false, standalone: false, dismissed: false, phone: true };
+describe('installStep', () => {
+  const browser = { ready: false, standalone: false, installed: false, phone: true, automated: false };
 
-  it('is a button when the browser is ready', () => {
-    expect(installOffer({ ...phone, ready: true })).toBe('button');
-    expect(installOffer({ ...phone, ready: true, phone: false })).toBe('button');
+  it('on a phone the browser only installs: with a button when it is ready, from its menu until then', () => {
+    expect(installStep({ ...browser, ready: true })).toBe('button');
+    expect(installStep(browser)).toBe('menu');
   });
 
-  it('is the menu while the browser is not ready, only on phones', () => {
-    expect(installOffer(phone)).toBe('menu');
-    expect(installOffer({ ...phone, phone: false })).toBe('none');
+  it('after installing, it says to open it from the home screen', () => {
+    expect(installStep({ ...browser, installed: true })).toBe('installed');
   });
 
-  it('is nothing when it is installed or not wanted', () => {
-    expect(installOffer({ ...phone, ready: true, standalone: true })).toBe('none');
-    expect(installOffer({ ...phone, ready: true, dismissed: true })).toBe('none');
+  it('the app, a computer and the tests see everything', () => {
+    expect(installStep({ ...browser, standalone: true })).toBe('app');
+    expect(installStep({ ...browser, phone: false })).toBe('app');
+    expect(installStep({ ...browser, automated: true })).toBe('app');
   });
 });
 

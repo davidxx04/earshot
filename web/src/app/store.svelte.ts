@@ -186,6 +186,7 @@ class EarshotApp {
   play(): void {
     this.held = false;
     this.engine.resume();
+    this.engine.catchUp();
     this.optimisticPlaying = this.optimistic(true);
     void command('play');
     this.updateMediaSession();
@@ -201,19 +202,28 @@ class EarshotApp {
   }
 
   next(): void {
+    this.catchUp();
     void command('next');
   }
 
   previous(): void {
+    this.catchUp();
     void command('previous');
   }
 
   seek(seconds: number): void {
+    this.catchUp();
     void command('seek', seconds);
   }
 
   setVolume(volume: number): void {
+    this.catchUp();
     void command('volume', volume);
+  }
+
+  /** What is buffered is from before a command: skipping the extra makes its effect heard sooner. */
+  catchUp(): void {
+    this.engine.catchUp();
   }
 
   toggleShuffle(): void {

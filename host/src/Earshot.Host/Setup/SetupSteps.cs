@@ -42,6 +42,7 @@ internal static class SetupSteps
         new TailscaleSignInStep(setup),
         new StartupStep(setup),
         new AudioCableStep(setup),
+        new ExtraCableStep(setup),
         new ServeRouteStep(setup),
     ];
 
@@ -270,6 +271,52 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
 
     [GeneratedRegex(@"https://download\.vb-audio\.com/Download_CABLE/VBCABLE_Driver_Pack(\d{1,6})\.zip")]
     private static partial Regex PackLink();
+}
+
+/// <summary>
+/// The cable also installs "CABLE In 16ch", the same cable for programs with many channels. Earshot does not use it, and two
+/// cables in the list of outputs of Windows only confuse, so it is disabled, as the sound settings would do.
+/// </summary>
+internal sealed class ExtraCableStep(SetupContext setup) : ISetupStep
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
+
+    public string Id => "cable16";
+    public string Title => "Only one cable";
+    public string Plan => "Disable \"CABLE In 16ch\", a second entry of the cable that Earshot does not use (pnputil, as administrator)";
+
+    /// <summary>How long Windows may take to say that the device is disabled.</summary>
+    public TimeSpan DeviceWait { get; init; } = TimeSpan.FromSeconds(5);
+
+    public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
+        setup.Output.ExtraCableId is null ? SetupOutcome.Done("Only CABLE Input") : SetupOutcome.Missing("CABLE In 16ch is in the list of outputs too"));
+
+    public async Task<SetupOutcome> RunAsync(SetupReport report, CancellationToken cancel)
+    {
+        if (setup.Safe)
+        {
+            return SetupOutcome.Failed("Not available in safe mode");
+        }
+        if (setup.Output.ExtraCableId is not { } id)
+        {
+            return await CheckAsync(cancel);
+        }
+        report("Accept the Windows prompt");
+        var result = await setup.System.Commands.RunElevatedAsync("pnputil.exe", ["/disable-device", DeviceInstance(id)], Timeout);
+        if (!result.Ok)
+        {
+            return SetupOutcome.Failed(result.Output);
+        }
+        var started = TimeProvider.System.GetTimestamp();
+        while (setup.Output.ExtraCableId is not null && TimeProvider.System.GetElapsedTime(started) < DeviceWait)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancel);
+        }
+        return await CheckAsync(cancel);
+    }
+
+    /// <summary>Each output of Windows is also a device of its own, under this name.</summary>
+    internal static string DeviceInstance(string endpointId) => $@"SWD\MMDEVAPI\{endpointId}";
 }
 
 internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep

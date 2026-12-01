@@ -1,6 +1,6 @@
 import { clientId } from '../lib/api';
 import { Backoff } from '../lib/backoff';
-import { jumpToLive, liveWhilePaused, StallDetector } from '../lib/liveBuffer';
+import { DelayTarget, jumpToLive, StallDetector, towardsLive } from '../lib/liveBuffer';
 import { QUALITIES, type QualityName } from '../lib/quality';
 import { SilenceWatch } from '../lib/silence';
 import { Throughput } from '../lib/throughput';
@@ -29,6 +29,8 @@ const SPLICE_MARGIN = 0.1;
 /** After a pause this quiet, the connection may have died without anybody noticing, so playing again also connects again. */
 const RESUME_QUIET_MS = 1500;
 
+const delayFor = (quality: QualityName) => new DelayTarget(QUALITIES[quality].fastTarget, QUALITIES[quality].target);
+
 /**
  * Plays the live stream: reads it with fetch and feeds it to Media Source Extensions, reconnecting by itself.
  * The same <audio> element is used all the time, which is what keeps the lock screen controls alive.
@@ -49,12 +51,19 @@ export class AudioEngine {
   private readonly silence = new SilenceWatch(SILENCE_MS);
   private readonly stall = new StallDetector();
   private readonly throughput = new Throughput();
+  private delay = delayFor(this.quality);
 
   constructor(
     private readonly audio: HTMLAudioElement,
     private readonly events: EngineEvents,
   ) {
     audio.addEventListener('playing', () => this.setStatus('playing'));
+    // The buffer ran out while playing: the network needs more margin.
+    audio.addEventListener('waiting', () => {
+      if (this.status === 'playing' && !audio.paused) {
+        this.delay.onStall();
+      }
+    });
     audio.addEventListener('pause', () => {
       if (!this.selfPaused && this.status !== 'idle' && !audio.ended) {
         this.events.onInterrupted();
@@ -84,11 +93,13 @@ export class AudioEngine {
 
   /** Must be called from a tap the first time, because browsers do not let pages play sound by themselves. */
   start(quality: QualityName): void {
-    this.quality = quality;
     if (this.status !== 'idle') {
+      this.setQuality(quality);
       this.resume();
       return;
     }
+    this.quality = quality;
+    this.delay = delayFor(quality);
     this.generation++;
     this.setStatus('connecting');
     this.openSource();
@@ -121,6 +132,16 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * Skips what is buffered beyond the target. After a command (next, seek, a tap in the remote view...) what is buffered is from
+   * before it, so this makes its effect heard sooner.
+   */
+  catchUp(): void {
+    if (this.status !== 'idle' && !this.audio.paused) {
+      this.keepAtLive();
+    }
+  }
+
   /** Plays again from live, after a pause here or of the system. */
   resume(): void {
     if (!this.audio.paused) {
@@ -136,6 +157,7 @@ export class AudioEngine {
   setQuality(quality: QualityName): void {
     if (quality !== this.quality) {
       this.quality = quality;
+      this.delay = delayFor(quality);
       this.throughput.reset();
       this.reconnect();
     }
@@ -272,7 +294,7 @@ export class AudioEngine {
         this.stall.reset(now);
         this.reconnect();
       }
-      const live = jumpToLive(this.audio.currentTime, this.bufferedEnd, QUALITIES[this.quality].target);
+      const live = jumpToLive(this.audio.currentTime, this.bufferedEnd, this.delay.value);
       if (live !== null) {
         this.audio.currentTime = live;
       }
@@ -285,7 +307,7 @@ export class AudioEngine {
   }
 
   private keepAtLive(): void {
-    const live = liveWhilePaused(this.audio.currentTime, this.bufferedEnd, QUALITIES[this.quality].target);
+    const live = towardsLive(this.audio.currentTime, this.bufferedEnd, this.delay.value);
     if (live !== null) {
       this.audio.currentTime = live;
     }

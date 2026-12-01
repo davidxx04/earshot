@@ -99,6 +99,7 @@ const en = {
   titleSignIn: 'Tailscale session',
   titleStartup: 'Start with Windows',
   titleCable: 'Virtual audio cable',
+  titleCable16: 'Only one cable in the list',
   titleServe: 'Remote access',
 
   groupAudio: 'Audio',
@@ -236,6 +237,7 @@ const es: Record<AdminKey, string> = {
   titleSignIn: 'Sesión de Tailscale',
   titleStartup: 'Arrancar con Windows',
   titleCable: 'Cable de audio virtual',
+  titleCable16: 'Un solo cable en la lista',
   titleServe: 'Acceso remoto',
 
   groupAudio: 'Audio',

@@ -15,11 +15,13 @@ public sealed class FrameGate(TimeProvider clock)
 
     /// <summary>
     /// Copies of the last picture sent after the window stops changing. Some decoders do not show a picture until the next
-    /// ones arrive. They also sharpen the image, and cost almost nothing.
+    /// ones arrive, even when the stream says that pictures are never reordered. They also sharpen the image, and cost almost
+    /// nothing.
     /// </summary>
     public const int SettleFrames = 3;
 
-    public static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(120);
+    /// <summary>Soon, because on those decoders the last change is not seen until the copies push it out.</summary>
+    public static readonly TimeSpan SettleDelay = TimeSpan.FromMilliseconds(50);
 
     private readonly Lock _lock = new();
     private uint _sent;

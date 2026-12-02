@@ -50,7 +50,7 @@ public sealed class HostApp : IAsyncDisposable
         Pairing = new PairingService(Clock);
         Listeners = new ListenerTracker();
         Covers = new CoverCache(Loggers.CreateLogger<CoverCache>(), System.IsCoverAddressAllowed);
-        Audio = new AudioHub(System.AudioSources, Ffmpeg, Clock, Loggers.CreateLogger<AudioHub>());
+        Audio = new AudioHub(System.AudioSources, Ffmpeg, Clock, Loggers.CreateLogger<AudioHub>(), () => Config.Read(c => c.Audio.AutoLevel));
         Output = new OutputSwitchService(System.Output, Config, Loggers.CreateLogger<OutputSwitchService>());
         _power = new PowerService(System.Power, Config);
 

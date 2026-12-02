@@ -46,6 +46,9 @@ public sealed class OutputSwitchService(IAudioOutputSwitcher switcher, ConfigSto
         }
     }
 
+    /// <summary>Disables "CABLE In 16ch". Throws if Windows refuses.</summary>
+    public void HideExtraCable() => switcher.HideExtraCable();
+
     public void Switch() => Try("switched", () =>
     {
         if (switcher.CableId is not { } cable || switcher.GetDefaults() is not { } previous || previous.Multimedia == cable)

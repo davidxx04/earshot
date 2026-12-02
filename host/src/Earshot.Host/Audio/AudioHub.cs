@@ -22,20 +22,24 @@ public sealed class AudioHub : IDisposable
     private readonly FfmpegLocator _ffmpeg;
     private readonly TimeProvider _clock;
     private readonly ILogger<AudioHub> _logger;
+    private readonly Func<bool> _autoLevel;
     private readonly Dictionary<AudioQuality, AudioLane> _lanes;
     private readonly Timer _timer;
 
     private IAudioSource? _source;
     private SilenceFiller? _silence;
+    private AutoLevel? _level;
     private long _lastFailure;
     private bool _disposed;
 
-    public AudioHub(IAudioSourceFactory sources, FfmpegLocator ffmpeg, TimeProvider clock, ILogger<AudioHub> logger)
+    /// <param name="autoLevel">Whether quiet audio is raised (<see cref="AutoLevel"/>). Asked for every piece of audio.</param>
+    public AudioHub(IAudioSourceFactory sources, FfmpegLocator ffmpeg, TimeProvider clock, ILogger<AudioHub> logger, Func<bool>? autoLevel = null)
     {
         _sources = sources;
         _ffmpeg = ffmpeg;
         _clock = clock;
         _logger = logger;
+        _autoLevel = autoLevel ?? (() => false);
         _lanes = AudioProfile.All.ToDictionary(p => p.Quality, p => new AudioLane(p, clock, logger));
         _timer = new Timer(_ => Tick(), null, TickMilliseconds, TickMilliseconds);
     }
@@ -140,6 +144,10 @@ public sealed class AudioHub : IDisposable
         }
         _source = source;
         _silence = new SilenceFiller(_clock, source.SampleRate);
+        if (_level is null || _level.SampleRate != source.SampleRate)
+        {
+            _level = new AutoLevel(source.SampleRate);
+        }
         SourceDescription = source.Description;
         IsLoopback = source.IsLoopback;
         Changed?.Invoke();
@@ -165,7 +173,15 @@ public sealed class AudioHub : IDisposable
             if (source == _source)
             {
                 _silence!.OnAudio();
-                Distribute(Paused ? new byte[pcm.Length] : pcm);
+                if (Paused)
+                {
+                    pcm = new byte[pcm.Length];
+                }
+                else if (_autoLevel())
+                {
+                    _level!.Apply(pcm);
+                }
+                Distribute(pcm);
             }
         }
     }

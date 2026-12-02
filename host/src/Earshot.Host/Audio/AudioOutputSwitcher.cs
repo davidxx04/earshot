@@ -23,6 +23,9 @@ public interface IAudioOutputSwitcher
     /// <summary>Leaves the cable at full volume and not muted.</summary>
     void PrepareCable();
 
+    /// <summary>Disables "CABLE In 16ch", as the sound settings of Windows do. It needs no administrator.</summary>
+    void HideExtraCable();
+
     /// <summary>Id of some output that works and is not the cable, or null if there is none.</summary>
     string? FindOther();
 }
@@ -81,6 +84,28 @@ public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : I
         return Outputs(devices).FirstOrDefault(d => !IsCable(d))?.ID;
     }
 
+    public void HideExtraCable()
+    {
+        if (ExtraCableId is not { } id)
+        {
+            return;
+        }
+        var policy = (IPolicyConfig)new PolicyConfigClient();
+        try
+        {
+            // Disabling the device with pnputil does not do it: Windows keeps the output in the list.
+            var result = policy.SetEndpointVisibility(id, visible: 0);
+            if (result != 0)
+            {
+                throw new COMException("Windows did not disable CABLE In 16ch", result);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(policy);
+        }
+    }
+
     private static IEnumerable<MMDevice> Outputs(MMDeviceEnumerator devices) => devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
 
     private static bool IsCable(MMDevice device) => device.FriendlyName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase);
@@ -106,7 +131,7 @@ public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : I
     [ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")]
     private class PolicyConfigClient;
 
-    /// <summary>Only SetDefaultEndpoint is used. The others are there to keep its position in the interface.</summary>
+    /// <summary>Only the last two are used. The others are there to keep their position in the interface.</summary>
     [ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPolicyConfig
     {
@@ -121,7 +146,7 @@ public sealed class AudioOutputSwitcher(ILogger<AudioOutputSwitcher> logger) : I
         [PreserveSig] int GetPropertyValue();
         [PreserveSig] int SetPropertyValue();
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string deviceId, Role role);
-        [PreserveSig] int SetEndpointVisibility();
+        [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string deviceId, int visible);
     }
 }
 
@@ -170,6 +195,12 @@ public sealed class FakeAudioOutputSwitcher : IAudioOutputSwitcher
 
     public void PrepareCable()
     {
+    }
+
+    public void HideExtraCable()
+    {
+        ExtraCableId = null;
+        Log.Add("hide extra cable");
     }
 
     public string? FindOther() => "other";

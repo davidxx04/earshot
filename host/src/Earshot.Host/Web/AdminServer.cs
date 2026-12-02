@@ -165,7 +165,7 @@ public sealed class AdminServer : IAsyncDisposable
     }
 
     private PanelConfig ReadConfig() => _host.Config.Read(c => new PanelConfig(
-        c.Audio.SwitchOutput, c.Audio.FfmpegPath, c.Playback.AutoPause, c.Playback.GraceSeconds, c.Playback.ResumeWindowHours,
+        c.Audio.SwitchOutput, c.Audio.AutoLevel, c.Audio.FfmpegPath, c.Playback.AutoPause, c.Playback.GraceSeconds, c.Playback.ResumeWindowHours,
         c.Power.PreventSleep, c.Power.KeepDisplayOn, c.Remote.TargetProcess, _host.System.Startup.IsEnabled));
 
     private IResult SaveConfig(PanelConfig panel)
@@ -177,6 +177,7 @@ public sealed class AdminServer : IAsyncDisposable
         _host.Config.Update(c =>
         {
             c.Audio.SwitchOutput = panel.SwitchOutput;
+            c.Audio.AutoLevel = panel.AutoLevel;
             c.Audio.FfmpegPath = string.IsNullOrWhiteSpace(panel.FfmpegPath) ? null : panel.FfmpegPath;
             c.Playback.AutoPause = panel.AutoPause;
             c.Playback.GraceSeconds = panel.GraceSeconds;
@@ -298,7 +299,7 @@ public sealed class AdminServer : IAsyncDisposable
     }
 
     private sealed record PanelConfig(
-        bool SwitchOutput, string? FfmpegPath, bool AutoPause, int GraceSeconds, int ResumeWindowHours, bool PreventSleep, bool KeepDisplayOn,
+        bool SwitchOutput, bool AutoLevel, string? FfmpegPath, bool AutoPause, int GraceSeconds, int ResumeWindowHours, bool PreventSleep, bool KeepDisplayOn,
         string? TargetProcess, bool StartWithWindows);
 
     private sealed record RunSetupRequest(string? Step);

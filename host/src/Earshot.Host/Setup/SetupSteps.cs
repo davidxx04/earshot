@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Earshot.Core.Config;
 using Earshot.Core.Setup;
@@ -275,17 +276,15 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
 
 /// <summary>
 /// The cable also installs "CABLE In 16ch", the same cable for programs with many channels. Earshot does not use it, and two
-/// cables in the list of outputs of Windows only confuse, so it is disabled, as the sound settings would do.
+/// cables in the list of outputs of Windows only confuse, so it is disabled, the same way as the sound settings do.
 /// </summary>
 internal sealed class ExtraCableStep(SetupContext setup) : ISetupStep
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
-
     public string Id => "cable16";
     public string Title => "Only one cable";
-    public string Plan => "Disable \"CABLE In 16ch\", a second entry of the cable that Earshot does not use (pnputil, as administrator)";
+    public string Plan => "Disable \"CABLE In 16ch\", a second entry of the cable that Earshot does not use (as the sound settings do)";
 
-    /// <summary>How long Windows may take to say that the device is disabled.</summary>
+    /// <summary>How long Windows may take to say that the output is disabled.</summary>
     public TimeSpan DeviceWait { get; init; } = TimeSpan.FromSeconds(5);
 
     public Task<SetupOutcome> CheckAsync(CancellationToken cancel) => Task.FromResult(
@@ -297,15 +296,17 @@ internal sealed class ExtraCableStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.Failed("Not available in safe mode");
         }
-        if (setup.Output.ExtraCableId is not { } id)
+        if (setup.Output.ExtraCableId is null)
         {
             return await CheckAsync(cancel);
         }
-        report("Accept the Windows prompt");
-        var result = await setup.System.Commands.RunElevatedAsync("pnputil.exe", ["/disable-device", DeviceInstance(id)], Timeout);
-        if (!result.Ok)
+        try
         {
-            return SetupOutcome.Failed(result.Output);
+            setup.Output.HideExtraCable();
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return SetupOutcome.Failed(e.Message);
         }
         var started = TimeProvider.System.GetTimestamp();
         while (setup.Output.ExtraCableId is not null && TimeProvider.System.GetElapsedTime(started) < DeviceWait)
@@ -314,9 +315,6 @@ internal sealed class ExtraCableStep(SetupContext setup) : ISetupStep
         }
         return await CheckAsync(cancel);
     }
-
-    /// <summary>Each output of Windows is also a device of its own, under this name.</summary>
-    internal static string DeviceInstance(string endpointId) => $@"SWD\MMDEVAPI\{endpointId}";
 }
 
 internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep

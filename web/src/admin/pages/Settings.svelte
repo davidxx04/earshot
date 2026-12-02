@@ -47,7 +47,7 @@
   });
 </script>
 
-{#snippet check(key: 'switchOutput' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows', hint: string)}
+{#snippet check(key: 'switchOutput' | 'autoLevel' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows', hint: string)}
   <label class="check">
     <input type="checkbox" bind:checked={config![key]} data-testid="config-{key}" />
     <span>{t(key)}{#if hint}<small>{hint}</small>{/if}</span>
@@ -61,6 +61,7 @@
     <section class="group">
       <h2>{t('groupAudio')}</h2>
       {@render check('switchOutput', t('switchOutputHint'))}
+      {@render check('autoLevel', t('autoLevelHint'))}
       <label>
         <span>{t('ffmpegPath')}</span>
         <input bind:value={config.ffmpegPath} spellcheck="false" />

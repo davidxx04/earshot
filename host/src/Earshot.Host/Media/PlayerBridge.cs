@@ -130,6 +130,11 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
 
     private async Task<bool> TryListenAsync()
     {
+        if (!IsFree(_port))
+        {
+            OnPortTaken();
+            return false;
+        }
         var app = WebServer.Create(IPAddress.Loopback, _port, _loggers);
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
         app.Run(AcceptAsync);
@@ -139,13 +144,7 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
         }
         catch (Exception e) when (e is IOException or SocketException)
         {
-            // In use, or reserved by Windows for something else.
-            if (Error is null)
-            {
-                Error = $"Port {_port} is not available (another program uses it), so players cannot connect. Using the Windows media controls only.";
-                _logger.LogWarning("{Error}", Error);
-                Changed?.Invoke();
-            }
+            OnPortTaken();
             await app.DisposeAsync();
             return false;
         }
@@ -155,6 +154,40 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
         _logger.LogInformation("Player bridge listening on 127.0.0.1:{Port}", ListeningPort);
         Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>
+    /// Asked before starting the web server, because a start that fails writes a long error to the log, and this is tried again
+    /// every 30 seconds.
+    /// </summary>
+    private static bool IsFree(int port)
+    {
+        if (port == 0)
+        {
+            return true;
+        }
+        try
+        {
+            var probe = new TcpListener(IPAddress.Loopback, port);
+            probe.Start();
+            probe.Stop();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>In use, or reserved by Windows for something else.</summary>
+    private void OnPortTaken()
+    {
+        if (Error is null)
+        {
+            Error = $"Port {_port} is not available (another program uses it), so players cannot connect. Using the Windows media controls only.";
+            _logger.LogWarning("{Error}", Error);
+            Changed?.Invoke();
+        }
     }
 
     private async Task AcceptAsync(HttpContext context)

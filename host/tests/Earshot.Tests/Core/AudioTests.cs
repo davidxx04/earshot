@@ -194,3 +194,84 @@ public class AudioProfileTests
         Assert.Contains("96k", AudioProfile.Saver.FfmpegArguments(48000));
     }
 }
+
+public class AutoLevelTests
+{
+    private const int Rate = 48000;
+
+    [Fact]
+    public void A_quiet_player_is_raised_to_just_below_the_top()
+    {
+        var level = new AutoLevel(Rate);
+        var pcm = Tone(amplitude: 4000, seconds: 1);
+
+        level.Apply(pcm);
+
+        Assert.InRange(Peak(pcm), AutoLevel.Ceiling - 1, AutoLevel.Ceiling + 1);
+        Assert.Equal((double)AutoLevel.Ceiling / 4000, level.Gain, 3);
+    }
+
+    [Fact]
+    public void Audio_at_full_volume_passes_as_it_is()
+    {
+        var level = new AutoLevel(Rate);
+        var pcm = Tone(amplitude: 32000, seconds: 10);
+        var original = pcm.ToArray();
+
+        level.Apply(pcm);
+
+        Assert.Equal(1, level.Gain);
+        Assert.Equal(original.AsSpan(Rate * 4).ToArray(), pcm.AsSpan(Rate * 4).ToArray()); // after the first moment
+    }
+
+    [Fact]
+    public void A_louder_moment_never_passes_the_top()
+    {
+        var level = new AutoLevel(Rate);
+        var quiet = Tone(amplitude: 2000, seconds: 2);
+        var loud = Tone(amplitude: 16000, seconds: 1);
+
+        level.Apply(quiet);
+        level.Apply(loud);
+
+        Assert.True(Peak(loud) <= AutoLevel.Ceiling);
+        Assert.InRange(level.Gain, 1.9, 2.0);
+    }
+
+    [Fact]
+    public void After_a_quiet_while_the_gain_goes_up_slowly()
+    {
+        var level = new AutoLevel(Rate);
+        level.Apply(Tone(amplitude: 16000, seconds: 1));
+        var settled = level.Gain;
+
+        level.Apply(Tone(amplitude: 1000, seconds: 3));
+        Assert.Equal(settled, level.Gain); // still within the hold
+
+        level.Apply(Tone(amplitude: 1000, seconds: 3));
+        Assert.InRange(20 * Math.Log10(level.Gain / settled), 2, 4); // about 1.5 dB per second after the hold
+    }
+
+    private static byte[] Tone(int amplitude, double seconds)
+    {
+        var frames = (int)(Rate * seconds);
+        var pcm = new byte[frames * 4];
+        for (var i = 0; i < frames; i++)
+        {
+            var sample = (short)Math.Round(amplitude * Math.Sin(2 * Math.PI * 440 * i / Rate));
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4), sample);
+            BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4 + 2), sample);
+        }
+        return pcm;
+    }
+
+    private static int Peak(byte[] pcm)
+    {
+        var peak = 0;
+        for (var i = 0; i + 2 <= pcm.Length; i += 2)
+        {
+            peak = Math.Max(peak, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(i))));
+        }
+        return peak;
+    }
+}

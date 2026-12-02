@@ -31,8 +31,6 @@ export function askFor(step: SetupStep): AdminKey | null {
           return 'askSignIn';
         case 'cable':
           return 'askCable';
-        case 'cable16':
-          return 'askWindowsPrompt';
         case 'serve':
           return step.link ? 'askServe' : null;
         default:

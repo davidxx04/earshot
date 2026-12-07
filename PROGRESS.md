@@ -198,6 +198,11 @@ Buffer measured in the tests, which is also the delay: Maximum 1.6–1.8 s (was 
 
 ## Para Davinson
 
+### Versión elegida: Tailscale (2026-12-07)
+La prueba con WebRTC (sin Tailscale) funcionó con wifi, pero con datos necesita un relé TURN de pago a partir de cierto uso. Te quedas con
+Tailscale. Todo el trabajo de WebRTC está en la rama `webrtc`, con `WEBRTC-RESUME.md` para retomarlo. Lo que había instalado y desplegado
+para probarlo se ha quitado.
+
 ### Antes de nada: la fase S no estaba hecha
 El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca
 el sistema. Lo que queda necesita que estés delante (permisos, un driver, iniciar sesión):

@@ -293,7 +293,9 @@ The cable installs *CABLE Input* and *CABLE In 16ch*, two entries of the same ca
 They sound the same. Earshot uses *CABLE Input* and only captures two channels. Nothing is hidden: that would mean disabling a device of
 Windows.
 
-## M11. Less delay in what you do, and only the app (on trial)
+## M11. Less delay in what you do, and only the app
+
+Tried next to M10 and kept on 2026-12-07.
 
 ### Taps and the picture
 - **A tap clicks as soon as the finger is lifted.** It used to wait 250 ms in case a second tap came. A quick second tap now
@@ -339,3 +341,12 @@ was still quiet. Earshot cannot set the volume of every player, so it raises the
 ### The port of the player bridge
 Two copies of Earshot (the trial next to the installed one) want the same port for the player bridge. The second one tried again
 every 30 seconds, and each failed start wrote a long error to the log. It now looks whether the port is free before starting.
+
+## WebRTC instead of Tailscale: tried and parked
+
+Phones connecting straight to the PC over WebRTC, with a Cloudflare Worker to serve the app and introduce them, was built and tried
+(M12, branch `webrtc`). On wifi it connected directly in about a second. On mobile data it did not connect: carrier NAT needs a TURN
+relay, a server that is free up to a limit and then costs money per GB.
+
+- **Decision (2026-12-07):** stay with Tailscale. It is more comfortable for the owner, and it needs no server of ours.
+- The branch keeps all the work, and `WEBRTC-RESUME.md` on it says what was tried, what was turned off and how to pick it up again.

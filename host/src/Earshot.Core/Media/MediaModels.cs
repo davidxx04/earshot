@@ -25,6 +25,9 @@ public sealed record MediaCapabilities
     public bool Repeat { get; init; }
     public bool Volume { get; init; }
     public bool Like { get; init; }
+
+    /// <summary>The player can show its lists, search, and play, queue or like any song (see <see cref="LibraryProtocol"/>).</summary>
+    public bool Library { get; init; }
 }
 
 /// <summary>What is playing, in a form that does not depend on where it came from.</summary>

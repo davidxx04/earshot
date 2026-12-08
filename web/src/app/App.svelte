@@ -6,6 +6,7 @@
   import Offline from './components/Offline.svelte';
   import Pairing from './components/Pairing.svelte';
   import Player from './components/Player.svelte';
+  import Library from './library/Library.svelte';
   import RemoteView from './remote/RemoteView.svelte';
 
   let audio: HTMLAudioElement;
@@ -30,6 +31,9 @@
     <InstallScreen />
   {:else if app.screen === 'player'}
     <Player />
+    {#if app.library}
+      <Library view={app.library} />
+    {/if}
     {#if app.remoteOpen}
       <RemoteView />
     {/if}

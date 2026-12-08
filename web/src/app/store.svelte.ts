@@ -1,8 +1,9 @@
 import { checkSession, command, pair, selectSession, type PairResult } from '../lib/api';
+import { play as playInLibrary } from '../lib/library';
 import { makePalette, type Palette } from '../lib/color';
 import { isMetered, isQualitySetting, resolveQuality, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
 import { currentPosition } from '../lib/time';
-import type { MediaSnapshot, PhoneState } from '../lib/types';
+import type { LibraryList, MediaSnapshot, PhoneState } from '../lib/types';
 import { AudioEngine, type EngineStatus } from './audioEngine';
 import { loadCover, type Cover } from './cover';
 import { clearMediaSession, updateMediaSession } from './mediaSession';
@@ -10,11 +11,16 @@ import { StateSocket } from './stateSocket';
 
 export type Screen = 'loading' | 'pairing' | 'player' | 'offline';
 
+/** What the library screen shows: the lists of the player, the songs of one list, or a search. */
+export type LibraryView = { kind: 'lists' } | { kind: 'list'; list: LibraryList } | { kind: 'search' };
+
 /** How long the screen believes the tap of the user before believing the PC again. */
 const OPTIMISTIC_MS = 2500;
 
 const QUALITY_KEY = 'earshot.quality';
 const PICTURE_KEY = 'earshot.pictureQuality';
+const VERSION_KEY = 'earshot.version';
+const UPDATED_NOTICE_MS = 12000;
 
 /** Chrome on Android tells the kind of connection. Other browsers do not. */
 interface NetworkInformation extends EventTarget {
@@ -45,6 +51,9 @@ class EarshotApp {
   pictureSetting = $state<QualitySetting>(readSetting(PICTURE_KEY));
   metered = $state(isMetered(network()?.type, network()?.saveData));
   remoteOpen = $state(false);
+  library = $state<LibraryView | null>(null);
+  /** The PC has a new version since this phone last saw it. */
+  updatedTo = $state<string | null>(null);
   /** Advances while playing, so the progress bar moves. */
   now = $state(Date.now());
 
@@ -114,7 +123,11 @@ class EarshotApp {
     setInterval(() => (this.now = Date.now()), 500);
     network()?.addEventListener('change', () => this.onNetworkChange());
     addEventListener('online', () => this.engine.reconnect());
-    addEventListener('popstate', () => (this.remoteOpen = false));
+    addEventListener('popstate', () => this.onHistory());
+    // A reload starts on the player, so an old step of the library in the history would lead nowhere.
+    if (historyLibrary()) {
+      history.replaceState(null, '');
+    }
 
     if (location.pathname === '/pair') {
       const token = location.hash.slice(1);
@@ -259,6 +272,38 @@ class EarshotApp {
     this.reloadIfIdle();
   }
 
+  /** Each screen of the library is a step in the history, so the back button of the phone goes back one. */
+  openLibrary(view: LibraryView): void {
+    history.pushState({ library: $state.snapshot(view) }, '');
+    this.library = view;
+  }
+
+  closeLibrary(): void {
+    if (historyLibrary()) {
+      history.back();
+    } else {
+      this.library = null;
+    }
+  }
+
+  /**
+   * Plays from the library. The phone starts listening if it was not, but without the order to play that the big button sends:
+   * the player is about to play anyway, and a toggle would stop it.
+   */
+  async playFromLibrary(list: string | null, track: string | null): Promise<void> {
+    if (!this.listening) {
+      this.stoppedHere = false;
+      this.playWhenKnown = false;
+      this.engine.start(this.quality);
+      this.socket.setListening(true);
+    }
+    this.held = false;
+    this.applyHold();
+    this.catchUp();
+    this.optimisticPlaying = this.optimistic(true);
+    await playInLibrary(list, track);
+  }
+
   setSetting(setting: QualitySetting): void {
     this.setting = setting;
     localStorage.setItem(QUALITY_KEY, setting);
@@ -313,6 +358,7 @@ class EarshotApp {
     if (this.quality !== quality) {
       this.applyQuality();
     }
+    this.noticeUpdate(state.version);
     this.clockOffset = Date.parse(state.now) - Date.now();
     this.now = Date.now();
     const media = state.media;
@@ -332,6 +378,18 @@ class EarshotApp {
     void this.updateCover(media.coverKey);
     this.playIfAsked();
     this.updateMediaSession();
+  }
+
+  private noticeUpdate(version: string | undefined): void {
+    const known = localStorage.getItem(VERSION_KEY);
+    if (!version || known === version) {
+      return;
+    }
+    localStorage.setItem(VERSION_KEY, version);
+    if (known) {
+      this.updatedTo = version;
+      setTimeout(() => (this.updatedTo = null), UPDATED_NOTICE_MS);
+    }
   }
 
   private async updateCover(key: string | null): Promise<void> {
@@ -391,6 +449,11 @@ class EarshotApp {
     }
   }
 
+  private onHistory(): void {
+    this.remoteOpen = false;
+    this.library = historyLibrary();
+  }
+
   private reloadIfIdle(): void {
     if (this.reloadPending && !this.listening && !this.remoteOpen) {
       location.reload();
@@ -407,8 +470,13 @@ class EarshotApp {
     this.stopListening();
     this.socket.stop();
     this.remoteOpen = false;
+    this.library = null;
     this.screen = 'pairing';
   }
+}
+
+function historyLibrary(): LibraryView | null {
+  return (history.state as { library?: LibraryView } | null)?.library ?? null;
 }
 
 function readSetting(key: string): QualitySetting {

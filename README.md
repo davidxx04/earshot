@@ -20,6 +20,10 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 - **Likes, shuffle, repeat, seek and volume** for any player with a WebNowPlaying integration, and the standard Windows
   media controls for everything else.
 - **Silent speakers**: while you listen, the sound goes to a virtual audio cable. When you stop, your output comes back.
+- **Your playlists and search on the phone**, if your player has an extension that speaks the library part of the bridge: open a
+  list, play it all or one song, like or queue any song.
+- **Updates by themselves**: the installed copy downloads new versions, checks that they are signed by the author and installs
+  them when nobody is listening.
 - **Remote view on demand**: see one window of the PC and use it with taps, double taps, long press, scroll, pinch zoom and the
   keyboard of the phone. Nothing runs until you open it, and nothing is sent while the window does not change.
 - **An app on your phone without a store**: it is a PWA. English and Spanish.
@@ -35,8 +39,8 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 6. For likes: enable the WebNowPlaying integration of your player.
 
 The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
-checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. To update, quit Earshot from the tray, open
-the new one and press **Continue** in *Setup*.
+checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. After that it updates by itself (it can be turned
+off in *Settings*).
 
 ## How it works
 

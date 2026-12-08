@@ -350,3 +350,29 @@ relay, a server that is free up to a limit and then costs money per GB.
 
 - **Decision (2026-12-07):** stay with Tailscale. It is more comfortable for the owner, and it needs no server of ours.
 - The branch keeps all the work, and `WEBRTC-RESUME.md` on it says what was tried, what was turned off and how to pick it up again.
+
+## M13. Playlists and search from the phone, and updates by themselves
+
+### The library comes from the player
+The phone shows the lists of the player and searches in it. The player is asked through the bridge, with an extension of its protocol
+(`LIBRARY_ASK` and `LIBRARY_RESULT`, see `PLAYER-BRIDGE.md`), so Earshot needs no account and no key of any service.
+- **Discarded:** the official web API of the music service. In developer mode it needs a paid account of the developer, it allows a
+  handful of users, and more than that is only granted to companies. A player extension works for everybody who installs it.
+- So playlists and search need a player with an extension that speaks this. Without it the two buttons do not appear and everything
+  else works as before.
+
+### A list opens, it does not play
+Tapping a list shows **Play all** and its songs. Each song has three things: a tap plays it, the heart likes it, and the button next to it
+adds it to the queue. A song from a list plays inside that list (what comes next is the rest of the list); a song from a search plays
+alone. Playing from here starts listening on the phone without the play toggle, which would have paused it again.
+- The heart is optimistic, like the one of the player, and goes back if the player says no.
+- Pages of 100 songs while scrolling, search 350 ms after the last key, and only the latest search counts.
+
+### Updates signed by the author
+The installed copy updates itself from GitHub releases, but only with an exe signed by the author's private key (ECDSA P-256), with the
+version of the release inside. Details in `SECURITY.md`.
+- It installs when nobody is listening and the remote view is closed: an update never cuts the music.
+- On by default, with a switch in the panel. The button *Check for updates* installs what it finds even with the switch off.
+- **Discarded:** only checking the SHA-256 published next to the exe (whoever can publish can change both); a code signing certificate
+  (it costs money every year and needs a name, and it can be added later on top of this); a store or winget (registration and review
+  for every version).

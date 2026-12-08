@@ -111,6 +111,8 @@ public sealed class AdminServer : IAsyncDisposable
         _app.MapPost("/api/setup/undo", UndoAsync);
         _app.MapPost("/api/system/restart", RestartAsync);
         _app.MapPost("/api/streaming/{state}", SetStreaming);
+        _app.MapGet("/api/updates", () => Results.Json(_host.Updates.Status, WebServer.Json));
+        _app.MapPost("/api/updates/check", async () => Results.Json(await _host.Updates.CheckNowAsync(), WebServer.Json));
         _app.MapGet("/api/media/sessions", () => Results.Json(_host.MediaSessions?.Sessions ?? [], WebServer.Json));
         _app.MapPost("/api/media/select", (SelectRequest request) =>
         {
@@ -166,7 +168,7 @@ public sealed class AdminServer : IAsyncDisposable
 
     private PanelConfig ReadConfig() => _host.Config.Read(c => new PanelConfig(
         c.Audio.SwitchOutput, c.Audio.AutoLevel, c.Audio.FfmpegPath, c.Playback.AutoPause, c.Playback.GraceSeconds, c.Playback.ResumeWindowHours,
-        c.Power.PreventSleep, c.Power.KeepDisplayOn, c.Remote.TargetProcess, _host.System.Startup.IsEnabled));
+        c.Power.PreventSleep, c.Power.KeepDisplayOn, c.Remote.TargetProcess, _host.System.Startup.IsEnabled, c.Updates.Automatic));
 
     private IResult SaveConfig(PanelConfig panel)
     {
@@ -185,6 +187,7 @@ public sealed class AdminServer : IAsyncDisposable
             c.Power.PreventSleep = panel.PreventSleep;
             c.Power.KeepDisplayOn = panel.KeepDisplayOn;
             c.Remote.TargetProcess = string.IsNullOrWhiteSpace(panel.TargetProcess) ? null : panel.TargetProcess;
+            c.Updates.Automatic = panel.AutoUpdate ?? c.Updates.Automatic;
         });
         if (_host.System.Startup.IsEnabled != panel.StartWithWindows)
         {
@@ -300,7 +303,7 @@ public sealed class AdminServer : IAsyncDisposable
 
     private sealed record PanelConfig(
         bool SwitchOutput, bool AutoLevel, string? FfmpegPath, bool AutoPause, int GraceSeconds, int ResumeWindowHours, bool PreventSleep, bool KeepDisplayOn,
-        string? TargetProcess, bool StartWithWindows);
+        string? TargetProcess, bool StartWithWindows, bool? AutoUpdate = null);
 
     private sealed record RunSetupRequest(string? Step);
 

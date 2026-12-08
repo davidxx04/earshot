@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Earshot.Tests.Host;
 
@@ -16,6 +18,7 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
     private readonly Dictionary<string, string> _state;
     private Task _loop = Task.CompletedTask;
     private string? _revision;
+    private bool _hasLibrary;
 
     private FakeWnpPlayer(string name) => _state = new Dictionary<string, string>
     {
@@ -39,9 +42,32 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
     /// <summary>When true it receives orders but does not obey them.</summary>
     public bool Stubborn { get; set; }
 
-    public static async Task<FakeWnpPlayer> ConnectAsync(int port, string name = "Test player")
+    /// <summary>Requests about the library, as they came.</summary>
+    public ConcurrentQueue<JsonElement> LibraryAsks { get; } = new();
+
+    /// <summary>When true it answers requests about the library with an error.</summary>
+    public bool RefusesLibrary { get; set; }
+
+    /// <summary>Songs that are liked.</summary>
+    public HashSet<string> Liked { get; } = ["track:2"];
+
+    /// <summary>Songs put in the queue.</summary>
+    public ConcurrentQueue<string> Queued { get; } = new();
+
+    /// <summary>Address of the picture of the list "Road Trip".</summary>
+    public string? ListImage { get; set; }
+
+    private static readonly (string Id, string Title, string Artist)[] Songs =
+    [
+        ("track:1", "Night Train Home", "The Quiet Platforms"),
+        ("track:2", "Salt on the Window", "Marea Baja"),
+        ("track:3", "Paper Lanterns", "Ida Solberg"),
+    ];
+
+    /// <param name="library">It also answers about its library.</param>
+    public static async Task<FakeWnpPlayer> ConnectAsync(int port, string name = "Test player", bool library = false)
     {
-        var player = new FakeWnpPlayer(name);
+        var player = new FakeWnpPlayer(name) { _hasLibrary = library };
         await player._socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/"), CancellationToken.None);
         player._loop = Task.Run(player.ReceiveAsync);
         return player;
@@ -97,6 +123,14 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
             Assert.StartsWith("ADAPTER_VERSION ", message);
             _revision = message.Split(';')[1].Split(' ')[1];
             Assert.Equal("1", _revision);
+            if (_hasLibrary)
+            {
+                await SendRawAsync("LIBRARY 1");
+            }
+        }
+        else if (message.StartsWith("LIBRARY_ASK ", StringComparison.Ordinal))
+        {
+            await AnswerAsync(JsonDocument.Parse(message["LIBRARY_ASK ".Length..]).RootElement.Clone());
         }
         else
         {
@@ -142,6 +176,61 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
                 _state["RATING"] = _state["RATING"] == "5" ? "0" : "5";
                 break;
         }
+    }
+
+    private async Task AnswerAsync(JsonElement ask)
+    {
+        LibraryAsks.Enqueue(ask);
+        var answer = new JsonObject { ["id"] = ask.GetProperty("id").GetString() };
+        if (RefusesLibrary)
+        {
+            answer["error"] = "Not now";
+            await SendRawAsync($"LIBRARY_RESULT {answer.ToJsonString()}");
+            return;
+        }
+        string? Arg(string name) => ask.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        JsonArray Tracks(IEnumerable<(string Id, string Title, string Artist)> songs) =>
+            [.. songs.Select(s => new JsonObject { ["id"] = s.Id, ["title"] = s.Title, ["artist"] = s.Artist, ["duration"] = 200, ["liked"] = Liked.Contains(s.Id) })];
+
+        switch (ask.GetProperty("op").GetString())
+        {
+            case "lists":
+                answer["items"] = new JsonArray(
+                    new JsonObject { ["id"] = "list:liked", ["name"] = "Liked songs", ["count"] = Liked.Count },
+                    new JsonObject { ["id"] = "list:1", ["name"] = "Road Trip", ["image"] = ListImage, ["count"] = Songs.Length });
+                break;
+            case "tracks":
+                var offset = ask.GetProperty("offset").GetInt32();
+                answer["name"] = "Road Trip";
+                answer["total"] = Songs.Length;
+                answer["items"] = Tracks(Songs.Skip(offset));
+                break;
+            case "search":
+                answer["items"] = Tracks(Songs.Where(s => s.Title.Contains(Arg("query")!, StringComparison.OrdinalIgnoreCase)));
+                break;
+            case "play":
+                var song = Songs.FirstOrDefault(s => s.Id == Arg("track"));
+                _state["TITLE"] = (song.Title ?? Songs[0].Title);
+                _state["STATE"] = "PLAYING";
+                break;
+            case "queue":
+                Queued.Enqueue(Arg("track")!);
+                break;
+            case "like":
+                var track = Arg("track")!;
+                if (ask.GetProperty("liked").GetBoolean())
+                {
+                    Liked.Add(track);
+                }
+                else
+                {
+                    Liked.Remove(track);
+                }
+                answer["liked"] = Liked.Contains(track);
+                break;
+        }
+        await SendRawAsync($"LIBRARY_RESULT {answer.ToJsonString()}");
+        await SendChangesAsync();
     }
 
     private async Task SendChangesAsync()

@@ -136,6 +136,19 @@ const en = {
   undoConfirm: 'Undo the setup of Earshot on this PC?',
   undone: 'Done.',
   routeLeft: 'The Tailscale route could not be removed. Try again with Tailscale running.',
+
+  groupUpdates: 'Updates',
+  autoUpdate: 'Update automatically',
+  autoUpdateHint: 'Earshot looks for a new version every few hours and installs it when nobody is listening. It only installs versions signed by its author.',
+  checkUpdates: 'Check for updates',
+  updateOff: 'Version {0}. This copy does not update itself: only the installed one does.',
+  updateIdle: 'Version {0}.',
+  updateChecking: 'Version {0}. Looking for a new one…',
+  updateUpToDate: 'Version {0}. It is up to date.',
+  updateDownloading: 'Downloading version {1}…',
+  updateReady: 'Version {1} is ready. It is installed as soon as nobody is listening.',
+  updateInstalling: 'Installing version {1}…',
+  updateFailed: 'Version {0}. The update failed: {2}',
 };
 
 export type AdminKey = keyof typeof en;
@@ -276,6 +289,19 @@ const es: Record<AdminKey, string> = {
   undoConfirm: '¿Deshacer la configuración de Earshot en este PC?',
   undone: 'Hecho.',
   routeLeft: 'No se ha podido quitar la ruta de Tailscale. Inténtalo otra vez con Tailscale en marcha.',
+
+  groupUpdates: 'Actualizaciones',
+  autoUpdate: 'Actualizar automáticamente',
+  autoUpdateHint: 'Earshot busca una versión nueva cada pocas horas y la instala cuando nadie está escuchando. Solo instala versiones firmadas por su autor.',
+  checkUpdates: 'Buscar actualizaciones',
+  updateOff: 'Versión {0}. Esta copia no se actualiza sola: solo lo hace la instalada.',
+  updateIdle: 'Versión {0}.',
+  updateChecking: 'Versión {0}. Buscando una nueva…',
+  updateUpToDate: 'Versión {0}. Está al día.',
+  updateDownloading: 'Descargando la versión {1}…',
+  updateReady: 'La versión {1} está lista. Se instala en cuanto nadie esté escuchando.',
+  updateInstalling: 'Instalando la versión {1}…',
+  updateFailed: 'Versión {0}. No se ha podido actualizar: {2}',
 };
 
 export function t(key: AdminKey, ...values: (string | number)[]): string {

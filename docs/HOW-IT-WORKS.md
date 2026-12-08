@@ -70,6 +70,16 @@ position follows live, so playing again starts with the least delay. The element
 happens: with the element playing under a "paused" lock screen, its play button did not work. If the PC plays by itself, or the remote
 view is opened, the phone sounds again.
 
+## The library
+
+If the player says it can (see `docs/PLAYER-BRIDGE.md`), the phone shows two more buttons: **Playlists** and **Search**. The phone asks
+`/api/library/...`, `PlayerLibrary` turns that into a `LIBRARY_ASK` for the player through `PlayerBridge.AskLibraryAsync`, and waits for
+the `LIBRARY_RESULT` with the same id. Pictures come through the PC, like covers.
+
+Opening a list does not play it: it shows **Play all** and its songs. A tap on a song plays it (inside its list, or alone if it comes
+from a search), and the phone starts listening if it was not. The heart and the queue button act on that song. Lists arrive in pages of
+100 while scrolling. The phone's back button goes back one screen (`history.pushState`).
+
 ## What happens when the signal is lost
 
 `PresenceMachine` is a small state machine with no Windows code at all, so it is tested with a fake clock:
@@ -142,6 +152,16 @@ overview says what is missing in the same way.
 Earshot starts when the user signs in to Windows, not before: the audio, the windows and the player belong to that session. After a restart
 nobody can listen until somebody signs in, so the panel and the phone say when Windows is waiting to restart.
 
+## Updates
+
+`Updater` looks at the latest release on GitHub two minutes after starting and then every six hours. If it is newer it downloads
+`Earshot.exe` and its `.sig` next to the program (`Earshot.exe.new`) and checks the signature and the version inside (see
+`docs/SECURITY.md`). When nobody is listening and the remote view is closed: the running exe becomes `.old`, the new one takes its
+place and starts with `--after-update <pid>`, and this process ends. The new one waits for the old one to end, takes over and deletes
+`.old`; if its servers cannot start, it puts the old one back. The phone shows "Updated to ..." once.
+
+To publish a version: raise `<Version>` in `host/Directory.Build.props`, commit, and run `scripts/release.ps1`.
+
 ## Everything dangerous is in one place
 
 `SystemServices` holds every object that can change something outside of Earshot: the audio output, the power state, the start with
@@ -156,4 +176,6 @@ Windows, other programs. `--safe` and the tests replace all of them with fakes, 
 | The API or who can enter | `host/src/Earshot.Host/Web` |
 | What the phone shows | `web/src/app` |
 | The settings panel | `web/src/admin` |
+| Playlists and search | `PlayerLibrary.cs`, `LibraryProtocol.cs`, `web/src/app/library` |
+| Updates | `Updater.cs`, `ReleaseSignature.cs`, `scripts/release.ps1` |
 | How everything is connected | `HostApp.cs`, the only file that knows all the others |

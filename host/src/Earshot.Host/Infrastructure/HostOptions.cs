@@ -25,6 +25,7 @@ public sealed record HostOptions
                                 none without this option
           --no-tray             Do not show the tray icon
           --no-browser          Do not open the settings panel on the first start
+          --after-update <pid>  Used by the updater: wait for the old version, process <pid>, to end
         """;
 
     public string Command { get; init; } = "run";
@@ -39,6 +40,9 @@ public sealed record HostOptions
     public bool NoTray { get; init; }
     public bool NoBrowser { get; init; }
     public bool DryRun { get; init; }
+
+    /// <summary>Started by the updater of the version before, whose process id this is: wait for it to end.</summary>
+    public int? AfterUpdate { get; init; }
 
     public static HostOptions Parse(IReadOnlyList<string> args)
     {
@@ -65,6 +69,10 @@ public sealed record HostOptions
                 "--no-tray" => options with { NoTray = true },
                 "--no-browser" => options with { NoBrowser = true },
                 "--dry-run" => options with { DryRun = true },
+                "--after-update" => options with
+                {
+                    AfterUpdate = int.TryParse(Next(), out var pid) && pid > 0 ? pid : throw new ArgumentException("--after-update needs a process id"),
+                },
                 var unknown => throw new ArgumentException($"Unknown option: {unknown}"),
             };
         }

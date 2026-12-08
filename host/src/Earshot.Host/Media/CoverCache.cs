@@ -12,7 +12,6 @@ namespace Earshot.Host.Media;
 /// </summary>
 public sealed class CoverCache : IDisposable
 {
-    private const int MaxImages = 30;
     private const int MaxRedirects = 3;
 
     private readonly Lock _lock = new();
@@ -21,12 +20,15 @@ public sealed class CoverCache : IDisposable
     private readonly HttpClient _http;
     private readonly ILogger<CoverCache> _logger;
     private readonly Func<IPAddress, bool> _isAddressAllowed;
+    private readonly int _maxImages;
 
     /// <param name="logger">Log.</param>
     /// <param name="isAddressAllowed">Only for the tests, which serve covers from loopback.</param>
-    public CoverCache(ILogger<CoverCache> logger, Func<IPAddress, bool>? isAddressAllowed = null)
+    /// <param name="maxImages">How many images are kept. The oldest go first.</param>
+    public CoverCache(ILogger<CoverCache> logger, Func<IPAddress, bool>? isAddressAllowed = null, int maxImages = 30)
     {
         _logger = logger;
+        _maxImages = maxImages;
         _isAddressAllowed = isAddressAllowed ?? CoverPolicy.IsPublicAddress;
         _http = new HttpClient(new SocketsHttpHandler
         {
@@ -50,7 +52,7 @@ public sealed class CoverCache : IDisposable
             if (_images.All(i => i.Key != key))
             {
                 _images.AddFirst((key, image));
-                if (_images.Count > MaxImages)
+                if (_images.Count > _maxImages)
                 {
                     _images.RemoveLast();
                 }

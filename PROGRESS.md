@@ -196,7 +196,30 @@ of the remote view came late, and the status showed codec names. Details in DECI
 
 Buffer measured in the tests, which is also the delay: Maximum 1.6–1.8 s (was 3.4), High 1.3 s and Saver 1.1 s (were 2.1).
 
+## M13. Playlists and search from the phone, and updates by themselves: DONE
+
+The phone shows the lists of the player and searches in it, with play, like and queue on every song, if the player has an extension
+that speaks the library part of the bridge. The installed copy updates itself from signed releases. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 492 passed, 0 failed |
+| `npm run build --prefix web` | 447 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 80 passed |
+| e2e one suite at a time | library 8, admin 12, onboarding 13, audio 9, media 12: all passed. Remote not run (it uses the mouse) |
+| `scripts/release.ps1 -DryRun` | `Earshot.exe` 0.2.0 of 66.8 MB, smoke test passed, signed, and the signature checked against `ReleaseKeys.cs` |
+| Installed copy | Replaced with 0.2.0 by hand; the panel shows the updater on, and up to date while no release is public |
+| `scripts/check-forbidden-words.ps1` | passed |
+
 ## Para Davinson
+
+### Novedades (2026-12-08)
+- **Playlists y Buscar** en la pantalla principal del móvil. Tocar una playlist la abre (no suena): **Reproducir todo** y sus
+  canciones. En cada canción: tocarla la reproduce, el corazón la guarda en Me gusta, y el botón de al lado la pone en cola.
+  Necesita la extensión propia de tu reproductor: cómo activarla en `local/PERSONAL-NOTES.md`.
+- **Actualizaciones solas**: la copia instalada busca versiones nuevas cada 6 horas y solo instala las firmadas con tu clave,
+  cuando nadie escucha. **Guarda una copia de `local/release-key.pem`** (ver notas personales). Funciona cuando el repo sea público
+  y publiques con `scriptselease.ps1`.
 
 ### Versión elegida: Tailscale (2026-12-07)
 La prueba con WebRTC (sin Tailscale) funcionó con wifi, pero con datos necesita un relé TURN de pago a partir de cierto uso. Te quedas con

@@ -23,6 +23,9 @@ public sealed record PhoneState(
 
     /// <summary>Windows may restart by itself, and Earshot does not start until somebody signs in.</summary>
     public bool RestartPending { get; init; }
+
+    /// <summary>Version of Earshot on the PC. The phone tells the user when it changes.</summary>
+    public string Version { get; init; } = "";
 }
 
 /// <param name="Loopback">There is no virtual cable, so the speakers of the PC sound too.</param>
@@ -93,6 +96,7 @@ public sealed class StateHub : IDisposable
         _clock.GetUtcNow())
     {
         RestartPending = IsRestartPending(),
+        Version = typeof(StateHub).Assembly.GetName().Version?.ToString(3) ?? "",
     };
 
     /// <summary>Sends the new state soon.</summary>

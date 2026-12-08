@@ -12,6 +12,8 @@ export interface MediaCapabilities {
   repeat: boolean;
   volume: boolean;
   like: boolean;
+  /** The player can show its lists, search, and play, queue or like any song. */
+  library: boolean;
 }
 
 export interface MediaSnapshot {
@@ -52,6 +54,8 @@ export interface PhoneState {
   now: string;
   connection: ConnectionKind;
   restartPending: boolean;
+  /** Version of Earshot on the PC. */
+  version: string;
 }
 
 export interface WindowInfo {
@@ -59,4 +63,30 @@ export interface WindowInfo {
   processName: string;
   title: string;
   selected: boolean;
+}
+
+/** A list of songs in the player. `image` is a key for /api/library/picture. */
+export interface LibraryList {
+  id: string;
+  name: string;
+  image: string | null;
+  count: number | null;
+}
+
+export interface LibraryTrack {
+  id: string;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  image: string | null;
+  duration: number | null;
+  liked: boolean | null;
+}
+
+/** Part of the songs of a list, or the results of a search. */
+export interface LibraryPage {
+  name: string | null;
+  image: string | null;
+  total: number | null;
+  items: LibraryTrack[];
 }

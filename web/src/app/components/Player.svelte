@@ -23,6 +23,9 @@
     if (app.lostConnection) {
       return t('pausedByConnection');
     }
+    if (app.updatedTo) {
+      return t('updated', app.updatedTo);
+    }
     return null;
   });
 </script>
@@ -97,6 +100,19 @@
         </button>
       {/if}
     </div>
+
+    {#if can?.library}
+      <div class="library">
+        <button class="small labelled" data-testid="open-lists" onclick={() => app.openLibrary({ kind: 'lists' })}>
+          <Icon name="lists" />
+          <span>{t('lists')}</span>
+        </button>
+        <button class="small labelled" data-testid="open-search" onclick={() => app.openLibrary({ kind: 'search' })}>
+          <Icon name="search" />
+          <span>{t('search')}</span>
+        </button>
+      </div>
+    {/if}
 
     <div class="extras">
       {#if can?.shuffle}
@@ -334,6 +350,17 @@
 
   .spacer {
     flex: 1;
+  }
+
+  .library {
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  .library .small {
+    flex: 1;
+    height: 3.2rem;
+    font-size: 1rem;
   }
 
   .small {

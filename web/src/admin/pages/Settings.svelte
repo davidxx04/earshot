@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { call, type Config, type SetupStep } from '../api';
-  import { t } from '../texts';
+  import { call, type Config, type SetupStep, type UpdateStatus } from '../api';
+  import { t, type AdminKey } from '../texts';
 
   let { refresh }: { refresh: () => Promise<void> } = $props();
 
@@ -11,6 +11,28 @@
   let undone = $state(false);
   let routeLeft = $state(false);
   let remoteStep = $state<SetupStep | null>(null);
+  let updates = $state<UpdateStatus | null>(null);
+  let checking = $state(false);
+
+  const updateTexts: Record<UpdateStatus['state'], AdminKey> = {
+    off: 'updateOff',
+    idle: 'updateIdle',
+    checking: 'updateChecking',
+    upToDate: 'updateUpToDate',
+    downloading: 'updateDownloading',
+    ready: 'updateReady',
+    installing: 'updateInstalling',
+    failed: 'updateFailed',
+  };
+
+  async function checkUpdates() {
+    checking = true;
+    try {
+      updates = await call<UpdateStatus>('POST', '/updates/check');
+    } finally {
+      checking = false;
+    }
+  }
 
   async function save() {
     config = await call<Config>('PUT', '/config', config);
@@ -44,10 +66,11 @@
   onMount(async () => {
     config = await call<Config>('GET', '/config');
     windows = await call('GET', '/windows');
+    updates = await call<UpdateStatus>('GET', '/updates');
   });
 </script>
 
-{#snippet check(key: 'switchOutput' | 'autoLevel' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows', hint: string)}
+{#snippet check(key: 'switchOutput' | 'autoLevel' | 'autoPause' | 'preventSleep' | 'keepDisplayOn' | 'startWithWindows' | 'autoUpdate', hint: string)}
   <label class="check">
     <input type="checkbox" bind:checked={config![key]} data-testid="config-{key}" />
     <span>{t(key)}{#if hint}<small>{hint}</small>{/if}</span>
@@ -98,6 +121,17 @@
           {/each}
         </select>
       </label>
+    </section>
+
+    <section class="group">
+      <h2>{t('groupUpdates')}</h2>
+      {@render check('autoUpdate', t('autoUpdateHint'))}
+      {#if updates}
+        <p class="muted" data-testid="update-status">{t(updateTexts[updates.state], updates.current, updates.latest ?? '', updates.error ?? '')}</p>
+        {#if updates.state !== 'off'}
+          <div><button data-testid="check-updates" disabled={checking} onclick={checkUpdates}>{t('checkUpdates')}</button></div>
+        {/if}
+      {/if}
     </section>
 
     <div class="row">

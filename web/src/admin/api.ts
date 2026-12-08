@@ -40,6 +40,18 @@ export interface Config {
   keepDisplayOn: boolean;
   targetProcess: string | null;
   startWithWindows: boolean;
+  autoUpdate: boolean;
+}
+
+export type UpdateState = 'off' | 'idle' | 'checking' | 'upToDate' | 'downloading' | 'ready' | 'installing' | 'failed';
+
+export interface UpdateStatus {
+  current: string;
+  latest: string | null;
+  state: UpdateState;
+  error: string | null;
+  lastCheck: string | null;
+  automatic: boolean;
 }
 
 export interface Device {

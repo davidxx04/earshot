@@ -40,7 +40,16 @@ internal sealed class TrayApp : ApplicationContext
 
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => OpenPanel("");
-        _timer.Tick += (_, _) => Refresh();
+        _timer.Tick += (_, _) =>
+        {
+            // A new version took over: it waits for this process to end.
+            if (_host.Updates.IsRestartRequested)
+            {
+                ExitThread();
+                return;
+            }
+            Refresh();
+        };
         _timer.Start();
         Refresh();
         _icon.Visible = true;

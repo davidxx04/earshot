@@ -45,7 +45,9 @@ and the settings panel is on a different port, which no route points at.
 A local protocol without authentication, by design of the protocol: any program or web page of the PC can pretend to be a player. The
 worst it can do is show a fake title:
 
-- Texts are limited and never interpreted, messages are limited to 8 KB, and at most 16 players are connected.
+- Texts are limited and never interpreted, messages are limited to 8 KB (1 MB for an answer about the library, only from a player that
+  offered one, and with at most 500 items), and at most 16 players are connected.
+- Pictures of lists and songs follow the rules of covers. The phone asks for them by a key, and only pictures a player named have one.
 - Covers are downloaded by the host with strict rules: only http and https, only public addresses (checked after resolving the
   name, on the very address used to connect), only image types, 5 MB at most, 3 redirects at most. Otherwise a fake player could use
   Earshot to reach your router.
@@ -64,6 +66,20 @@ panel and the phone app are separate builds: the public port does not contain th
   HTTPS, and its installer only runs if its digital signature is valid and belongs to its author.
 - The code to install Tailscale on the phone is the address of its page in the store, written in the code of Earshot.
 - Nothing needs administrator rights except the installers of Tailscale and of the audio driver, for which Windows asks.
+
+## Updates
+
+The installed copy updates itself from the releases of the GitHub repository. Whoever got into that account could publish anything,
+so that is not enough:
+
+- Every `Earshot.exe` is signed (ECDSA P-256 over SHA-256) with a private key that is only on the PC of the author, never in the
+  repository. Earshot carries the public key (`ReleaseKeys.cs`) and deletes a download whose signature does not match it.
+- The version written inside the exe has to be the one of the release, and newer than the running one. So an old signed version cannot
+  be sent back to bring back an old bug.
+- Only https, at most 300 MB. Only the installed copy updates, never a build from source, and never in safe mode.
+- The old exe is kept until the new one has started; if it cannot start, the old one goes back to its place.
+- Losing the private key means that installed copies stop updating (the new key would need a manual install). Leaking it means
+  publishing a version with a new key and asking everybody to install it by hand.
 
 ## Reporting a problem
 

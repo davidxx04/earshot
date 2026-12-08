@@ -86,6 +86,21 @@ const en = {
   pictureMaxHint: 'Full resolution, for good wifi',
   pictureHighHint: 'Up to 1600 pixels wide, 4 Mbps',
   pictureSaverHint: 'Up to 1280 pixels wide, 1.5 Mbps',
+
+  back: 'Back',
+  lists: 'Playlists',
+  search: 'Search',
+  searchPlaceholder: 'Songs, artists, albums',
+  playAll: 'Play all',
+  songs: '{0} songs',
+  addToQueue: 'Add to queue',
+  addedToQueue: 'Added to the queue',
+  noResults: 'Nothing found',
+  noLists: 'There are no playlists in the player.',
+  libraryUnavailable: 'The player is not connected to Earshot right now.',
+  libraryFailed: 'The player did not answer. Try again.',
+  likeFailed: 'The like could not be saved.',
+  updated: 'Earshot was updated on the PC to version {0}',
 };
 
 export type TextKey = keyof typeof en;
@@ -178,6 +193,21 @@ const es: Record<TextKey, string> = {
   pictureMaxHint: 'Resolución completa, para una buena wifi',
   pictureHighHint: 'Hasta 1600 píxeles de ancho, 4 Mbps',
   pictureSaverHint: 'Hasta 1280 píxeles de ancho, 1,5 Mbps',
+
+  back: 'Atrás',
+  lists: 'Playlists',
+  search: 'Buscar',
+  searchPlaceholder: 'Canciones, artistas, álbumes',
+  playAll: 'Reproducir todo',
+  songs: '{0} canciones',
+  addToQueue: 'Poner en cola',
+  addedToQueue: 'Añadida a la cola',
+  noResults: 'No se ha encontrado nada',
+  noLists: 'No hay playlists en el reproductor.',
+  libraryUnavailable: 'El reproductor no está conectado a Earshot ahora mismo.',
+  libraryFailed: 'El reproductor no ha respondido. Vuelve a probar.',
+  likeFailed: 'No se ha podido guardar el me gusta.',
+  updated: 'Earshot se ha actualizado en el PC a la versión {0}',
 };
 
 export function pickLanguage(language: string | undefined): 'en' | 'es' {

@@ -20,6 +20,7 @@ public sealed class HostApp : IAsyncDisposable
     private readonly PowerService _power;
     private readonly SystemMediaController? _systemMedia;
     private readonly PlayerBridge? _bridge;
+    private readonly CoverCache _libraryPictures;
     private readonly PublicServer _public;
     private readonly AdminServer _admin;
     /// <summary>With a phone connected, so that it soon knows how. The rest of the time, one of each few is enough.</summary>
@@ -75,6 +76,8 @@ public sealed class HostApp : IAsyncDisposable
             MediaSessions = _systemMedia;
         }
         Media = new MediaRouter(controllers);
+        _libraryPictures = new CoverCache(Loggers.CreateLogger<CoverCache>(), System.IsCoverAddressAllowed, maxImages: 300);
+        Library = new PlayerLibrary(_bridge, _libraryPictures);
 
         Playback = new PlaybackCoordinator(Listeners, Media, Output, Config, Clock, Loggers.CreateLogger<PlaybackCoordinator>());
         State = new StateHub(Media, MediaSessions, Audio, Listeners, Playback, Clock, Loggers.CreateLogger<StateHub>());
@@ -90,6 +93,23 @@ public sealed class HostApp : IAsyncDisposable
         _public = new PublicServer(this, options.PublicPort ?? ports.Public);
         _admin = new AdminServer(this, options.AdminPort ?? ports.Admin);
         _refresh = new Timer(_ => _ = RefreshAsync());
+
+        // Only the installed single exe replaces itself. A build from source is many files, and safe mode changes nothing.
+        var isSingleFile = !File.Exists(Path.Combine(AppContext.BaseDirectory, typeof(HostApp).Assembly.GetName().Name + ".dll"));
+        var exe = System.Program.Target;
+        Updates = new Updater(
+            new UpdaterSetup(
+                exe,
+                !options.Safe && isSingleFile && string.Equals(Environment.ProcessPath, exe, StringComparison.OrdinalIgnoreCase),
+                typeof(HostApp).Assembly.GetName().Version ?? new Version(0, 0, 0),
+                UpdaterSetup.GitHubApi,
+                Earshot.Core.Update.ReleaseKeys.Trusted,
+                UpdaterSetup.FileVersion,
+                UpdaterSetup.Start),
+            Config,
+            () => Listeners.Count == 0 && !RemoteView.IsActive,
+            Clock,
+            Loggers.CreateLogger<Updater>());
     }
 
     public HostOptions Options { get; }
@@ -106,6 +126,7 @@ public sealed class HostApp : IAsyncDisposable
     public AudioHub Audio { get; }
     public OutputSwitchService Output { get; }
     public MediaRouter Media { get; }
+    public PlayerLibrary Library { get; }
     public IMediaSessionList? MediaSessions { get; }
     public PlaybackCoordinator Playback { get; }
     public StateHub State { get; }
@@ -113,6 +134,7 @@ public sealed class HostApp : IAsyncDisposable
     public Tailscale Tailscale { get; }
     public ConnectionWatch Connections { get; } = new();
     public SetupRunner Setup { get; }
+    public Updater Updates { get; }
 
     public int PublicPort => _public.Port;
     public int AdminPort => _admin.Port;
@@ -142,6 +164,7 @@ public sealed class HostApp : IAsyncDisposable
         await _public.StartAsync();
         await _admin.StartAsync();
         _refresh.Change(TimeSpan.Zero, RefreshInterval);
+        Updates.Start();
         Loggers.CreateLogger<HostApp>().LogInformation(
             "Earshot {Version} started. Public port {Public}, admin port {Admin}", typeof(HostApp).Assembly.GetName().Version, PublicPort, AdminPort);
     }
@@ -154,6 +177,7 @@ public sealed class HostApp : IAsyncDisposable
         }
         // Every piece is closed even if another one fails: the PC must never be left on the silent cable.
         await CloseAsync(_refresh.DisposeAsync);
+        await CloseAsync(Updates.DisposeAsync);
         await CloseAsync(RemoteView.Dispose);
         await CloseAsync(_public.DisposeAsync);
         await CloseAsync(_admin.DisposeAsync);
@@ -167,6 +191,7 @@ public sealed class HostApp : IAsyncDisposable
         await CloseAsync(() => _systemMedia?.Dispose());
         await CloseAsync(State.Dispose);
         await CloseAsync(Covers.Dispose);
+        await CloseAsync(_libraryPictures.Dispose);
         await CloseAsync(_power.Dispose);
         Loggers.Dispose();
         _log.Dispose();

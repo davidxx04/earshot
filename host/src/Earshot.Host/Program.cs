@@ -44,7 +44,16 @@ internal static class Program
     {
         // One host per data folder.
         var name = $"Earshot-{Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes(new AppPaths(options.DataDirectory).Data.ToLowerInvariant()))}";
-        using var mutex = new Mutex(true, name.Length > 250 ? name[^250..] : name, out var isFirst);
+        name = name.Length > 250 ? name[^250..] : name;
+        if (options.AfterUpdate is { } previous)
+        {
+            WaitForExit(previous);
+        }
+        using var mutex = TakeMutex(name, options.AfterUpdate is not null, out var isFirst);
+        if (!isFirst && options.AfterUpdate is not null)
+        {
+            return 3; // the old version is still there: it keeps working, and this one is not needed
+        }
         if (!isFirst)
         {
             ConsoleOutput.WriteLine("Earshot is already running.");
@@ -60,17 +69,56 @@ internal static class Program
         try
         {
             Task.Run(host.StartAsync).GetAwaiter().GetResult();
+            if (options.AfterUpdate is not null)
+            {
+                _ = Task.Run(() => Updater.RemoveOld(host.System.Program.Target));
+            }
             TrayApp.Run(host);
             return 0;
         }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException)
         {
             ConsoleOutput.WriteLine($"Earshot cannot start: {e.Message}");
+            // A new version that does not start gives its place back to the one before.
+            if (options.AfterUpdate is not null && Environment.ProcessPath is { } exe)
+            {
+                mutex.ReleaseMutex();
+                Updater.RollBack(exe);
+            }
             return 4;
         }
         finally
         {
             Task.Run(async () => await host.DisposeAsync()).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>The version before closes itself right after starting this one. It may take some seconds to restore the output.</summary>
+    private static void WaitForExit(int processId)
+    {
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(processId);
+            previous.WaitForExit(TimeSpan.FromSeconds(60));
+        }
+        catch (ArgumentException)
+        {
+            // Already gone.
+        }
+    }
+
+    private static Mutex TakeMutex(string name, bool patient, out bool isFirst)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(patient ? 30 : 0);
+        while (true)
+        {
+            var mutex = new Mutex(true, name, out isFirst);
+            if (isFirst || DateTime.UtcNow >= deadline)
+            {
+                return mutex;
+            }
+            mutex.Dispose();
+            Thread.Sleep(500);
         }
     }
 

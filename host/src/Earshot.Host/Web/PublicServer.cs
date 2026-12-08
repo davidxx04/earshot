@@ -121,7 +121,74 @@ public sealed class PublicServer : IAsyncDisposable
         _app.MapPost("/api/media/select", SelectSession);
         _app.MapPost("/api/media/{command}", ExecuteAsync);
         _app.MapPost("/api/unpair", Unpair);
+        MapLibrary();
         _host.RemoteView.Map(_app, Lifetime);
+    }
+
+    /// <summary>The lists and songs of the player. Each one is a request to the player, which answers through the bridge.</summary>
+    private void MapLibrary()
+    {
+        var library = _host.Library;
+        _app.MapGet("/api/library/lists", (Func<HttpContext, Task<IResult>>)(context =>
+            LibraryAsync(context, async cancel => Results.Json(new { items = await library.ListsAsync(cancel) }, WebServer.Json))));
+        _app.MapGet("/api/library/tracks", (HttpContext context, string? list, int? offset) =>
+            !LibraryProtocol.IsValidId(list) || offset is < 0 or > 100_000
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel => Results.Json(await library.TracksAsync(list!, offset ?? 0, cancel), WebServer.Json)));
+        _app.MapGet("/api/library/search", (HttpContext context, string? q) =>
+            q?.Trim() is not { Length: > 0 and <= LibraryProtocol.MaxQueryLength } query
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel => Results.Json(await library.SearchAsync(query, cancel), WebServer.Json)));
+        _app.MapPost("/api/library/play", (HttpContext context, LibraryRequest request) =>
+            (request.List is null && request.Track is null)
+            || (request.List is not null && !LibraryProtocol.IsValidId(request.List))
+            || (request.Track is not null && !LibraryProtocol.IsValidId(request.Track))
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel =>
+                {
+                    await library.PlayAsync(request.List, request.Track, cancel);
+                    return Results.NoContent();
+                }));
+        _app.MapPost("/api/library/queue", (HttpContext context, LibraryRequest request) =>
+            !LibraryProtocol.IsValidId(request.Track)
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel =>
+                {
+                    await library.QueueAsync(request.Track!, cancel);
+                    return Results.NoContent();
+                }));
+        _app.MapPost("/api/library/like", (HttpContext context, LibraryRequest request) =>
+            !LibraryProtocol.IsValidId(request.Track) || request.Liked is not { } liked
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel => Results.Json(new { liked = await library.LikeAsync(request.Track!, liked, cancel) })));
+        _app.MapGet("/api/library/picture/{key}", async (HttpContext context, string key) =>
+        {
+            if (await library.PictureAsync(key) is not { } picture)
+            {
+                return Results.NotFound();
+            }
+            context.Response.Headers.CacheControl = "private, max-age=604800";
+            return Results.Bytes(picture.Data, picture.ContentType);
+        });
+    }
+
+    /// <summary>Runs a request to the player and turns its failures into answers the phone understands.</summary>
+    private async Task<IResult> LibraryAsync(HttpContext context, Func<CancellationToken, Task<IResult>> ask)
+    {
+        try
+        {
+            return await ask(context.RequestAborted);
+        }
+        catch (LibraryException e)
+        {
+            var status = e.Failure switch
+            {
+                LibraryFailure.Unavailable => StatusCodes.Status503ServiceUnavailable,
+                LibraryFailure.Timeout => StatusCodes.Status504GatewayTimeout,
+                _ => StatusCodes.Status502BadGateway,
+            };
+            return Results.Json(new { error = e.Failure.ToString().ToLowerInvariant() }, statusCode: status);
+        }
     }
 
     private async Task ServeAppAsync(HttpContext context)
@@ -295,4 +362,6 @@ public sealed class PublicServer : IAsyncDisposable
     private sealed record CommandRequest(double? Value);
 
     private sealed record SelectRequest(string? Id);
+
+    private sealed record LibraryRequest(string? List, string? Track, bool? Liked);
 }

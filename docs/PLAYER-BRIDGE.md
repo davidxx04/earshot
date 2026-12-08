@@ -82,6 +82,38 @@ wanted one, so `pause` never starts a paused player.
 Earshot sends `TOGGLE_THUMBS_UP` for likes, which is what every integration implements. The player answers with an
 optimistic `RATING` right away.
 
+## Library (an Earshot extension)
+
+A player may also let the phone browse its library: its lists, the songs of each, and a search. This is not part of
+WebNowPlaying. A player that can do it sends `LIBRARY 1` after the handshake (`LIBRARY 0`, or nothing, means it cannot).
+
+Earshot asks with `LIBRARY_ASK <json>` and the player answers with `LIBRARY_RESULT <json>`, with the same `id`. An answer
+can be up to 1 MB, and only a player that sent `LIBRARY 1` may send one: any other message over 8 KB still closes the
+connection. If there is no answer in 15 s, the phone is told that the player did not answer.
+
+| `op` | Asks with | Answer |
+|---|---|---|
+| `lists` | – | `{"items": [{"id", "name", "image", "count"}]}`. The liked songs first, if the player has them |
+| `tracks` | `list`, `offset`, `limit` (at most 100) | `{"name", "image", "total", "items": [song]}` |
+| `search` | `query` (at most 200 characters), `limit` | `{"items": [song]}` |
+| `play` | `list` and/or `track` | `{}`. A list alone plays from its start; a song with its list plays it inside the list; a song alone plays it alone |
+| `queue` | `track` | `{}`. Adds the song to the queue of the player |
+| `like` | `track`, `liked` | `{"liked": true/false}`, what the song is now |
+
+A song is `{"id", "title", "artist", "album", "image", "duration", "liked"}` (`duration` in seconds, `liked` may be
+missing). Ids are opaque texts of up to 300 characters, and Earshot gives them back as they came. A player that cannot do
+something answers `{"id", "error": "text"}`; the text is logged and the phone says that it could not be done.
+
+Example:
+
+```
+→ LIBRARY_ASK {"id":"7","op":"tracks","list":"list:1","offset":0,"limit":100}
+← LIBRARY_RESULT {"id":"7","name":"Road Trip","image":"https://...","total":3,"items":[...]}
+```
+
+Pictures follow the rules of covers: the phone gets a key and Earshot downloads the picture, and only pictures that a
+player named can be asked for.
+
 ## Coverage
 
 | Feature | State | Command |
@@ -93,6 +125,7 @@ optimistic `RATING` right away.
 | Shuffle | `SHUFFLE` | `TOGGLE_SHUFFLE` |
 | Repeat | `REPEAT` | `TOGGLE_REPEAT` |
 | Volume | `VOLUME` | `SET_VOLUME` |
+| Lists, songs, search, queue | – | `LIBRARY_ASK` (extension) |
 
 ## Port already in use
 
@@ -104,7 +137,8 @@ settings panel, and keeps working with the Windows media controls only.
 - The server only listens on loopback.
 - It is a local, unauthenticated protocol by design: any program on the PC (and any web page open on the PC that connects
   to `ws://localhost`) can pretend to be a player. The worst it can do is show a fake title, because nothing received from
-  a player is ever executed, texts are length-limited, and commands only travel towards the player.
+  a player is ever executed, texts are length-limited, and commands only travel towards the player. A fake player that
+  says it has a library can show fake lists, and receive the ids of the songs the phone taps.
 - Covers are fetched with strict rules (http/https only, public addresses only, image types only, size limit), so a fake
   player cannot use Earshot to reach other machines on the network.
 - `bridge.allowedOrigins` in the config restricts which browser origins may connect, if you want to.

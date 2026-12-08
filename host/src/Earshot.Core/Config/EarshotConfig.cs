@@ -11,6 +11,7 @@ public sealed class EarshotConfig
     public RemoteConfig Remote { get; set; } = new();
     public NetworkConfig Network { get; set; } = new();
     public SetupConfig Setup { get; set; } = new();
+    public UpdatesConfig Updates { get; set; } = new();
     public List<DeviceRecord> Devices { get; set; } = [];
 }
 
@@ -100,6 +101,15 @@ public sealed class SetupConfig
 
     /// <summary>The audio driver was installed without its window. If it did not work, the next attempt shows it.</summary>
     public bool CableTriedSilently { get; set; }
+}
+
+public sealed class UpdatesConfig
+{
+    /// <summary>Look for new versions every few hours and install them when nobody is listening.</summary>
+    public bool Automatic { get; set; } = true;
+
+    /// <summary>GitHub repository whose releases are the versions of Earshot.</summary>
+    public string Repository { get; set; } = "davidxx04/earshot";
 }
 
 /// <summary>A paired phone. Only the hash of its token is stored.</summary>

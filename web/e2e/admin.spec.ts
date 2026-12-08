@@ -153,3 +153,10 @@ test('when the PC is off, the phone says so and recovers', async ({ browser, hos
   await expect(app.getByTestId('title')).toBeVisible();
   await phone.close();
 });
+
+test('a copy that is not the installed one says it does not update itself', async ({ page, host }) => {
+  await openPanel(page, host);
+  await page.getByTestId('nav-settings').click();
+  await expect(page.getByTestId('update-status')).toHaveText(/^Version \d+\.\d+\.\d+\. This copy does not update itself/);
+  await expect(page.getByTestId('check-updates')).toBeHidden();
+});

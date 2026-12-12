@@ -97,7 +97,7 @@ test('the back button goes back one screen', async ({ page }) => {
   await page.getByTestId('list').filter({ hasText: 'Road Trip' }).click();
   await page.goBack();
   await expect(page.getByTestId('library').getByRole('heading')).toHaveText('Playlists');
-  await page.getByLabel('Back').click();
+  await page.getByLabel('Back', { exact: true }).click();
   await expect(page.getByTestId('library')).toBeHidden();
 });
 
@@ -105,7 +105,7 @@ test('says so when the player is gone', async ({ page }) => {
   await page.getByTestId('open-lists').click();
   await expect(page.getByTestId('list')).toHaveCount(3);
   player.close();
-  await page.getByLabel('Back').click();
+  await page.getByLabel('Back', { exact: true }).click();
   await expect(page.getByTestId('open-lists')).toBeHidden();
 });
 
@@ -119,4 +119,60 @@ test('without the extension there are no buttons', async ({ page, host }) => {
   } finally {
     plain.close();
   }
+});
+
+test('a long press on the song of the player opens its menu: queue, add to a list and like', async ({ page }) => {
+  const menu = page.getByTestId('song-menu');
+  await page.getByTestId('track-info').click({ delay: 700 });
+  await expect(menu).toContainText('Paper Lanterns');
+  await menu.getByTestId('menu-queue').click();
+  await expect(page.getByTestId('toast')).toHaveText('Added to the queue');
+  await expect(menu).toBeHidden();
+  expect(player.queued).toEqual(['track:1']);
+
+  await page.getByTestId('track-info').click({ delay: 700 });
+  await menu.getByTestId('menu-add').click();
+  // Only the lists that take songs.
+  await expect(menu.getByTestId('menu-list')).toHaveText(['Road Trip']);
+  await menu.getByTestId('menu-list').click();
+  await expect(page.getByTestId('toast')).toHaveText('Added to Road Trip');
+  expect(player.added).toEqual(['list:1 track:1']);
+
+  await page.getByTestId('track-info').click({ delay: 700 });
+  await menu.getByTestId('menu-like').click();
+  await expect(page.getByTestId('like')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a long press on a song of a list opens its menu instead of playing it', async ({ page }) => {
+  await page.getByTestId('open-lists').click();
+  await page.getByTestId('list').filter({ hasText: 'Road Trip' }).click();
+  await page.getByLabel('Play: Copper Moon').click({ delay: 700 });
+  await expect(page.getByTestId('song-menu')).toContainText('Copper Moon');
+  expect(player.asks.some((ask) => ask.op === 'play')).toBe(false);
+
+  await page.getByTestId('menu-like').click();
+  await expect(page.getByTestId('track').nth(2).getByTestId('track-like')).toHaveAttribute('aria-pressed', 'true');
+  expect(player.liked.has('track:3')).toBe(true);
+});
+
+test('the bar of what sounds goes back to the player from any screen of the library', async ({ page }) => {
+  await page.getByTestId('open-lists').click();
+  await page.getByTestId('list').filter({ hasText: 'Road Trip' }).click();
+  await expect(page.getByTestId('now-bar')).toContainText('Paper Lanterns');
+  await expect(page.getByTestId('now-bar')).toContainText('Ida Solberg – Small Fires');
+  await page.getByLabel('Back to the player').click();
+  await expect(page.getByTestId('library')).toBeHidden();
+  await expect(page.getByTestId('title')).toHaveText('Paper Lanterns');
+});
+
+test('the browser shows none of its menus, and nothing can be selected', async ({ page }) => {
+  const lists = page.getByTestId('open-lists');
+  const prevented = await lists.evaluate((element) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(true);
+  expect(await page.getByTestId('title').evaluate((element) => getComputedStyle(element).userSelect)).toBe('none');
+  await expect(page.getByTestId('credits')).toHaveText('Ida Solberg – Small Fires');
 });

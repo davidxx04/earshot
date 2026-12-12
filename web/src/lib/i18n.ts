@@ -8,7 +8,6 @@ const en = {
   unlike: 'Remove like',
   shuffle: 'Shuffle',
   repeat: 'Repeat',
-  volume: 'Volume',
   seek: 'Position',
   remoteView: 'Remote view',
   nothingPlaying: 'Nothing playing',
@@ -22,7 +21,6 @@ const en = {
 
   quality: 'Audio quality',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Maximum quality on wifi, High on mobile data or through a relay',
   qualityMax: 'Maximum quality',
   qualityMaxHint: 'Lossless (FLAC)',
   qualityHigh: 'High',
@@ -101,6 +99,16 @@ const en = {
   libraryFailed: 'The player did not answer. Try again.',
   likeFailed: 'The like could not be saved.',
   updated: 'Earshot was updated on the PC to version {0}',
+  settings: 'Settings',
+  connectedTo: 'Connected to',
+  songMenu: 'Options for {0}',
+  addToList: 'Add to a playlist',
+  addedToList: 'Added to {0}',
+  chooseList: 'Add to',
+  noEditableLists: 'You have no playlists you can add songs to.',
+  saveLike: 'Save to your liked songs',
+  removeLike: 'Remove from your liked songs',
+  backToPlayer: 'Back to the player',
 };
 
 export type TextKey = keyof typeof en;
@@ -115,7 +123,6 @@ const es: Record<TextKey, string> = {
   unlike: 'Quitar me gusta',
   shuffle: 'Aleatorio',
   repeat: 'Repetir',
-  volume: 'Volumen',
   seek: 'Posición',
   remoteView: 'Vista remota',
   nothingPlaying: 'No suena nada',
@@ -129,7 +136,6 @@ const es: Record<TextKey, string> = {
 
   quality: 'Calidad de audio',
   qualityAuto: 'Auto',
-  qualityAutoHint: 'Calidad máxima con wifi, Alta con datos o por retransmisión',
   qualityMax: 'Calidad máxima',
   qualityMaxHint: 'Sin pérdidas (FLAC)',
   qualityHigh: 'Alta',
@@ -208,6 +214,16 @@ const es: Record<TextKey, string> = {
   libraryFailed: 'El reproductor no ha respondido. Vuelve a probar.',
   likeFailed: 'No se ha podido guardar el me gusta.',
   updated: 'Earshot se ha actualizado en el PC a la versión {0}',
+  settings: 'Ajustes',
+  connectedTo: 'Conectado a',
+  songMenu: 'Opciones de {0}',
+  addToList: 'Añadir a una playlist',
+  addedToList: 'Añadida a {0}',
+  chooseList: 'Añadir a',
+  noEditableLists: 'No tienes playlists a las que se puedan añadir canciones.',
+  saveLike: 'Guardar en Me gusta',
+  removeLike: 'Quitar de Me gusta',
+  backToPlayer: 'Volver al reproductor',
 };
 
 export function pickLanguage(language: string | undefined): 'en' | 'es' {

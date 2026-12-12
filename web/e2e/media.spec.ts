@@ -25,7 +25,7 @@ const readAudio = (page: Page) =>
   }));
 
 test('shows what the player says', async ({ page }) => {
-  await expect(page.getByTestId('credits')).toHaveText('Ida Solberg · Small Fires');
+  await expect(page.getByTestId('credits')).toHaveText('Ida Solberg – Small Fires');
   await expect(page.getByTestId('progress')).toContainText('3:20');
   await expect(page.getByTestId('like')).toBeVisible();
   await expect(page.getByTestId('like-hint')).toBeHidden();
@@ -84,8 +84,8 @@ test('every control reaches the player', async ({ page }) => {
   await page.getByLabel('Repeat').click();
   await expect(page.getByLabel('Repeat')).toHaveAttribute('data-repeat', 'one');
 
-  await page.getByLabel('Volume').fill('30');
-  await expect.poll(() => player.state.VOLUME).toBe('30');
+  // The volume is the one of the phone: there is no slider for the player.
+  await expect(page.getByLabel('Volume')).toHaveCount(0);
   await page.getByLabel('Position').fill('100');
   await expect.poll(() => player.state.POSITION).toBe('1:40');
   await expect(page.getByTestId('progress')).toContainText('1:40');
@@ -194,7 +194,6 @@ test('without a player on the bridge there is no like', async ({ page }) => {
   await expect(page.getByTestId('title')).toHaveText('Night Train Home');
   await expect(page.getByTestId('like')).toBeHidden();
   await expect(page.getByTestId('like-hint')).toHaveText('Connect your player via WebNowPlaying to enable likes');
-  await expect(page.getByLabel('Volume')).toBeHidden();
 
   // And now there are several sessions to choose from.
   await page.getByTestId('status').click();

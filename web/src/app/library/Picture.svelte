@@ -2,10 +2,11 @@
   import Icon from '../../lib/Icon.svelte';
   import { pictureUrl } from '../../lib/library';
 
-  let { image, size = 3 }: { image: string | null; size?: number } = $props();
+  /** `image` is a key of the library; `src`, an address the phone already has (the cover of the player). */
+  let { image = null, src = null, size = 3 }: { image?: string | null; src?: string | null; size?: number } = $props();
 
   let failed = $state(false);
-  const url = $derived(failed ? null : pictureUrl(image));
+  const url = $derived(failed ? null : (src ?? pictureUrl(image)));
 </script>
 
 <div class="picture" style:--size="{size}rem">

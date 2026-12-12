@@ -211,7 +211,28 @@ that speaks the library part of the bridge. The installed copy updates itself fr
 | Installed copy | Replaced with 0.2.0 by hand; the panel shows the updater on, and up to date while no release is public |
 | `scripts/check-forbidden-words.ps1` | passed |
 
+## M14. Ready to publish: a cleaner phone: DONE
+
+No menus of the browser on long presses, a menu of the song on long press (add to a playlist, queue, like), a bar with what sounds in
+the library, High quality by default, no volume slider, settings behind a gear, a status label colored as a whole, and new type.
+Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 495 passed, 0 failed |
+| `npm run build --prefix web` | 452 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 79 passed |
+| e2e one suite at a time | library 12, media 12, onboarding 13, admin 12, audio 9: all passed (one audio test failed once under load and passed twice alone). Remote not run |
+| `scripts/check-forbidden-words.ps1` | passed |
+
 ## Para Davinson
+
+### Novedades (2026-12-12)
+- Mantener pulsada una canción (en la pantalla principal o en una lista) abre su menú: **añadir a una playlist**, poner en cola, me gusta.
+- En Playlists y Buscar, abajo sale **lo que suena**; tocándolo vuelves al reproductor.
+- Calidad **Alta** siempre por defecto, sin barra de volumen, ajustes detrás de la **rueda** (arriba a la izquierda), el estado de
+  arriba a la derecha cambia de color entero, y letra nueva (Jost para los títulos).
+- Lo de «añadir a una playlist» necesita la extensión nueva del reproductor (ver notas personales).
 
 ### Novedades (2026-12-08)
 - **Playlists y Buscar** en la pantalla principal del móvil. Tocar una playlist la abre (no suena): **Reproducir todo** y sus
@@ -219,7 +240,8 @@ that speaks the library part of the bridge. The installed copy updates itself fr
   Necesita la extensión propia de tu reproductor: cómo activarla en `local/PERSONAL-NOTES.md`.
 - **Actualizaciones solas**: la copia instalada busca versiones nuevas cada 6 horas y solo instala las firmadas con tu clave,
   cuando nadie escucha. **Guarda una copia de `local/release-key.pem`** (ver notas personales). Funciona cuando el repo sea público
-  y publiques con `scriptselease.ps1`.
+  y publiques con `scripts
+elease.ps1`.
 
 ### Versión elegida: Tailscale (2026-12-07)
 La prueba con WebRTC (sin Tailscale) funcionó con wifi, pero con datos necesita un relé TURN de pago a partir de cierto uso. Te quedas con

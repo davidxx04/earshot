@@ -5,6 +5,7 @@
   import { getLists, getTracks, LibraryError, queue, search, setLiked, type LibraryProblem } from '../../lib/library';
   import type { LibraryList, LibraryTrack } from '../../lib/types';
   import { app, type LibraryView } from '../store.svelte';
+  import NowBar from './NowBar.svelte';
   import Picture from './Picture.svelte';
   import TrackRow from './TrackRow.svelte';
 
@@ -22,7 +23,6 @@
   let query = $state('');
   /** The search whose results are shown. */
   let searched = $state('');
-  let toast = $state<string | null>(null);
 
   let scroller = $state<HTMLElement>();
   let input = $state<HTMLInputElement>();
@@ -31,7 +31,6 @@
   let generation = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let searching: AbortController | null = null;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
     const current = view;
@@ -201,9 +200,7 @@
   }
 
   function show(text: string): void {
-    toast = text;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = null), 2200);
+    app.showToast(text);
   }
 
   function problemOf(error: unknown): LibraryProblem {
@@ -289,6 +286,7 @@
             onplay={() => playTrack(track)}
             onlike={() => void toggleLike(track)}
             onqueue={() => addToQueue(track)}
+            onmenu={() => app.openSongMenu(track)}
           />
         {/each}
       </ul>
@@ -309,9 +307,7 @@
     {/if}
   </div>
 
-  {#if toast}
-    <p class="toast" role="status" data-testid="toast">{toast}</p>
-  {/if}
+  <NowBar />
 </div>
 
 <style>
@@ -346,7 +342,8 @@
 
   h1 {
     min-width: 0;
-    font: 800 2.1rem/1 var(--title);
+    font: 600 1.85rem/1.1 var(--title);
+    letter-spacing: -0.01em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -379,7 +376,7 @@
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0.25rem 0.6rem max(env(safe-area-inset-bottom), 1.5rem);
+    padding: 0.25rem 0.6rem 1rem;
   }
 
   ul {
@@ -457,8 +454,7 @@
     border-radius: 1.5rem;
     background: var(--accent);
     color: var(--on-accent);
-    font: 750 1.25rem/1 var(--title);
-    letter-spacing: 0.01em;
+    font: 600 1.1rem/1 var(--title);
   }
 
   .play-all:active {
@@ -515,28 +511,6 @@
     }
     50% {
       transform: scaleY(1);
-    }
-  }
-
-  .toast {
-    position: absolute;
-    left: 50%;
-    bottom: max(env(safe-area-inset-bottom), 1.2rem);
-    transform: translateX(-50%);
-    max-width: calc(100% - 2rem);
-    padding: 0.7rem 1.1rem;
-    border-radius: 1rem;
-    background: var(--text);
-    color: var(--background);
-    font-weight: 600;
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
-    animation: rise 0.25s ease both;
-  }
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translate(-50%, 0.6rem);
     }
   }
 </style>

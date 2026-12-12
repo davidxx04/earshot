@@ -47,7 +47,7 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] Maximum, High and Saver sound right, for 10 minutes each.
 - [ ] The measured kbps and the buffer make sense (about 1 s in Opus, 1.5 s in FLAC).
 - [ ] Pausing on the phone is silent at once. Playing again, the music comes back in about 1–2 s.
-- [ ] Auto: Maximum on wifi. Turning wifi off changes to High.
+- [ ] High is chosen by default, on wifi and on mobile data, and another choice is kept after closing the app.
 
 ### In the street
 - [ ] Going from wifi to mobile data: the sound comes back by itself, with the **screen off**, in a few seconds.
@@ -66,7 +66,7 @@ These need a person, a phone, or changes on the system that the tests never make
 ### Player bridge
 - [ ] With the integration enabled, the title and the cover arrive, and the heart appears.
 - [ ] Like from the phone: it is liked in the player. Remove it: it is removed.
-- [ ] Skip, seek, shuffle, repeat and volume.
+- [ ] Skip, seek, shuffle and repeat.
 - [ ] Some integrations only refresh the like on a track change: like a track **on the PC** and see when the phone notices.
 - [ ] With another WebNowPlaying program open, the panel says that the port is taken, and the rest works.
 - [ ] Without the integration, the fallback works (no heart).

@@ -1,4 +1,4 @@
-import type { LibraryList, LibraryPage } from './types';
+import type { LibraryList, LibraryPage, LibraryTrack } from './types';
 
 /** Why a request about the library failed. */
 export type LibraryProblem = 'unavailable' | 'failed';
@@ -29,6 +29,17 @@ export function search(query: string, signal?: AbortSignal): Promise<LibraryPage
 /** A whole list (no track), a song inside a list, or one song alone (no list). */
 export async function play(list: string | null, track: string | null): Promise<void> {
   await call('/api/library/play', { list, track });
+}
+
+/** The song that sounds now, or null if the player has none. */
+export async function nowPlaying(): Promise<LibraryTrack | null> {
+  const answer = await call<{ item: LibraryTrack | null }>('/api/library/now');
+  return answer.item;
+}
+
+/** Adds a song at the end of a list. */
+export async function addToList(list: string, track: string): Promise<void> {
+  await call('/api/library/add', { list, track });
 }
 
 export async function queue(track: string): Promise<void> {

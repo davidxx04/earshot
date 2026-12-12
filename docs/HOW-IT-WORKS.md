@@ -78,7 +78,11 @@ the `LIBRARY_RESULT` with the same id. Pictures come through the PC, like covers
 
 Opening a list does not play it: it shows **Play all** and its songs. A tap on a song plays it (inside its list, or alone if it comes
 from a search), and the phone starts listening if it was not. The heart and the queue button act on that song. Lists arrive in pages of
-100 while scrolling. The phone's back button goes back one screen (`history.pushState`).
+100 while scrolling. The phone's back button goes back one screen (`history.pushState`), and the bar of what sounds at the bottom goes
+back to the player from any of them.
+
+A long press on a song (in a list, or the one of the player screen) opens its menu: add it to a playlist, queue it, like it. For the song of
+the player screen the phone first asks which one it is (`now`), since the bridge only says its title.
 
 ## What happens when the signal is lost
 
@@ -122,7 +126,7 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
 Tailscale joins the phone and the PC directly when the networks in between allow it, and through one of its servers when they do not. The
 second is slower, and worth knowing when something cuts out. The host asks `tailscale status` every 20 s while a phone is connected, finds
 the phone by the address that Tailscale puts in `X-Forwarded-For`, and tells it. Every connection starts through a relay for a moment, so it
-only counts the second time (`ConnectionWatch`). With a relay, *Auto* uses Opus instead of lossless.
+only counts the second time (`ConnectionWatch`). The sound stays in the quality chosen either way (High unless the user picks another).
 
 ## Pairing
 

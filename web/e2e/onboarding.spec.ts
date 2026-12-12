@@ -76,9 +76,9 @@ test.describe('how the phone is connected', () => {
       await changeState(page, { connection });
       await host.open(page);
       await page.getByTestId('status').click();
-      await expect(page.getByTestId('connection')).toHaveText(text!);
-      // Auto leaves lossless audio for direct connections.
-      await expect(page.getByTestId('quality-auto')).toContainText(connection === 'direct' ? '~380 MB/h' : '~85 MB/h');
+      await expect(page.getByTestId('connection')).toHaveText(`Connection: ${text}`);
+      // The sound is High whatever the connection.
+      await expect(page.getByTestId('quality-high')).toHaveAttribute('aria-checked', 'true');
     });
   }
 
@@ -97,11 +97,11 @@ test.describe('how the phone is connected', () => {
     await expect(page.getByTestId('restart-pending')).toContainText('Windows is waiting to restart');
   });
 
-  test('through a relay the audio that plays is not lossless', async ({ page, host }) => {
-    await changeState(page, { connection: 'relayed' });
+  test('the settings say which PC this is', async ({ page, host }) => {
     await host.open(page);
-    await page.getByTestId('listen').click();
-    await expect(page.getByTestId('status-quality')).toHaveText('High', { timeout: 20_000 });
+    await page.getByTestId('settings').click();
+    await expect(page.getByTestId('host-name')).not.toBeEmpty();
+    await expect(page.getByTestId('host-name')).not.toHaveText('–');
   });
 });
 

@@ -61,15 +61,19 @@ for (const quality of ['max', 'high', 'saver']) {
   });
 }
 
-test('the status says the quality by its name', async ({ page, host }) => {
+test('the sound is High until another quality is chosen, and the choice is kept', async ({ page, host }) => {
+  // A phone that had Auto, the old default, gets High too.
+  await page.addInitScript(() => localStorage.getItem('earshot.quality') ?? localStorage.setItem('earshot.quality', 'auto'));
   await host.open(page);
-  await choose(page, 'saver');
-  await page.getByTestId('listen').click();
-  await expect(page.getByTestId('status-quality')).toHaveText('Saver');
-  await choose(page, 'max');
-  await expect(page.getByTestId('status-quality')).toHaveText('Maximum quality');
-  await page.getByTestId('status').click();
+  await page.getByTestId('settings').click();
+  await expect(page.getByTestId('quality-high')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('quality-max')).toContainText('Lossless (FLAC)');
+  await page.getByTestId('quality-saver').click();
+  await expect(page.getByTestId('quality-saver')).toHaveAttribute('aria-checked', 'true');
+
+  await page.reload();
+  await page.getByTestId('settings').click();
+  await expect(page.getByTestId('quality-saver')).toHaveAttribute('aria-checked', 'true');
 });
 
 test('changes quality without stopping', async ({ page, host }) => {

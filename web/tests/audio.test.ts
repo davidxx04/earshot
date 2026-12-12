@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Backoff } from '../src/lib/backoff';
 import { DelayTarget, jumpToLive, StallDetector, towardsLive } from '../src/lib/liveBuffer';
-import { isMetered, isQualitySetting, QUALITIES, resolveQuality, resolveVideoQuality } from '../src/lib/quality';
+import { audioQualityFrom, isMetered, isQualitySetting, QUALITIES, resolveVideoQuality } from '../src/lib/quality';
 import { SilenceWatch } from '../src/lib/silence';
 import { Throughput } from '../src/lib/throughput';
 
@@ -116,14 +116,11 @@ describe('SilenceWatch', () => {
 });
 
 describe('quality', () => {
-  it('auto is lossless on wifi and Opus 192 on mobile data', () => {
-    expect(resolveQuality('auto', false)).toBe('max');
-    expect(resolveQuality('auto', true)).toBe('high');
-  });
-
-  it('a fixed choice ignores the network', () => {
-    expect(resolveQuality('max', true)).toBe('max');
-    expect(resolveQuality('saver', false)).toBe('saver');
+  it('the sound is High unless another one was chosen, also for phones that had Auto', () => {
+    expect(audioQualityFrom(null)).toBe('high');
+    expect(audioQualityFrom('auto')).toBe('high');
+    expect(audioQualityFrom('max')).toBe('max');
+    expect(audioQualityFrom('saver')).toBe('saver');
   });
 
   it('unknown networks count as wifi, and saving data counts as mobile', () => {

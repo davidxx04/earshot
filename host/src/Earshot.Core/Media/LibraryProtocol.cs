@@ -4,7 +4,8 @@ using System.Text.Json.Nodes;
 namespace Earshot.Core.Media;
 
 /// <summary>A list of songs the user keeps in the player: a playlist, or the songs they liked.</summary>
-public sealed record LibraryList(string Id, string Name, string? ImageUrl, int? Count);
+/// <param name="Editable">Songs can be added to it: the user made it, or it is shared with them. Null if the player does not say.</param>
+public sealed record LibraryList(string Id, string Name, string? ImageUrl, int? Count, bool? Editable = null);
 
 public sealed record LibraryTrack(string Id, string Title, string? Artist, string? Album, string? ImageUrl, double? DurationSeconds, bool? Liked);
 
@@ -51,6 +52,12 @@ public static class LibraryProtocol
     public const string Play = "play";
     public const string Queue = "queue";
     public const string Like = "like";
+
+    /// <summary>The song that the player has now, as a song of a list, so that the phone can queue it or add it to a list.</summary>
+    public const string Now = "now";
+
+    /// <summary>Adds a song at the end of a list.</summary>
+    public const string Add = "add";
 
     /// <summary>A page of a long list is the biggest message, far below this.</summary>
     public const int MaxResultBytes = 1024 * 1024;
@@ -111,7 +118,7 @@ public static class LibraryProtocol
         {
             if (Id(item) is { } id && Text(item, "name") is { } name)
             {
-                lists.Add(new LibraryList(id, name, Url(item, "image"), Count(item, "count")));
+                lists.Add(new LibraryList(id, name, Url(item, "image"), Count(item, "count"), Bool(item, "editable")));
             }
         }
         return lists;
@@ -122,14 +129,22 @@ public static class LibraryProtocol
         var tracks = new List<LibraryTrack>();
         foreach (var item in Items(body))
         {
-            if (Id(item) is { } id && Text(item, "title") is { } title)
+            if (ReadTrack(item) is { } track)
             {
-                tracks.Add(new LibraryTrack(
-                    id, title, Text(item, "artist"), Text(item, "album"), Url(item, "image"), Seconds(item, "duration"), Bool(item, "liked")));
+                tracks.Add(track);
             }
         }
         return new LibraryPage(Text(body, "name"), Url(body, "image"), Count(body, "total"), tracks);
     }
+
+    /// <summary>The answer to <see cref="Now"/>: the song in "item", or nothing.</summary>
+    public static LibraryTrack? ReadNow(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Object && body.TryGetProperty("item", out var item) ? ReadTrack(item) : null;
+
+    private static LibraryTrack? ReadTrack(JsonElement item) =>
+        Id(item) is { } id && Text(item, "title") is { } title
+            ? new LibraryTrack(id, title, Text(item, "artist"), Text(item, "album"), Url(item, "image"), Seconds(item, "duration"), Bool(item, "liked"))
+            : null;
 
     public static bool? ReadLiked(JsonElement body) => Bool(body, "liked");
 

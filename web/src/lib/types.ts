@@ -71,6 +71,8 @@ export interface LibraryList {
   name: string;
   image: string | null;
   count: number | null;
+  /** Songs can be added to it. Null if the player does not say. */
+  editable?: boolean | null;
 }
 
 export interface LibraryTrack {

@@ -25,6 +25,8 @@ export class FakePlayer {
   /** Requests about the library, as they came. */
   readonly asks: Record<string, unknown>[] = [];
   readonly queued: string[] = [];
+  /** Songs added to lists, as "list track". */
+  readonly added: string[] = [];
   readonly liked = new Set(['track:2']);
   /** When true it receives orders but does not obey them. */
   stubborn = false;
@@ -134,9 +136,9 @@ export class FakePlayer {
     switch (ask.op) {
       case 'lists':
         answer.items = [
-          { id: 'list:liked', name: 'Liked songs', count: this.liked.size },
-          { id: 'list:1', name: 'Road Trip', count: SONGS.length },
-          { id: 'list:long', name: 'Long one', count: LONG.length },
+          { id: 'list:liked', name: 'Liked songs', count: this.liked.size, editable: false },
+          { id: 'list:1', name: 'Road Trip', count: SONGS.length, editable: true },
+          { id: 'list:long', name: 'Long one', count: LONG.length, editable: false },
         ];
         break;
       case 'tracks': {
@@ -160,6 +162,14 @@ export class FakePlayer {
       case 'queue':
         this.queued.push(String(ask.track));
         break;
+      case 'add':
+        this.added.push(`${String(ask.list)} ${String(ask.track)}`);
+        break;
+      case 'now': {
+        const song = [...SONGS, ...LONG].find((s) => s.title === this.state.TITLE);
+        answer.item = song ? tracks([song])[0] : null;
+        break;
+      }
       case 'like':
         if (ask.liked) {
           this.liked.add(String(ask.track));

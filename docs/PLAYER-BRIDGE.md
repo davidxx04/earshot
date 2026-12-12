@@ -93,12 +93,14 @@ connection. If there is no answer in 15 s, the phone is told that the player did
 
 | `op` | Asks with | Answer |
 |---|---|---|
-| `lists` | – | `{"items": [{"id", "name", "image", "count"}]}`. The liked songs first, if the player has them |
+| `lists` | – | `{"items": [{"id", "name", "image", "count", "editable"}]}`. The liked songs first, if the player has them. `editable`: songs can be added to it |
 | `tracks` | `list`, `offset`, `limit` (at most 100) | `{"name", "image", "total", "items": [song]}` |
 | `search` | `query` (at most 200 characters), `limit` | `{"items": [song]}` |
 | `play` | `list` and/or `track` | `{}`. A list alone plays from its start; a song with its list plays it inside the list; a song alone plays it alone |
 | `queue` | `track` | `{}`. Adds the song to the queue of the player |
 | `like` | `track`, `liked` | `{"liked": true/false}`, what the song is now |
+| `now` | – | `{"item": song}`, the song that sounds now, or `{"item": null}` |
+| `add` | `list`, `track` | `{}`. Adds the song at the end of the list |
 
 A song is `{"id", "title", "artist", "album", "image", "duration", "liked"}` (`duration` in seconds, `liked` may be
 missing). Ids are opaque texts of up to 300 characters, and Earshot gives them back as they came. A player that cannot do

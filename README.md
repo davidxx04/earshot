@@ -1,7 +1,7 @@
 # Earshot
 
 **Hear your PC from your phone, wherever you are.** Earshot streams whatever your Windows PC is playing to your Android phone,
-lets you control the player (play, skip, like, volume...), and opens a remote view of any window when you need it.
+lets you control the player (play, skip, like, queue...), and opens a remote view of any window when you need it.
 
 It works with any app, because it captures the audio of the PC. No accounts, no servers of ours, no ads: your phone talks
 directly to your PC through your own [Tailscale](https://tailscale.com) network.
@@ -13,15 +13,15 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
 ## Features
 
-- **Audio of the whole PC**, lossless (FLAC) or in Opus at 192 or 96 kbps. *Auto* uses lossless on wifi and Opus on mobile data.
+- **Audio of the whole PC**, in Opus at 192 kbps by default, or lossless (FLAC) or Opus at 96 kbps if you choose.
 - **Survives the street**: reconnects by itself when you go from wifi to mobile data, jumps back to live if it falls behind,
   and pauses the player if the connection is lost, so you do not miss the song.
 - **Lock screen and headphone buttons**, with cover, title and progress.
-- **Likes, shuffle, repeat, seek and volume** for any player with a WebNowPlaying integration, and the standard Windows
+- **Likes, shuffle, repeat and seek** for any player with a WebNowPlaying integration, and the standard Windows
   media controls for everything else.
 - **Silent speakers**: while you listen, the sound goes to a virtual audio cable. When you stop, your output comes back.
 - **Your playlists and search on the phone**, if your player has an extension that speaks the library part of the bridge: open a
-  list, play it all or one song, like or queue any song.
+  list, play it all or one song, like or queue any song, and a long press on a song adds it to a playlist.
 - **Updates by themselves**: the installed copy downloads new versions, checks that they are signed by the author and installs
   them when nobody is listening.
 - **Remote view on demand**: see one window of the PC and use it with taps, double taps, long press, scroll, pinch zoom and the

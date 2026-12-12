@@ -6,7 +6,9 @@
   import Offline from './components/Offline.svelte';
   import Pairing from './components/Pairing.svelte';
   import Player from './components/Player.svelte';
+  import Toast from './components/Toast.svelte';
   import Library from './library/Library.svelte';
+  import SongMenu from './library/SongMenu.svelte';
   import RemoteView from './remote/RemoteView.svelte';
 
   let audio: HTMLAudioElement;
@@ -37,6 +39,12 @@
     {#if app.remoteOpen}
       <RemoteView />
     {/if}
+    {#if app.songMenu}
+      {#key app.songMenu}
+        <SongMenu menu={app.songMenu} />
+      {/key}
+    {/if}
+    <Toast raised={app.library !== null && app.media?.title !== undefined} />
   {:else if app.screen === 'pairing'}
     <Pairing />
   {:else if app.screen === 'offline'}

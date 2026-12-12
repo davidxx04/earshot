@@ -18,7 +18,7 @@ public sealed class PlayerLibrary(PlayerBridge? bridge, CoverCache pictures)
     private readonly Dictionary<string, string> _pictureUrls = [];
     private readonly Queue<string> _pictureOrder = new();
 
-    public sealed record ListView(string Id, string Name, string? Image, int? Count);
+    public sealed record ListView(string Id, string Name, string? Image, int? Count, bool? Editable);
 
     public sealed record TrackView(string Id, string Title, string? Artist, string? Album, string? Image, double? Duration, bool? Liked);
 
@@ -27,7 +27,7 @@ public sealed class PlayerLibrary(PlayerBridge? bridge, CoverCache pictures)
     public async Task<IReadOnlyList<ListView>> ListsAsync(CancellationToken cancel)
     {
         var body = await AskAsync(LibraryProtocol.Lists, null, cancel);
-        return LibraryProtocol.ReadLists(body).Select(l => new ListView(l.Id, l.Name, PictureKey(l.ImageUrl), l.Count)).ToList();
+        return LibraryProtocol.ReadLists(body).Select(l => new ListView(l.Id, l.Name, PictureKey(l.ImageUrl), l.Count, l.Editable)).ToList();
     }
 
     public async Task<PageView> TracksAsync(string list, int offset, CancellationToken cancel)
@@ -54,6 +54,17 @@ public sealed class PlayerLibrary(PlayerBridge? bridge, CoverCache pictures)
     public Task QueueAsync(string track, CancellationToken cancel) =>
         AskAsync(LibraryProtocol.Queue, new JsonObject { ["track"] = track }, cancel);
 
+    /// <summary>The song that sounds now, or null if the player has none.</summary>
+    public async Task<TrackView?> NowAsync(CancellationToken cancel)
+    {
+        var body = await AskAsync(LibraryProtocol.Now, null, cancel);
+        return LibraryProtocol.ReadNow(body) is { } track ? ToView(track) : null;
+    }
+
+    /// <summary>Adds a song at the end of a list.</summary>
+    public Task AddAsync(string list, string track, CancellationToken cancel) =>
+        AskAsync(LibraryProtocol.Add, new JsonObject { ["list"] = list, ["track"] = track }, cancel);
+
     /// <summary>Returns what the player says the song has now.</summary>
     public async Task<bool> LikeAsync(string track, bool liked, CancellationToken cancel)
     {
@@ -79,7 +90,9 @@ public sealed class PlayerLibrary(PlayerBridge? bridge, CoverCache pictures)
         page.Name,
         PictureKey(page.ImageUrl),
         page.Total,
-        page.Items.Select(t => new TrackView(t.Id, t.Title, t.Artist, t.Album, PictureKey(t.ImageUrl), t.DurationSeconds, t.Liked)).ToList());
+        page.Items.Select(ToView).ToList());
+
+    private TrackView ToView(LibraryTrack t) => new(t.Id, t.Title, t.Artist, t.Album, PictureKey(t.ImageUrl), t.DurationSeconds, t.Liked);
 
     private string? PictureKey(string? url)
     {

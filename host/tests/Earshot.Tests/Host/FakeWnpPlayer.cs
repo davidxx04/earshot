@@ -54,6 +54,9 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
     /// <summary>Songs put in the queue.</summary>
     public ConcurrentQueue<string> Queued { get; } = new();
 
+    /// <summary>Songs added to lists, as "list track".</summary>
+    public ConcurrentQueue<string> Added { get; } = new();
+
     /// <summary>Address of the picture of the list "Road Trip".</summary>
     public string? ListImage { get; set; }
 
@@ -196,8 +199,8 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
         {
             case "lists":
                 answer["items"] = new JsonArray(
-                    new JsonObject { ["id"] = "list:liked", ["name"] = "Liked songs", ["count"] = Liked.Count },
-                    new JsonObject { ["id"] = "list:1", ["name"] = "Road Trip", ["image"] = ListImage, ["count"] = Songs.Length });
+                    new JsonObject { ["id"] = "list:liked", ["name"] = "Liked songs", ["count"] = Liked.Count, ["editable"] = false },
+                    new JsonObject { ["id"] = "list:1", ["name"] = "Road Trip", ["image"] = ListImage, ["count"] = Songs.Length, ["editable"] = true });
                 break;
             case "tracks":
                 var offset = ask.GetProperty("offset").GetInt32();
@@ -215,6 +218,13 @@ public sealed class FakeWnpPlayer : IAsyncDisposable
                 break;
             case "queue":
                 Queued.Enqueue(Arg("track")!);
+                break;
+            case "add":
+                Added.Enqueue($"{Arg("list")} {Arg("track")}");
+                break;
+            case "now":
+                var now = Songs.FirstOrDefault(s => s.Title == _state["TITLE"]);
+                answer["item"] = now.Id is null ? null : Tracks([now])[0]!.DeepClone();
                 break;
             case "like":
                 var track = Arg("track")!;

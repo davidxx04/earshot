@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { credits as join } from '../../lib/credits';
   import Icon from '../../lib/Icon.svelte';
   import { t } from '../../lib/i18n';
+  import { longPress } from '../../lib/longPress';
   import { app } from '../store.svelte';
   import Ear from './Ear.svelte';
   import Progress from './Progress.svelte';
@@ -11,7 +13,9 @@
 
   const media = $derived(app.media);
   const can = $derived(media?.can);
-  const credits = $derived([media?.artist, media?.album].filter(Boolean).join(' · '));
+  const credits = $derived(join(media?.artist, media?.album));
+  /** A long press on the song opens its menu, if the player can tell which song it is. */
+  const openMenu = $derived(can?.library && media?.title ? () => app.openSongMenu(null) : undefined);
 
   const notice = $derived.by(() => {
     if (app.state?.audio.error && app.listening) {
@@ -31,7 +35,7 @@
 </script>
 
 <div class="player">
-  <div class="cover" class:empty={!app.cover}>
+  <div class="cover" class:empty={!app.cover} use:longPress={openMenu}>
     {#if app.cover}
       {#key app.cover.url}
         <img src={app.cover.url} alt="" />
@@ -42,7 +46,9 @@
   </div>
 
   <header>
-    <span class="host">{app.state?.hostName ?? ''}</span>
+    <button class="settings" aria-label={t('settings')} data-testid="settings" onclick={() => (sheetOpen = true)}>
+      <Icon name="settings" size={24} />
+    </button>
     <Status onclick={() => (sheetOpen = true)} />
   </header>
 
@@ -51,7 +57,7 @@
       <p class="notice" role="status">{notice}</p>
     {/if}
 
-    <div class="track">
+    <div class="track" use:longPress={openMenu} data-testid="track-info">
       <h1 data-testid="title">{media?.title ?? (media?.appName || t('nothingPlaying'))}</h1>
       <p data-testid="credits">{media?.title ? credits : t('nothingPlayingHint')}</p>
     </div>
@@ -132,22 +138,7 @@
           <Icon name={media?.repeat === 'one' ? 'repeatOne' : 'repeat'} />
         </button>
       {/if}
-      {#if can?.volume}
-        <label class="volume">
-          <Icon name="volume" size={20} />
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={media?.volume ?? 0}
-            aria-label={t('volume')}
-            style:--fill="{media?.volume ?? 0}%"
-            onchange={(event) => app.setVolume(event.currentTarget.valueAsNumber)}
-          />
-        </label>
-      {:else}
-        <span class="spacer"></span>
-      {/if}
+      <span class="spacer"></span>
       <button class="small labelled" data-testid="remote" onclick={() => app.openRemote()}>
         <Icon name="window" />
         <span>{t('remoteView')}</span>
@@ -225,13 +216,18 @@
     gap: 1rem;
   }
 
-  .host {
-    font: 500 0.72rem var(--readout);
-    letter-spacing: 0.02em;
-    text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .settings {
+    width: 2.6rem;
+    height: 2.6rem;
+    display: grid;
+    place-items: center;
+    border-radius: 0.8rem;
+    background: color-mix(in oklab, var(--background) 60%, transparent);
+    border: 1px solid var(--line);
+  }
+
+  .settings:active {
+    transform: scale(0.94);
   }
 
   section {
@@ -250,8 +246,8 @@
   }
 
   .track h1 {
-    font: 800 clamp(2.5rem, 13vw, 3.9rem) / 0.98 var(--title);
-    letter-spacing: -0.005em;
+    font: 600 clamp(2.1rem, 10vw, 3.1rem) / 1.04 var(--title);
+    letter-spacing: -0.015em;
     text-wrap: balance;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -322,8 +318,7 @@
     justify-content: center;
     gap: 0.6rem;
     padding: 0 0.6rem;
-    font: 750 1.55rem/1 var(--title);
-    letter-spacing: 0.01em;
+    font: 600 1.35rem/1 var(--title);
     white-space: nowrap;
   }
 
@@ -386,44 +381,10 @@
     font-weight: 550;
   }
 
-  .volume {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--muted);
-    padding: 0 0.4rem;
-  }
-
   .hint {
     color: var(--muted);
     font-size: 0.82rem;
     text-align: center;
-  }
-
-  input[type='range'] {
-    appearance: none;
-    width: 100%;
-    min-width: 0;
-    height: 2rem;
-    margin: 0;
-    background: none;
-  }
-
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(to right, var(--text) var(--fill), var(--line) var(--fill));
-  }
-
-  input[type='range']::-webkit-slider-thumb {
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 50%;
-    background: var(--text);
   }
 
   /* On its side, the cover goes to the left and the controls to the right. */
@@ -441,7 +402,7 @@
     }
 
     .track h1 {
-      font-size: clamp(2.2rem, 11vh, 4.6rem);
+      font-size: clamp(2rem, 9vh, 3.6rem);
     }
 
     section {

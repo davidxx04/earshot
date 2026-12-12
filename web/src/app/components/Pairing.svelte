@@ -55,7 +55,8 @@
     border: 1px solid var(--line);
     border-radius: 1rem;
     background: var(--surface);
-    font: 500 1.9rem var(--readout);
+    font: 500 1.9rem var(--title);
+    letter-spacing: 0.08em;
     letter-spacing: 0.18em;
   }
 

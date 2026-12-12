@@ -49,7 +49,7 @@ public class LibraryProtocolTests
     {
         var lists = LibraryProtocol.ReadLists(Json("""
             {"items":[
-              {"id":"list:1","name":"Road Trip","image":"https://img.example/1.jpg","count":12},
+              {"id":"list:1","name":"Road Trip","image":"https://img.example/1.jpg","count":12,"editable":true},
               {"id":"list:2","name":"  "},
               {"name":"No id"},
               {"id":"list:3","name":"Plain","image":"file:///c:/secret.png","count":-4},
@@ -57,7 +57,7 @@ public class LibraryProtocolTests
             ]}
             """));
         Assert.Equal(2, lists.Count);
-        Assert.Equal(new LibraryList("list:1", "Road Trip", "https://img.example/1.jpg", 12), lists[0]);
+        Assert.Equal(new LibraryList("list:1", "Road Trip", "https://img.example/1.jpg", 12, true), lists[0]);
         Assert.Equal(new LibraryList("list:3", "Plain", null, null), lists[1]);
     }
 
@@ -76,6 +76,16 @@ public class LibraryProtocolTests
         Assert.Equal(2, page.Items.Count);
         Assert.Equal(new LibraryTrack("track:1", "Night Train Home", "The Quiet Platforms", "Last Departure", null, 200.5, true), page.Items[0]);
         Assert.Equal(new LibraryTrack("track:2", "No extras", null, null, null, null, null), page.Items[1]);
+    }
+
+    [Fact]
+    public void Reads_the_song_that_sounds_now()
+    {
+        Assert.Equal(
+            new LibraryTrack("track:1", "Night Train Home", null, null, null, null, false),
+            LibraryProtocol.ReadNow(Json("""{"item":{"id":"track:1","title":"Night Train Home","liked":false}}""")));
+        Assert.Null(LibraryProtocol.ReadNow(Json("""{"item":null}""")));
+        Assert.Null(LibraryProtocol.ReadNow(Json("{}")));
     }
 
     [Fact]

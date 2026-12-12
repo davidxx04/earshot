@@ -50,6 +50,25 @@ public sealed class LibraryTests : IAsyncLifetime
         Assert.Equal(["Liked songs", "Road Trip"], lists.EnumerateArray().Select(l => l.GetProperty("name").GetString()));
         Assert.Equal("list:1", lists[1].GetProperty("id").GetString());
         Assert.Equal(3, lists[1].GetProperty("count").GetInt32());
+        Assert.True(lists[1].GetProperty("editable").GetBoolean());
+        Assert.False(lists[0].GetProperty("editable").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Says_which_song_sounds_now()
+    {
+        var now = (await GetJsonAsync("/api/library/now")).GetProperty("item");
+        Assert.Equal("track:1", now.GetProperty("id").GetString());
+        Assert.Equal("Night Train Home", now.GetProperty("title").GetString());
+        Assert.False(now.GetProperty("liked").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Adds_a_song_to_a_list()
+    {
+        var response = await _phone.PostAsJsonAsync("/api/library/add", new { list = "list:1", track = "track:2" });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(["list:1 track:2"], _player.Added);
     }
 
     [Fact]
@@ -139,6 +158,7 @@ public sealed class LibraryTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await _phone.PostAsJsonAsync("/api/library/play", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await _phone.PostAsJsonAsync("/api/library/like", new { track = "track:1" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await _phone.PostAsJsonAsync("/api/library/queue", new { track = new string('a', 400) })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _phone.PostAsJsonAsync("/api/library/add", new { track = "track:1" })).StatusCode);
         Assert.Equal(asked, _player.LibraryAsks.Count);
     }
 

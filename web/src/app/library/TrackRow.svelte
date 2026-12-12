@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { credits as join } from '../../lib/credits';
   import Icon from '../../lib/Icon.svelte';
   import { t } from '../../lib/i18n';
+  import { longPress } from '../../lib/longPress';
   import type { LibraryTrack } from '../../lib/types';
   import Picture from './Picture.svelte';
 
@@ -10,19 +12,22 @@
     onplay,
     onlike,
     onqueue,
+    onmenu,
   }: {
     track: LibraryTrack;
     current?: boolean;
     onplay: () => void;
     onlike: () => void;
     onqueue: () => void;
+    /** A long press: the menu of the song. */
+    onmenu?: () => void;
   } = $props();
 
-  const credits = $derived([track.artist, track.album].filter(Boolean).join(' · '));
+  const credits = $derived(join(track.artist, track.album));
 </script>
 
 <li class="row" class:current data-testid="track">
-  <button class="song" onclick={onplay} aria-label="{t('play')}: {track.title}">
+  <button class="song" onclick={onplay} use:longPress={onmenu} aria-label="{t('play')}: {track.title}">
     <Picture image={track.image} size={2.9} />
     <span class="text">
       <span class="title">{track.title}</span>

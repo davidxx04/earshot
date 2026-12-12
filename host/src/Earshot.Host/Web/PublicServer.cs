@@ -157,6 +157,16 @@ public sealed class PublicServer : IAsyncDisposable
                     await library.QueueAsync(request.Track!, cancel);
                     return Results.NoContent();
                 }));
+        _app.MapPost("/api/library/add", (HttpContext context, LibraryRequest request) =>
+            !LibraryProtocol.IsValidId(request.List) || !LibraryProtocol.IsValidId(request.Track)
+                ? Task.FromResult(Results.BadRequest())
+                : LibraryAsync(context, async cancel =>
+                {
+                    await library.AddAsync(request.List!, request.Track!, cancel);
+                    return Results.NoContent();
+                }));
+        _app.MapGet("/api/library/now", (Func<HttpContext, Task<IResult>>)(context =>
+            LibraryAsync(context, async cancel => Results.Json(new { item = await library.NowAsync(cancel) }, WebServer.Json))));
         _app.MapPost("/api/library/like", (HttpContext context, LibraryRequest request) =>
             !LibraryProtocol.IsValidId(request.Track) || request.Liked is not { } liked
                 ? Task.FromResult(Results.BadRequest())

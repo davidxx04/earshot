@@ -46,7 +46,8 @@
     justify-content: space-between;
     margin-top: -0.35rem;
     color: var(--muted);
-    font: 400 0.68rem var(--readout);
+    font-size: 0.78rem;
+    font-weight: 500;
   }
 
   input {

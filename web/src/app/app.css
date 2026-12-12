@@ -22,14 +22,30 @@
   --muted: color-mix(in oklab, var(--text) 64%, var(--background));
   --line: color-mix(in oklab, var(--text) 16%, transparent);
   --surface: color-mix(in oklab, var(--text) 8%, transparent);
-  --title: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --title: 'Jost Variable', 'Futura', 'Century Gothic', sans-serif;
   --body: 'Sofia Sans Variable', system-ui, sans-serif;
-  --readout: 'Martian Mono Variable', ui-monospace, monospace;
 }
 
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* An app, not a page: nothing to select, and no menus of the browser on pictures or text. */
+html {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img {
+  -webkit-user-drag: none;
 }
 
 html,
@@ -41,6 +57,7 @@ body {
   background: #14110f;
   color: var(--text);
   font: 400 1rem/1.4 var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 #app {

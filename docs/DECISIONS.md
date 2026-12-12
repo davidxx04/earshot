@@ -376,3 +376,23 @@ version of the release inside. Details in `SECURITY.md`.
 - **Discarded:** only checking the SHA-256 published next to the exe (whoever can publish can change both); a code signing certificate
   (it costs money every year and needs a name, and it can be added later on top of this); a store or winget (registration and review
   for every version).
+
+## M14. Ready to publish: a cleaner phone
+
+### What changed and why
+- **No menus of the browser.** A long press on a picture offered to copy it, and on a text to search it. Nothing on the phone app can be
+  selected now (except text fields), and the long press is ours.
+- **A long press on a song opens its menu**: add to a playlist, queue, like. On the player screen too: the phone asks the player which song
+  sounds (`now`), because the bridge only gives its title. The list of playlists only shows the ones that take songs (`editable`).
+- **A bar with what sounds** at the bottom of the library; a tap goes back to the player from any depth. Plain colors, no blur: it is
+  the cheapest thing that works on a slow phone.
+- **High quality always, unless chosen.** *Auto* (lossless on wifi, Opus on mobile data) is gone for the sound: Opus 192 is
+  indistinguishable on a phone, uses a quarter of the data and has less delay. Phones that had *Auto* get High. The picture of the remote
+  view keeps its *Auto*.
+- **No volume slider.** The volume is the phone's own.
+- **Settings behind a gear** at the top left: the PC it is connected to, the connection, the quality and the numbers. The status at the
+  top right is a label whose whole color is the state (green live, amber on the way, red without connection), instead of a dot.
+- **Type.** Titles in Jost, a free geometric font in the line of the 1920s ones (like the paid Cocomat Pro, whose free version is for
+  personal use only), and the rest in Sofia Sans with numbers of equal width. The monospaced font for numbers and the middle dot between
+  artist and album are gone: they read as a template. Artist and album are joined with a dash.
+

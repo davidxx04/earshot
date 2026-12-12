@@ -1,9 +1,9 @@
 import { checkSession, command, pair, selectSession, type PairResult } from '../lib/api';
 import { play as playInLibrary } from '../lib/library';
 import { makePalette, type Palette } from '../lib/color';
-import { isMetered, isQualitySetting, resolveQuality, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
+import { audioQualityFrom, isMetered, isQualitySetting, resolveVideoQuality, type QualityName, type QualitySetting } from '../lib/quality';
 import { currentPosition } from '../lib/time';
-import type { LibraryList, MediaSnapshot, PhoneState } from '../lib/types';
+import type { LibraryList, LibraryTrack, MediaSnapshot, PhoneState } from '../lib/types';
 import { AudioEngine, type EngineStatus } from './audioEngine';
 import { loadCover, type Cover } from './cover';
 import { clearMediaSession, updateMediaSession } from './mediaSession';
@@ -21,6 +21,14 @@ const QUALITY_KEY = 'earshot.quality';
 const PICTURE_KEY = 'earshot.pictureQuality';
 const VERSION_KEY = 'earshot.version';
 const UPDATED_NOTICE_MS = 12000;
+const TOAST_MS = 2200;
+
+/** The song whose menu is open: one of a list, or the one that sounds now (null until the player says which it is). */
+export interface SongMenu {
+  track: LibraryTrack | null;
+  /** It is the song of the player screen, whose heart is the one of the player. */
+  current: boolean;
+}
 
 /** Chrome on Android tells the kind of connection. Other browsers do not. */
 interface NetworkInformation extends EventTarget {
@@ -47,17 +55,21 @@ class EarshotApp {
   engineStatus = $state<EngineStatus>('idle');
   kbps = $state<number | null>(null);
   bufferSeconds = $state(0);
-  setting = $state<QualitySetting>(readSetting(QUALITY_KEY));
+  setting = $state<QualityName>(audioQualityFrom(localStorage.getItem(QUALITY_KEY)));
   pictureSetting = $state<QualitySetting>(readSetting(PICTURE_KEY));
   metered = $state(isMetered(network()?.type, network()?.saveData));
   remoteOpen = $state(false);
   library = $state<LibraryView | null>(null);
+  songMenu = $state<SongMenu | null>(null);
+  /** A short message at the bottom of the screen. */
+  toast = $state<string | null>(null);
   /** The PC has a new version since this phone last saw it. */
   updatedTo = $state<string | null>(null);
   /** Advances while playing, so the progress bar moves. */
   now = $state(Date.now());
 
   private clockOffset = 0;
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
   /** The user asked to listen before the PC had said what is playing. */
   private playWhenKnown = false;
   private optimisticLike = $state<Optimistic<boolean> | null>(null);
@@ -82,7 +94,7 @@ class EarshotApp {
   readonly relayed = $derived(this.state?.connection === 'relayed');
   /** The connection is not for lossless audio. */
   readonly limited = $derived(this.metered || this.relayed);
-  readonly quality = $derived<QualityName>(resolveQuality(this.setting, this.limited));
+  readonly quality = $derived<QualityName>(this.setting);
   readonly pictureQuality = $derived<QualityName>(resolveVideoQuality(this.pictureSetting, this.limited));
   readonly palette = $derived<Palette>(this.cover?.palette ?? makePalette(null));
 
@@ -229,11 +241,6 @@ class EarshotApp {
     void command('seek', seconds);
   }
 
-  setVolume(volume: number): void {
-    this.catchUp();
-    void command('volume', volume);
-  }
-
   /** What is buffered is from before a command: skipping the extra makes its effect heard sooner. */
   catchUp(): void {
     this.engine.catchUp();
@@ -274,8 +281,34 @@ class EarshotApp {
 
   /** Each screen of the library is a step in the history, so the back button of the phone goes back one. */
   openLibrary(view: LibraryView): void {
-    history.pushState({ library: $state.snapshot(view) }, '');
+    const depth = ((history.state as { depth?: number } | null)?.depth ?? 0) + 1;
+    history.pushState({ library: $state.snapshot(view), depth }, '');
     this.library = view;
+  }
+
+  /** Back to the player from any screen of the library. */
+  leaveLibrary(): void {
+    const depth = historyLibrary() ? ((history.state as { depth?: number } | null)?.depth ?? 1) : 0;
+    if (depth > 0) {
+      history.go(-depth);
+    } else {
+      this.library = null;
+    }
+  }
+
+  /** The menu of a song: of a list, or without a song for the one that sounds now. */
+  openSongMenu(track: LibraryTrack | null): void {
+    this.songMenu = { track, current: track === null };
+  }
+
+  closeSongMenu(): void {
+    this.songMenu = null;
+  }
+
+  showToast(text: string): void {
+    this.toast = text;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => (this.toast = null), TOAST_MS);
   }
 
   closeLibrary(): void {
@@ -304,7 +337,7 @@ class EarshotApp {
     await playInLibrary(list, track);
   }
 
-  setSetting(setting: QualitySetting): void {
+  setSetting(setting: QualityName): void {
     this.setting = setting;
     localStorage.setItem(QUALITY_KEY, setting);
     this.applyQuality();
@@ -471,6 +504,7 @@ class EarshotApp {
     this.socket.stop();
     this.remoteOpen = false;
     this.library = null;
+    this.songMenu = null;
     this.screen = 'pairing';
   }
 }

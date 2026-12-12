@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '../../lib/Icon.svelte';
   import { t, type TextKey } from '../../lib/i18n';
-  import { QUALITIES, QUALITY_SETTINGS, resolveQuality, type QualitySetting } from '../../lib/quality';
+  import { AUDIO_QUALITIES, QUALITIES, type QualityName } from '../../lib/quality';
   import { qualityNames } from '../../lib/qualityNames';
   import { app } from '../store.svelte';
 
@@ -16,14 +16,12 @@
     }
   });
 
-  const hints: Record<QualitySetting, TextKey> = {
-    auto: 'qualityAutoHint',
+  const hints: Record<QualityName, TextKey> = {
     max: 'qualityMaxHint',
     high: 'qualityHighHint',
     saver: 'qualitySaverHint',
   };
 
-  const perHour = (setting: QualitySetting) => QUALITIES[resolveQuality(setting, app.limited)].megabytesPerHour;
 
   // With a player on the bridge there is nothing to choose: it is always in charge.
   const sessions = $derived(app.media?.source !== 'bridge' && (app.state?.sessions.length ?? 0) > 1 ? app.state!.sessions : []);
@@ -31,7 +29,7 @@
 
 <dialog
   bind:this={dialog}
-  aria-label={t('quality')}
+  aria-label={t('settings')}
   onclose={() => (open = false)}
   onclick={(event) => {
     if (event.target === dialog) {
@@ -40,10 +38,19 @@
   }}
 >
   <div class="sheet">
-    <h2>{t('quality')}</h2>
+    <h2>{t('settings')}</h2>
 
+    <div class="pc">
+      <span class="label">{t('connectedTo')}</span>
+      <strong data-testid="host-name">{app.state?.hostName ?? '–'}</strong>
+      {#if app.state && app.state.connection !== 'unknown'}
+        <span class="link" data-testid="connection">{t('connection')}: {app.relayed ? t('connectionRelayed') : t('connectionDirect')}</span>
+      {/if}
+    </div>
+
+    <h3>{t('quality')}</h3>
     <div class="options" role="radiogroup" aria-label={t('quality')}>
-      {#each QUALITY_SETTINGS as setting (setting)}
+      {#each AUDIO_QUALITIES as setting (setting)}
         <button
           role="radio"
           aria-checked={app.setting === setting}
@@ -53,7 +60,7 @@
         >
           <span class="name">{t(qualityNames[setting])}</span>
           <span class="what">{t(hints[setting])}</span>
-          <span class="data">{t('perHour', perHour(setting))}</span>
+          <span class="data">{t('perHour', QUALITIES[setting].megabytesPerHour)}</span>
         </button>
       {/each}
     </div>
@@ -67,12 +74,6 @@
         <dt>{t('buffer')}</dt>
         <dd data-testid="buffer">{app.listening ? `${app.bufferSeconds.toFixed(1)} s` : '–'}</dd>
       </div>
-      {#if app.state && app.state.connection !== 'unknown'}
-        <div class="wide">
-          <dt>{t('connection')}</dt>
-          <dd data-testid="connection">{app.relayed ? t('connectionRelayed') : t('connectionDirect')}</dd>
-        </div>
-      {/if}
     </dl>
 
     {#if app.relayed}
@@ -84,7 +85,7 @@
     {/if}
 
     {#if sessions.length > 0}
-      <h2>{t('source')}</h2>
+      <h3>{t('source')}</h3>
       <div class="sources" role="radiogroup" aria-label={t('source')}>
         <button role="radio" aria-checked={sessions.every((s) => !s.selected)} onclick={() => app.selectSession(null)}>
           <span>{t('sourceAuto')}</span>
@@ -153,7 +154,35 @@
   }
 
   h2 {
-    font: 800 1.7rem/1 var(--title);
+    font: 600 1.6rem/1 var(--title);
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    margin: 0.3rem 0 -0.4rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .pc {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.8rem 1rem;
+    border-radius: 1rem;
+    background: var(--surface);
+  }
+
+  .pc .label,
+  .pc .link {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .pc strong {
+    font: 600 1.25rem/1.25 var(--title);
+    overflow-wrap: anywhere;
   }
 
   .options {
@@ -189,7 +218,7 @@
 
   .data {
     grid-area: data;
-    font: 400 0.75rem var(--readout);
+    font-size: 0.8rem;
   }
 
   dl {
@@ -205,13 +234,6 @@
     border-radius: 1rem;
   }
 
-  dl .wide {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
   dt {
     color: var(--muted);
     font-size: 0.82rem;
@@ -219,7 +241,8 @@
 
   dd {
     margin: 0.15rem 0 0;
-    font: 500 1.05rem var(--readout);
+    font-size: 1.1rem;
+    font-weight: 600;
   }
 
   .sources button {

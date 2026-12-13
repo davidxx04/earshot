@@ -317,14 +317,14 @@
     z-index: 5;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(to bottom, var(--glow), var(--background) 18rem);
+    background: var(--background);
   }
 
   header {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    padding: max(env(safe-area-inset-top), 0.6rem) 1rem 0.5rem 0.4rem;
+    padding: max(env(safe-area-inset-top), 0.6rem) 1.25rem 0.6rem 0.5rem;
   }
 
   .back {
@@ -333,7 +333,6 @@
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 1rem;
   }
 
   .back:active {
@@ -342,8 +341,9 @@
 
   h1 {
     min-width: 0;
-    font: 600 1.85rem/1.1 var(--title);
-    letter-spacing: -0.01em;
+    font: 200 1.9rem/1.1 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.035em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -356,9 +356,7 @@
     align-items: center;
     gap: 0.5rem;
     height: 2.9rem;
-    padding: 0 0.9rem;
-    border-radius: 1rem;
-    background: var(--surface);
+    border-bottom: 1px solid var(--line);
     color: var(--muted);
   }
 
@@ -369,14 +367,15 @@
     outline: none;
     background: none;
     color: var(--text);
-    font-size: 1.05rem;
+    font: 250 1.2rem/1 var(--title);
+    font-stretch: 120%;
   }
 
   .content {
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0.25rem 0.6rem 1rem;
+    padding: 0.25rem 1.25rem 1rem;
   }
 
   ul {
@@ -385,7 +384,10 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+  }
+
+  li + li {
+    border-top: 1px solid var(--line);
   }
 
   .list {
@@ -393,8 +395,7 @@
     display: flex;
     align-items: center;
     gap: 0.9rem;
-    padding: 0.45rem 0.5rem;
-    border-radius: 0.9rem;
+    padding: 0.6rem 0;
     text-align: left;
   }
 
@@ -417,8 +418,8 @@
   }
 
   .name {
-    font-weight: 600;
-    font-size: 1.05rem;
+    font: 350 1.02rem/1.25 var(--body);
+    font-stretch: 112%;
   }
 
   .credits,
@@ -427,15 +428,18 @@
     color: var(--muted);
   }
 
-  .credits {
-    font-size: 0.88rem;
+  .credits,
+  .count {
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .hero {
     display: flex;
     align-items: flex-end;
     gap: 1rem;
-    padding: 0.4rem 0.5rem 1.1rem;
+    padding: 0.4rem 0 1.2rem;
   }
 
   .about {
@@ -449,16 +453,17 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    height: 3rem;
-    padding: 0 1.3rem 0 1rem;
-    border-radius: 1.5rem;
+    height: 2.9rem;
+    padding: 0 1.2rem 0 1rem;
     background: var(--accent);
     color: var(--on-accent);
-    font: 600 1.1rem/1 var(--title);
+    font: 500 0.68rem/1 var(--label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
   .play-all:active {
-    transform: scale(0.96);
+    background: color-mix(in oklab, var(--accent) 82%, var(--text));
   }
 
   .empty,
@@ -475,10 +480,11 @@
   }
 
   .problem button {
-    padding: 0.7rem 1.4rem;
-    border-radius: 1rem;
-    background: var(--surface);
-    font-weight: 600;
+    padding: 0.8rem 1.3rem;
+    border: 1px solid var(--line);
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .loading {
@@ -489,9 +495,8 @@
   }
 
   .loading span {
-    width: 0.4rem;
+    width: 2px;
     height: 1.6rem;
-    border-radius: 1rem;
     background: var(--accent);
     animation: beat 1s ease-in-out infinite;
   }

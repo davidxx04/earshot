@@ -170,8 +170,8 @@
     margin: auto auto 0;
     padding: 0;
     border: 0;
-    border-radius: 1.6rem 1.6rem 0 0;
-    background: color-mix(in oklab, var(--glow) 70%, var(--background));
+    border-top: 1px solid var(--line);
+    background: var(--sheet);
     color: var(--text);
     overflow: auto;
     overscroll-behavior: contain;
@@ -196,7 +196,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.8rem;
-    padding: 1.1rem 0.75rem max(env(safe-area-inset-bottom), 1rem);
+    padding: 1.25rem 1.25rem max(env(safe-area-inset-bottom), 1rem);
   }
 
   .song {
@@ -204,7 +204,7 @@
     align-items: center;
     gap: 0.9rem;
     min-height: 3.6rem;
-    padding: 0 0.5rem 0.9rem;
+    padding: 0 0 1rem;
     border-bottom: 1px solid var(--line);
   }
 
@@ -224,12 +224,16 @@
   }
 
   .title {
-    font: 600 1.2rem/1.2 var(--title);
+    font: 250 1.3rem/1.2 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.02em;
   }
 
   .credits {
     color: var(--muted);
-    font-size: 0.9rem;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .actions,
@@ -250,11 +254,11 @@
     display: flex;
     align-items: center;
     gap: 1rem;
-    min-height: 3.3rem;
-    padding: 0.35rem 0.6rem;
-    border-radius: 0.9rem;
+    min-height: 3.4rem;
+    padding: 0.35rem 0;
     text-align: left;
-    font-size: 1.05rem;
+    font: 350 1rem/1.25 var(--body);
+    font-stretch: 112%;
   }
 
   .actions button:active,
@@ -277,11 +281,12 @@
     height: 2.8rem;
     display: grid;
     place-items: center;
-    border-radius: 0.9rem;
   }
 
   h2 {
-    font: 600 1.35rem/1 var(--title);
+    font: 200 1.5rem/1 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.03em;
   }
 
   .empty {
@@ -292,7 +297,6 @@
   .waiting {
     flex: 1;
     height: 3.2rem;
-    border-radius: 0.9rem;
     background: var(--surface);
     animation: breathe 1.2s ease-in-out infinite;
   }

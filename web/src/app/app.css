@@ -22,8 +22,13 @@
   --muted: color-mix(in oklab, var(--text) 64%, var(--background));
   --line: color-mix(in oklab, var(--text) 16%, transparent);
   --surface: color-mix(in oklab, var(--text) 8%, transparent);
-  --title: 'Jost Variable', 'Futura', 'Century Gothic', sans-serif;
-  --body: 'Sofia Sans Variable', system-ui, sans-serif;
+  /* Titles: wide and hairline thin. Labels and numbers: a monospaced face, small and spaced. */
+  --title: 'Anybody Variable', system-ui, sans-serif;
+  --body: 'Anybody Variable', system-ui, sans-serif;
+  --label: 'Azeret Mono Variable', ui-monospace, monospace;
+  --wide: 140%;
+  /* Sheets and bars: flat, a step lighter than the background. */
+  --sheet: color-mix(in oklab, var(--glow) 60%, var(--background));
 }
 
 * {

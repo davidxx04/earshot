@@ -396,3 +396,17 @@ version of the release inside. Details in `SECURITY.md`.
   personal use only), and the rest in Sofia Sans with numbers of equal width. The monospaced font for numbers and the middle dot between
   artist and album are gone: they read as a template. Artist and album are joined with a dash.
 
+## M15. A design of its own (trial)
+
+### What changed and why
+- **Rare, thin type.** Titles in Anybody, wide (140%) and hairline thin (weight 160), from a variable font with width and weight
+  axes; labels, credits and numbers in Azeret Mono, small, uppercase and spaced. Both free (OFL) and rarely seen in apps. Jost and
+  Sofia Sans leave the phone app.
+- **The player is a poster with controls.** Square cover with square corners, the title big under it, and the controls in a band of
+  cells split by hairlines (shuffle, previous, play, next, repeat), like the keys of a machine. The main cell is the only filled
+  surface. The heart sits by the credits, since it belongs to the song. Playlists, search and remote view in a row of cells below.
+- **No rounded cards, gradients, glows or shadows** anywhere on the phone: flat colors that follow the cover, hairlines, square
+  pictures and buttons. The progress bar is a hairline with a playhead and the times at its ends.
+- The library, the song menu, the settings and the toast follow the same rules.
+- If it does not convince, the commit before it is the way back.
+

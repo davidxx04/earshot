@@ -32,11 +32,9 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    margin: 0 0.5rem max(env(safe-area-inset-bottom), 0.5rem);
-    padding: 0.4rem 0.4rem 0.4rem 0.45rem;
-    border-radius: 1rem;
-    background: color-mix(in oklab, var(--glow) 82%, var(--text) 6%);
-    box-shadow: 0 -0.4rem 1.5rem rgb(0 0 0 / 0.35);
+    padding: 0.5rem 0.6rem max(env(safe-area-inset-bottom), 0.5rem) 1.25rem;
+    border-top: 1px solid var(--line);
+    background: var(--sheet);
   }
 
   .open {
@@ -62,12 +60,15 @@
   }
 
   .title {
-    font: 600 1rem/1.25 var(--title);
+    font: 300 1rem/1.3 var(--title);
+    font-stretch: 125%;
   }
 
   .credits {
     color: var(--muted);
-    font-size: 0.85rem;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .toggle {
@@ -76,7 +77,6 @@
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 0.9rem;
   }
 
   .toggle:active {

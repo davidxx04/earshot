@@ -1,5 +1,5 @@
-import '@fontsource-variable/jost/wght.css';
-import '@fontsource-variable/sofia-sans/wght.css';
+import '@fontsource-variable/anybody/standard.css';
+import '@fontsource-variable/azeret-mono/wght.css';
 import './app.css';
 import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';

@@ -56,8 +56,11 @@
     display: flex;
     align-items: center;
     gap: 0.15rem;
-    padding-right: 0.25rem;
-    border-radius: 0.9rem;
+    margin-right: -0.6rem;
+  }
+
+  .row:not(:first-child) {
+    border-top: 1px solid var(--line);
   }
 
   .song {
@@ -66,8 +69,7 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    padding: 0.4rem 0.5rem;
-    border-radius: 0.9rem;
+    padding: 0.55rem 0;
     text-align: left;
   }
 
@@ -90,7 +92,8 @@
   }
 
   .title {
-    font-weight: 600;
+    font: 350 1.02rem/1.25 var(--body);
+    font-stretch: 112%;
   }
 
   .current .title {
@@ -99,7 +102,9 @@
 
   .credits {
     color: var(--muted);
-    font-size: 0.88rem;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .action {
@@ -108,13 +113,11 @@
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: 0.9rem;
     color: var(--muted);
   }
 
   .action:active {
     background: var(--surface);
-    transform: scale(0.93);
   }
 
   .like.on {

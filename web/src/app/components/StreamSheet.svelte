@@ -125,8 +125,8 @@
     margin: auto auto 0;
     padding: 0;
     border: 0;
-    border-radius: 1.6rem 1.6rem 0 0;
-    background: color-mix(in oklab, var(--glow) 70%, var(--background));
+    border-top: 1px solid var(--line);
+    background: var(--sheet);
     color: var(--text);
     overflow: auto;
   }
@@ -154,49 +154,56 @@
   }
 
   h2 {
-    font: 600 1.6rem/1 var(--title);
-    letter-spacing: -0.01em;
+    font: 200 2rem/1 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.035em;
   }
 
   h3 {
-    margin: 0.3rem 0 -0.4rem;
+    margin: 0.4rem 0 -0.4rem;
     color: var(--muted);
-    font-size: 0.85rem;
-    font-weight: 600;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .pc {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
-    padding: 0.8rem 1rem;
-    border-radius: 1rem;
-    background: var(--surface);
+    padding: 0.9rem 0;
+    border-block: 1px solid var(--line);
   }
 
   .pc .label,
   .pc .link {
     color: var(--muted);
-    font-size: 0.85rem;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .pc strong {
-    font: 600 1.25rem/1.25 var(--title);
+    font: 300 1.35rem/1.25 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
 
   .options {
     display: grid;
-    gap: 0.4rem;
+    border: 1px solid var(--line);
+  }
+
+  .options button + button {
+    border-top: 1px solid var(--line);
   }
 
   .options button {
     display: grid;
     grid-template: 'name data' auto 'what data' auto / 1fr auto;
     align-items: center;
-    padding: 0.75rem 1rem;
-    border-radius: 1rem;
-    background: var(--surface);
+    padding: 0.8rem 1rem;
     text-align: left;
   }
 
@@ -207,42 +214,51 @@
 
   .name {
     grid-area: name;
-    font-weight: 700;
+    font: 400 1.05rem/1.3 var(--title);
+    font-stretch: 120%;
+  }
+
+  .what,
+  .data {
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.06em;
   }
 
   .what {
     grid-area: what;
-    font-size: 0.85rem;
     opacity: 0.75;
   }
 
   .data {
     grid-area: data;
-    font-size: 0.8rem;
   }
 
   dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.4rem;
     margin: 0;
+    border: 1px solid var(--line);
   }
 
   dl div {
     padding: 0.7rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: 1rem;
+  }
+
+  dl div + div {
+    border-left: 1px solid var(--line);
   }
 
   dt {
     color: var(--muted);
-    font-size: 0.82rem;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   dd {
-    margin: 0.15rem 0 0;
-    font-size: 1.1rem;
-    font-weight: 600;
+    margin: 0.3rem 0 0;
+    font: 300 1.3rem/1 var(--title);
+    font-stretch: 120%;
   }
 
   .sources button {
@@ -257,13 +273,14 @@
 
   .note {
     color: var(--muted);
-    font-size: 0.88rem;
+    font-size: 0.85rem;
   }
 
   .stop {
     min-height: 3.2rem;
-    border-radius: 1rem;
     border: 1px solid var(--line);
-    font-weight: 600;
+    font: 400 0.64rem/1.5 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 </style>

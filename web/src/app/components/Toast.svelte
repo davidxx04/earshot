@@ -18,12 +18,12 @@
     transform: translateX(-50%);
     width: max-content;
     max-width: calc(100% - 2rem);
-    padding: 0.7rem 1.1rem;
-    border-radius: 1rem;
+    padding: 0.85rem 1.1rem;
     background: var(--text);
     color: var(--background);
-    font-weight: 600;
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+    font: 500 0.68rem/1.4 var(--label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     animation: rise 0.25s ease both;
   }
 

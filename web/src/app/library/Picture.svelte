@@ -24,7 +24,6 @@
     flex: none;
     display: grid;
     place-items: center;
-    border-radius: calc(var(--size) / 7);
     overflow: hidden;
     background: var(--surface);
     color: var(--muted);

@@ -16,7 +16,9 @@
   const shown = $derived(dragging ?? position);
 </script>
 
+<!-- A hairline with the times at its ends and a playhead, not a ball. -->
 <div class="progress" data-testid="progress">
+  <span class="time">{formatTime(shown)}</span>
   <input
     type="range"
     min="0"
@@ -34,27 +36,32 @@
       setTimeout(() => (dragging = null), 600);
     }}
   />
-  <div class="times">
-    <span>{formatTime(shown)}</span>
-    <span>{formatTime(duration)}</span>
-  </div>
+  <span class="time end">{formatTime(duration)}</span>
 </div>
 
 <style>
-  .times {
+  .progress {
     display: flex;
-    justify-content: space-between;
-    margin-top: -0.35rem;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .time {
+    min-width: 2.6rem;
     color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 500;
+    font: 400 0.68rem/1 var(--label);
+    letter-spacing: 0.04em;
+  }
+
+  .end {
+    text-align: right;
   }
 
   input {
     appearance: none;
-    display: block;
-    width: 100%;
-    height: 1.9rem;
+    flex: 1;
+    min-width: 0;
+    height: 2.6rem;
     margin: 0;
     background: none;
     touch-action: none;
@@ -65,17 +72,15 @@
   }
 
   input::-webkit-slider-runnable-track {
-    height: 5px;
-    border-radius: 3px;
+    height: 1px;
     background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
   }
 
   input::-webkit-slider-thumb {
     appearance: none;
-    width: 16px;
+    width: 2px;
     height: 16px;
-    margin-top: -5.5px;
-    border-radius: 50%;
+    margin-top: -7.5px;
     background: var(--accent);
   }
 

@@ -58,7 +58,8 @@
   main {
     position: relative;
     height: 100%;
-    background: linear-gradient(to bottom, var(--glow) 40%, var(--background) 92%);
+    /* Flat: the color of the cover, with no gradient. */
+    background: var(--background);
     transition:
       --background 0.9s ease,
       --glow 0.9s ease,

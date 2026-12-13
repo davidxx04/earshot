@@ -8,6 +8,8 @@
     heartFilled: 'M12 20.6c-.3 0-.6-.1-.8-.25C6.4 16.9 3 13.6 3 9.6A5.1 5.1 0 0 1 12 6.4a5.1 5.1 0 0 1 9 3.2c0 4-3.4 7.3-8.2 10.75-.2.15-.5.25-.8.25z',
   } as const;
   const stroke = {
+    skipBack: 'M18.5 5.5v13L8.5 12zM5.5 5.5v13',
+    skipForward: 'M5.5 5.5v13L15.5 12zM18.5 5.5v13',
     heart: 'M12 19.8c-4.6-3.3-8-6.5-8-10.2a4.1 4.1 0 0 1 8-1.3 4.1 4.1 0 0 1 8 1.3c0 3.7-3.4 6.9-8 10.2z',
     shuffle: 'M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M18 4l3 3-3 3M18 14l3 3-3 3M3 17h3.2c1.6 0 3-.8 3.9-2.1M13.9 9.1c.9-1.3 2.3-2.1 3.9-2.1H21',
     repeat: 'M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3',
@@ -36,7 +38,7 @@
 </script>
 
 <script lang="ts">
-  let { name, size = 24 }: { name: IconName; size?: number } = $props();
+  let { name, size = 24, weight = 1.4 }: { name: IconName; size?: number; weight?: number } = $props();
   const path = $derived(name in solid ? solid[name as keyof typeof solid] : stroke[name as keyof typeof stroke]);
   const filled = $derived(name in solid);
 </script>
@@ -48,7 +50,7 @@
   aria-hidden="true"
   fill={filled ? 'currentColor' : 'none'}
   stroke={filled ? 'none' : 'currentColor'}
-  stroke-width="1.8"
+  stroke-width={weight}
   stroke-linecap="round"
   stroke-linejoin="round"
 >

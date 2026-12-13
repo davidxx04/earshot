@@ -49,8 +49,8 @@
   .time {
     min-width: 2.6rem;
     color: var(--muted);
-    font: 400 0.68rem/1 var(--label);
-    letter-spacing: 0.04em;
+    font: 400 0.85rem/1.4 var(--body);
+    font-variant-numeric: tabular-nums;
   }
 
   .end {
@@ -72,15 +72,17 @@
   }
 
   input::-webkit-slider-runnable-track {
-    height: 1px;
+    height: 3px;
+    border-radius: 2px;
     background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
   }
 
   input::-webkit-slider-thumb {
     appearance: none;
-    width: 2px;
-    height: 16px;
-    margin-top: -7.5px;
+    width: 13px;
+    height: 13px;
+    margin-top: -5px;
+    border-radius: 50%;
     background: var(--accent);
   }
 

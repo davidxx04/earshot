@@ -156,12 +156,12 @@ test('dragging scrolls in the natural direction', async ({ page, host }) => {
   expect(target.events('selected')).toEqual([]);
 });
 
-test('writes in the text box', async ({ page, host }) => {
+test('a tap on the text box brings up the keyboard, which writes in it', async ({ page, host }) => {
   await host.open(page);
   await openRemote(page);
+  const field = page.getByTestId('remote-text');
   await tap(page, target.point('text'));
-  await page.waitForTimeout(400);
-  await page.getByTestId('keyboard').click();
+  await expect(field).toBeFocused();
   await page.keyboard.insertText('canción ñ');
   await expect.poll(() => target.events('text').at(-1)?.value).toBe('canción ñ');
   await page.keyboard.press('Backspace');
@@ -174,6 +174,10 @@ test('writes in the text box', async ({ page, host }) => {
   await page.getByTestId('key-escape').click();
   await expect.poll(() => target.events('escape').length).toBe(1);
   expect(target.events('key').map((e) => e.key)).toEqual(expect.arrayContaining(['Back', 'Enter', 'Escape']));
+  // The keys of the bar leave the keyboard up; a tap out of the text box takes it down.
+  await expect(field).toBeFocused();
+  await tap(page, target.point('button'));
+  await expect(field).not.toBeFocused();
 });
 
 test('with zoom, taps still land where they are made', async ({ page, host }) => {

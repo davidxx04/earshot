@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 300" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect x="70" y="14" width="140" height="272" rx="22" fill="#1c1815" stroke="#f6f1ec" stroke-opacity=".3" stroke-width="1.5"/>
+  <rect x="124" y="24" width="32" height="5" rx="2.5" fill="#f6f1ec" fill-opacity=".22"/>
+  <g fill="#f6f1ec">
+    <circle cx="88" cy="58" r="2.2"/><circle cx="95" cy="58" r="2.2" fill-opacity=".35"/><circle cx="102" cy="58" r="2.2"/>
+    <circle cx="88" cy="65" r="2.2" fill-opacity=".35"/><circle cx="95" cy="65" r="2.2"/><circle cx="102" cy="65" r="2.2" fill-opacity=".35"/>
+    <circle cx="88" cy="72" r="2.2"/><circle cx="95" cy="72" r="2.2"/><circle cx="102" cy="72" r="2.2"/>
+  </g>
+  <text x="112" y="70" fill="#f6f1ec" font-size="13" font-weight="600">Tailscale</text>
+  <rect x="84" y="96" width="112" height="58" rx="12" fill="#f6f1ec" fill-opacity=".06"/>
+  <text x="96" y="121" fill="#f6f1ec" font-size="11">Connected</text>
+  <text x="96" y="138" fill="#f6f1ec" fill-opacity=".5" font-size="9">VPN on</text>
+  <rect x="150" y="113" width="34" height="20" rx="10" fill="#f5b483"/>
+  <circle cx="174" cy="123" r="7" fill="#1c1815"/>
+  <circle cx="167" cy="123" r="21" fill="none" stroke="#f5b483" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <g fill="#f6f1ec" fill-opacity=".14">
+    <rect x="84" y="174" width="112" height="10" rx="5"/>
+    <rect x="84" y="194" width="84" height="10" rx="5"/>
+    <rect x="84" y="214" width="98" height="10" rx="5"/>
+  </g>
+</svg>

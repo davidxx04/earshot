@@ -86,13 +86,14 @@ test('a phone pairs with the code', async ({ page, host, browser }) => {
   await page.getByTestId('new-code').click();
   const code = (await page.getByTestId('code').textContent())!;
 
+  // The app speaks English even on a phone set to another language.
   const phone = await browser.newContext({ ...devices['Pixel 7'], locale: 'es-ES' });
   const app = await phone.newPage();
   await app.goto(host.url);
-  await expect(app.getByRole('heading', { name: 'Conecta con tu PC' })).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'Connect to your PC' })).toBeVisible();
   await app.getByTestId('pair-code').fill(code === '000000' ? '000001' : '000000');
   await app.getByTestId('pair-submit').click();
-  await expect(app.getByRole('alert')).toHaveText('Ese código no vale o ha caducado. Crea otro en el PC.');
+  await expect(app.getByRole('alert')).toHaveText('That code is not valid or has expired. Create a new one on the PC.');
   await app.getByTestId('pair-code').fill(code);
   await app.getByTestId('pair-submit').click();
   await expect(app.getByTestId('title')).toBeVisible();
@@ -148,9 +149,37 @@ test('when the PC is off, the phone says so and recovers', async ({ browser, hos
   await phone.setOffline(true);
   await app.reload();
   await expect(app.getByRole('heading', { name: 'Can’t reach your PC' })).toBeVisible();
+
+  // The help about Tailscale is part of the app, so it opens without the PC, pictures included.
+  await app.getByTestId('how-to-fix').click();
+  const help = app.getByTestId('tailscale-help');
+  await expect(help.getByRole('heading', { name: 'Is Tailscale on?' })).toBeVisible();
+  await expect(help.getByRole('img')).toHaveCount(2);
+  for (const image of await help.getByRole('img').all()) {
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await help.getByRole('button', { name: 'Close' }).click();
+  await expect(help).toBeHidden();
+
   await phone.setOffline(false);
   await app.getByTestId('retry').click();
   await expect(app.getByTestId('title')).toBeVisible();
+  await phone.close();
+});
+
+test('when the PC stops answering, the player asks whether Tailscale is on', async ({ browser, host }) => {
+  const phone = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US' });
+  const app = await phone.newPage();
+  await host.open(app);
+  await expect(app.getByTestId('title')).toBeVisible();
+  await phone.setOffline(true);
+  const warning = app.getByTestId('unreachable');
+  await expect(warning).toHaveText(/Is Tailscale on\?/, { timeout: 30_000 });
+  await warning.click();
+  await expect(app.getByTestId('tailscale-help')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await phone.setOffline(false);
+  await expect(warning).toBeHidden({ timeout: 30_000 });
   await phone.close();
 });
 

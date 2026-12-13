@@ -5,15 +5,23 @@
 </script>
 
 <Message title={t('offlineTitle')} text={t('offlineHint')}>
-  <button data-testid="retry" onclick={() => app.retry()}>{t('retry')}</button>
+  <button class="fix" data-testid="how-to-fix" onclick={() => app.openHelp()}>{t('howToFix')}</button>
+  <button class="retry" data-testid="retry" onclick={() => app.retry()}>{t('retry')}</button>
 </Message>
 
 <style>
   button {
-    min-height: 3.6rem;
-    border-radius: 1.2rem;
+    min-height: 3.4rem;
+    border-radius: 1.7rem;
+    font: 500 1.02rem/1 var(--body);
+  }
+
+  .fix {
     background: var(--accent);
     color: var(--on-accent);
-    font: 750 1.5rem var(--title);
+  }
+
+  .retry {
+    border: 1px solid var(--line);
   }
 </style>

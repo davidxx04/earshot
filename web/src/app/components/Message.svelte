@@ -30,7 +30,9 @@
   }
 
   h1 {
-    font: 800 clamp(2.8rem, 14vw, 4rem) / 0.92 var(--title);
+    font: 200 clamp(2.4rem, 11vw, 3.6rem) / 1 var(--title);
+    font-stretch: var(--wide);
+    letter-spacing: -0.035em;
     text-wrap: balance;
   }
 

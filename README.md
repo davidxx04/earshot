@@ -26,7 +26,7 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
   them when nobody is listening.
 - **Remote view on demand**: see one window of the PC and use it with taps, double taps, long press, scroll, pinch zoom and the
   keyboard of the phone. Nothing runs until you open it, and nothing is sent while the window does not change.
-- **An app on your phone without a store**: it is a PWA. English and Spanish.
+- **An app on your phone without a store**: it is a PWA.
 - **Controllable from Claude** through MCP.
 
 ## Quick start
@@ -41,6 +41,18 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
 checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. After that it updates by itself (it can be turned
 off in *Settings*).
+
+## If the phone cannot find your PC
+
+Most of the time, Tailscale is off. The app says so and links to these same steps, which work without the PC.
+
+| 1. On the phone | 2. On the PC |
+|---|---|
+| <img src="docs/images/tailscale-phone.svg" alt="The Tailscale app on a phone, switched on" width="220"> | <img src="docs/images/tailscale-pc.svg" alt="The Tailscale menu by the clock of Windows, with Connect" width="260"> |
+| Open Tailscale and switch it on. | Click the Tailscale icon by the clock → **Connect**. |
+
+**If it turns off by itself on Android:** Settings → Network → VPN → Tailscale ⚙ → turn on **Always-on VPN**. If it still does,
+set the battery use of Tailscale to *Unrestricted*.
 
 ## How it works
 

@@ -396,7 +396,7 @@ version of the release inside. Details in `SECURITY.md`.
   personal use only), and the rest in Sofia Sans with numbers of equal width. The monospaced font for numbers and the middle dot between
   artist and album are gone: they read as a template. Artist and album are joined with a dash.
 
-## M15. A design of its own (trial)
+## M15. A design of its own (trial, partly kept in M16)
 
 ### What changed and why
 - **Rare, thin type.** Titles in Anybody, wide (140%) and hairline thin (weight 160), from a variable font with width and weight
@@ -409,4 +409,27 @@ version of the release inside. Details in `SECURITY.md`.
   pictures and buttons. The progress bar is a hairline with a playhead and the times at its ends.
 - The library, the song menu, the settings and the toast follow the same rules.
 - If it does not convince, the commit before it is the way back.
+
+## M16. English only, help for Tailscale, a calmer player, a keyboard that comes by itself
+
+### What changed and why
+- **English only.** The phone app and the panel drop Spanish (and the choice by the language of the browser): one language to
+  write, test and keep right before going public. `t()` stays, so another language can come back as one more dictionary.
+- **Help for Tailscale.** When the PC does not answer, it is almost always Tailscale off on one side. The *Can’t reach your PC*
+  screen says so and opens *How to fix it*: three steps with two drawings, including **Always-on VPN** on Android so it does not
+  turn off by itself. It is part of the app (in the cache of the service worker), because it is needed exactly when the PC cannot
+  be reached. When the state socket has been down for 6 s more, the player shows the same question with the same link. The README
+  has the same steps.
+- **A calmer player** (after the M15 trial): the cover goes back to the very top, full width and fading, but a little shorter
+  (48% of the screen) so the title and the controls have room; the gradient of the cover's colors is back behind everything.
+  It keeps the wide, thin titles in Anybody, which stays. Controls are round again: previous, a big play or *Listen here*,
+  next and the heart in one row; Playlists and Search as two wide pills; shuffle, repeat and *Remote view* under them.
+- **Geologica for the rest of the text** instead of Azeret Mono: a mono face in small caps everywhere looked like a template and
+  read badly. Geologica is a plain grotesque with some character, easy to read at 13 px, compared side by side with fifteen others.
+- **The keyboard comes up by itself in the remote view**, and its button is gone. After every tap the host looks where the focus
+  went: the caret, which classic controls, browsers, Chromium apps and most programs have, and UI Automation for controls without a
+  caret (WinUI, XAML). Programs built on Chromium are only asked about their caret, because a UI Automation question turns on all of
+  their accessibility, which slows them down. Asking only after a tap costs nothing while the view is just watched, and the answer
+  arrives while the browser still lets the page bring up the keyboard. If a program says nothing either way, the keyboard does not
+  come: then the button would have to come back.
 

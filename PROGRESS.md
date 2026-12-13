@@ -225,71 +225,25 @@ Details in DECISIONS.md.
 | e2e one suite at a time | library 12, media 12, onboarding 13, admin 12, audio 9: all passed (one audio test failed once under load and passed twice alone). Remote not run |
 | `scripts/check-forbidden-words.ps1` | passed |
 
-## Para Davinson
+## M15–M16. A design of its own, English only, help for Tailscale, keyboard by itself: DONE
 
-### Novedades (2026-12-12)
-- Mantener pulsada una canción (en la pantalla principal o en una lista) abre su menú: **añadir a una playlist**, poner en cola, me gusta.
-- En Playlists y Buscar, abajo sale **lo que suena**; tocándolo vuelves al reproductor.
-- Calidad **Alta** siempre por defecto, sin barra de volumen, ajustes detrás de la **rueda** (arriba a la izquierda), el estado de
-  arriba a la derecha cambia de color entero, y letra nueva (Jost para los títulos).
-- Lo de «añadir a una playlist» necesita la extensión nueva del reproductor (ver notas personales).
+Wide thin titles (Anybody) with Geologica for the rest, the cover back at the top with its gradient, roomier round controls; all texts
+in English; a *How to fix it* help about Tailscale that works without the PC; the phone keyboard comes up by itself when a tap lands
+in a text field of the remote view. Details in DECISIONS.md.
 
-### Novedades (2026-12-08)
-- **Playlists y Buscar** en la pantalla principal del móvil. Tocar una playlist la abre (no suena): **Reproducir todo** y sus
-  canciones. En cada canción: tocarla la reproduce, el corazón la guarda en Me gusta, y el botón de al lado la pone en cola.
-  Necesita la extensión propia de tu reproductor: cómo activarla en `local/PERSONAL-NOTES.md`.
-- **Actualizaciones solas**: la copia instalada busca versiones nuevas cada 6 horas y solo instala las firmadas con tu clave,
-  cuando nadie escucha. **Guarda una copia de `local/release-key.pem`** (ver notas personales). Funciona cuando el repo sea público
-  y publiques con `scripts
-elease.ps1`.
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 507 passed, 0 failed |
+| `npm run build --prefix web` | 454 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 78 passed |
+| e2e one suite at a time | library 12, media 12, onboarding 13, admin 13, audio 9, remote 23: all passed |
+| `scripts/check-forbidden-words.ps1` | passed |
 
-### Versión elegida: Tailscale (2026-12-07)
-La prueba con WebRTC (sin Tailscale) funcionó con wifi, pero con datos necesita un relé TURN de pago a partir de cierto uso. Te quedas con
-Tailscale. Todo el trabajo de WebRTC está en la rama `webrtc`, con `WEBRTC-RESUME.md` para retomarlo. Lo que había instalado y desplegado
-para probarlo se ha quitado.
+## Before going public
 
-### Antes de nada: la fase S no estaba hecha
-El objetivo decía que sí, pero en la carpeta solo estaba CONTEXT.md y faltaban FFmpeg, Tailscale y el cable de audio. He hecho todo lo que no toca
-el sistema. Lo que queda necesita que estés delante (permisos, un driver, iniciar sesión):
-
-1. Abre `artifacts\publish\Earshot.exe`, pulsa **Continuar** y haz lo que diga el recuadro. Reinicia si lo pide el driver.
-   (`scripts\setup-dev.ps1` ya no hace falta para usarlo; instala el FFmpeg más nuevo, que no es el de los tests.)
-2. Después de instalar el cable, mira que la salida **y el micrófono** predeterminados sean los tuyos (Windows a veces los cambia).
-3. En el móvil: sigue la página «Conectar un móvil» (un código para Tailscale, otro para Earshot) y pulsa **Instalar**.
-4. Activa la integración de tu reproductor y comprueba que llegan los datos: ver notas personales (`local/PERSONAL-NOTES.md`).
-5. **Guarda una copia privada de `CONTEXT.md` y de `local/`**: no están en git.
-
-### Qué probar a mano
-La lista completa está en [docs/TESTING.md](docs/TESTING.md). Lo que más me interesa que confirmes, porque no se puede probar sin ti:
-
-- Que la música sigue el cambio de salida **mientras suena**, y que los altavoces vuelven al dejar de escuchar.
-- De wifi a datos con la **pantalla apagada**, y una hora seguida sin cortes.
-- En pausa 10 minutos con la pantalla apagada: ¿siguen los controles en la pantalla de bloqueo?
-- El **me gusta** con tu reproductor real. La integración está leída y cubre todo, pero nadie la ha ejecutado.
-- La vista remota con la pantalla del portátil apagada, y con el monitor 4K a otro escalado.
-- Que **Continuar** llega hasta el final: el acceso remoto sigue solo al activar Serve, y el arranque desde su carpeta tras reiniciar.
-- Pausar y reanudar **desde la pantalla de bloqueo** varias veces, y cuánto tarda la música en volver.
-- La vista remota con datos móviles en *Alta* y en *Ahorro*: si la imagen llega antes que en la versión anterior.
-
-### Bloqueado
-| Qué | Por qué | Qué hace falta |
-|---|---|---|
-| Fase S: instalar FFmpeg, Tailscale y el cable, y activar la integración | Permisos, driver y sesión | Los pasos de arriba |
-| Captura real por el cable, cambio real de salida y `tailscale serve` real | No hay cable ni Tailscale, y en la sesión desatendida no se cambia el sistema | Probarlo después de instalar. La captura real en loopback sí está comprobada |
-| Instalador de una línea (`irm ... \| iex`) | Necesita una release publicada y el repositorio público | Subir el repositorio y crear una release con `Earshot.exe` y `Earshot.exe.sha256` |
-| Firmar el `.exe` | Necesita un certificado a nombre de alguien | Decidirlo antes de publicar. Hasta entonces, Windows avisa la primera vez |
-| Capturas del README | Mejor con tu música y tu móvil | Cuatro imágenes en `docs/images` |
-
-### Decisiones que deberías saber
-- **Repositorio de GitHub:** me lo pediste tú, aunque las reglas del otro chat decían no crear remotos. Existe `davidxx04/earshot`, **privado**. Subido el
-  2026-11-30 porque lo pediste; lo que cambie después se sube cuando lo pidas. Los commits llevan el correo de tu configuración global de git.
-- **¿Quitar Tailscale?** Se puede (un solo código y sin cuenta), pero hacen falta servidores que alguien mantenga. Mejor decidirlo antes de publicar.
-- **FFmpeg para los tests:** un binario que viene dentro de un paquete npm, en `local/tools` (ignorado). Es la misma versión que descarga ahora el asistente.
-- **Si estabas en el PC esta noche:** las ventanas de prueba que aparecían encima eran los tests de la vista remota. Vi en una traza que alguien las apartaba;
-  a partir de ahí esperé a que el PC estuviera inactivo. Perdona si te robaron el foco. No uses el ratón mientras corren.
-- El audio va por Media Source Extensions y no por `<audio src>` directo: con silencio, Chrome se quedaba parado. Está medido en DECISIONS.md.
-
-### Siguientes pasos posibles
-1. Los pasos de instalación y la lista de TESTING.md.
-2. Capturas, hacer público el repositorio y crear la primera release.
-3. Si la integración de tu reproductor falla con el me gusta, hacer la extensión propia (ver notas personales).
+- A download page with a look of its own, and a new logo and icons (the phone app has had its redesign; these have not).
+- Screenshots for the README (four images in `docs/images`).
+- Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
+- Make the repository public and publish the first release with `scripts/release.ps1` (the one-line installer and the automatic
+  updates need it).
+- The manual checks in [docs/TESTING.md](docs/TESTING.md).

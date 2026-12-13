@@ -117,6 +117,10 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
   PC). The process is "per-monitor DPI aware", so Windows gives real pixels and no scale factor is needed.
 - **Safety** (`InputInjector`): before every click, the point must be inside the window, the window must be in front, and that pixel
   must really belong to it.
+- **The keyboard of the phone comes up by itself.** 300 ms after every tap the host looks where the focus of the window went
+  (`TextFocus`): the caret first, then UI Automation for controls without one (`TextField` decides). It answers `typing` true or
+  false, and the phone focuses or blurs a hidden text box. The answer comes within the few seconds after a touch in which a browser
+  still lets a page bring up the keyboard. Touching the picture or the keys of the bar does not take the focus from that box.
 
 - **A locked PC** shows nothing and accepts nothing. The host asks Windows once per second while the view is open (`LockWatch`), tells
   the phone, and goes on by itself when it is unlocked.

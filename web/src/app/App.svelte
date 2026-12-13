@@ -8,6 +8,7 @@
   import Player from './components/Player.svelte';
   import Toast from './components/Toast.svelte';
   import Library from './library/Library.svelte';
+  import TailscaleHelp from './help/TailscaleHelp.svelte';
   import SongMenu from './library/SongMenu.svelte';
   import RemoteView from './remote/RemoteView.svelte';
 
@@ -52,14 +53,17 @@
   {:else}
     <div class="loading" aria-busy="true"><span></span><span></span><span></span></div>
   {/if}
+  {#if app.helpOpen}
+    <TailscaleHelp />
+  {/if}
 </main>
 
 <style>
   main {
     position: relative;
     height: 100%;
-    /* Flat: the color of the cover, with no gradient. */
-    background: var(--background);
+    /* The light of the cover at the top, sinking into its darkest color. */
+    background: linear-gradient(to bottom, var(--glow) 30%, var(--background) 88%);
     transition:
       --background 0.9s ease,
       --glow 0.9s ease,

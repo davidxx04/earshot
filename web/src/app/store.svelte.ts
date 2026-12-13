@@ -22,6 +22,8 @@ const PICTURE_KEY = 'earshot.pictureQuality';
 const VERSION_KEY = 'earshot.version';
 const UPDATED_NOTICE_MS = 12000;
 const TOAST_MS = 2200;
+/** How long the PC can be silent before the phone suggests checking Tailscale. */
+const UNREACHABLE_MS = 6000;
 
 /** The song whose menu is open: one of a list, or the one that sounds now (null until the player says which it is). */
 export interface SongMenu {
@@ -63,6 +65,10 @@ class EarshotApp {
   songMenu = $state<SongMenu | null>(null);
   /** A short message at the bottom of the screen. */
   toast = $state<string | null>(null);
+  /** The help that explains how to turn Tailscale on is open. */
+  helpOpen = $state(false);
+  /** The PC has not answered for a while, which is most often Tailscale being off. */
+  unreachable = $state(false);
   /** The PC has a new version since this phone last saw it. */
   updatedTo = $state<string | null>(null);
   /** Advances while playing, so the progress bar moves. */
@@ -70,6 +76,7 @@ class EarshotApp {
 
   private clockOffset = 0;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private unreachableTimer: ReturnType<typeof setTimeout> | undefined;
   /** The user asked to listen before the PC had said what is playing. */
   private playWhenKnown = false;
   private optimisticLike = $state<Optimistic<boolean> | null>(null);
@@ -85,7 +92,7 @@ class EarshotApp {
   private readonly socket = new StateSocket({
     onState: (state) => this.onState(state),
     onOnline: () => this.onOnline(),
-    onOffline: () => (this.online = false),
+    onOffline: () => this.onOffline(),
     onUnpaired: () => this.onUnpaired(),
   });
 
@@ -305,6 +312,14 @@ class EarshotApp {
     this.songMenu = null;
   }
 
+  openHelp(): void {
+    this.helpOpen = true;
+  }
+
+  closeHelp(): void {
+    this.helpOpen = false;
+  }
+
   showToast(text: string): void {
     this.toast = text;
     clearTimeout(this.toastTimer);
@@ -453,8 +468,17 @@ class EarshotApp {
     });
   }
 
+  private onOffline(): void {
+    this.online = false;
+    // A short cut is normal; only a long one is worth explaining.
+    this.unreachableTimer ??= setTimeout(() => (this.unreachable = true), UNREACHABLE_MS);
+  }
+
   private onOnline(): void {
     this.online = true;
+    clearTimeout(this.unreachableTimer);
+    this.unreachableTimer = undefined;
+    this.unreachable = false;
     // If this connection works, the audio does not have to wait for its next attempt.
     if (this.engineStatus === 'reconnecting') {
       this.engine.reconnect();

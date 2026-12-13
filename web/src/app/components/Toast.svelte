@@ -21,9 +21,7 @@
     padding: 0.85rem 1.1rem;
     background: var(--text);
     color: var(--background);
-    font: 500 0.68rem/1.4 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 500 0.85rem/1.4 var(--body);
     animation: rise 0.25s ease both;
   }
 

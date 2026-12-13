@@ -16,7 +16,7 @@
   const title = $derived(media?.title ?? (media?.appName || t('nothingPlaying')));
   const credits = $derived(join(media?.artist, media?.album));
   /** Long titles get smaller type, so that they fit in two lines. */
-  const scale = $derived(title.length <= 14 ? 1 : title.length <= 26 ? 0.78 : 0.62);
+  const scale = $derived(title.length <= 14 ? 1 : title.length <= 26 ? 0.8 : 0.64);
   /** A long press on the song opens its menu, if the player can tell which song it is. */
   const openMenu = $derived(can?.library && media?.title ? () => app.openSongMenu(null) : undefined);
 
@@ -37,32 +37,32 @@
   });
 </script>
 
-<!--
-  A poster with controls: the cover with square corners, the title wide and hairline thin, and the
-  controls in a band of cells split by hairlines. Flat colors that follow the cover; no shadows.
--->
+<!-- The cover fills the top and melts into the colors it gives; the type is wide and thin, the controls have room. -->
 <div class="player">
+  <div class="cover" class:empty={!app.cover} use:longPress={openMenu}>
+    {#if app.cover}
+      {#key app.cover.url}
+        <img src={app.cover.url} alt="" />
+      {/key}
+    {:else}
+      <div class="mark"><Ear /></div>
+    {/if}
+  </div>
+
   <header>
     <button class="settings" aria-label={t('settings')} data-testid="settings" onclick={() => (sheetOpen = true)}>
-      <Icon name="settings" size={22} weight={1.2} />
+      <Icon name="settings" size={22} weight={1.3} />
     </button>
     <Status onclick={() => (sheetOpen = true)} />
   </header>
 
-  <div class="art">
-    <div class="cover" class:empty={!app.cover} use:longPress={openMenu}>
-      {#if app.cover}
-        {#key app.cover.url}
-          <img src={app.cover.url} alt="" />
-        {/key}
-      {:else}
-        <div class="mark"><Ear /></div>
-      {/if}
-    </div>
-  </div>
-
   <section>
-    {#if notice}
+    {#if app.unreachable}
+      <button class="notice warning" data-testid="unreachable" onclick={() => app.openHelp()}>
+        <span>{t('unreachable')}</span>
+        <strong>{t('howToFix')} →</strong>
+      </button>
+    {:else if notice}
       <p class="notice" role="status">{notice}</p>
     {/if}
 
@@ -70,21 +70,7 @@
       {#key title}
         <h1 data-testid="title" style:--scale={scale}>{title}</h1>
       {/key}
-      <div class="credits">
-        <p data-testid="credits">{media?.title ? credits : t('nothingPlayingHint')}</p>
-        {#if can?.like}
-          <button
-            class="like"
-            class:on={app.liked}
-            aria-label={app.liked ? t('unlike') : t('like')}
-            aria-pressed={app.liked}
-            data-testid="like"
-            onclick={() => app.toggleLike()}
-          >
-            <Icon name={app.liked ? 'heartFilled' : 'heart'} size={22} weight={1.2} />
-          </button>
-        {/if}
-      </div>
+      <p data-testid="credits">{media?.title ? credits : t('nothingPlayingHint')}</p>
     </div>
 
     {#if media?.durationSeconds && app.position !== null}
@@ -92,65 +78,82 @@
     {/if}
 
     <div class="transport">
-      {#if can?.shuffle}
-        <button class="cell toggle" class:on={media?.shuffle} aria-label={t('shuffle')} aria-pressed={media?.shuffle ?? false} onclick={() => app.toggleShuffle()}>
-          <Icon name="shuffle" size={20} weight={1.2} />
-        </button>
-      {/if}
       {#if can?.previous}
-        <button class="cell" aria-label={t('previous')} onclick={() => app.previous()}><Icon name="skipBack" size={22} weight={1.2} /></button>
+        <button class="step" aria-label={t('previous')} onclick={() => app.previous()}><Icon name="skipBack" size={30} weight={1.3} /></button>
       {/if}
 
       {#if app.listening}
         <button
-          class="cell main"
+          class="main"
           aria-label={app.playing ? t('pause') : t('play')}
           data-testid="play"
           disabled={media !== null && !can?.playPause}
           onclick={() => app.toggle()}
         >
-          <Icon name={app.playing ? 'pause' : 'play'} size={26} />
+          <Icon name={app.playing ? 'pause' : 'play'} size={32} />
         </button>
       {:else}
-        <button class="cell main listen" data-testid="listen" onclick={() => app.toggle()}>
-          <Icon name="headphones" size={22} weight={1.3} />
+        <button class="main wide" data-testid="listen" onclick={() => app.toggle()}>
+          <Icon name="headphones" size={24} weight={1.5} />
           <span>{t('listen')}</span>
         </button>
       {/if}
 
       {#if can?.next}
-        <button class="cell" aria-label={t('next')} onclick={() => app.next()}><Icon name="skipForward" size={22} weight={1.2} /></button>
+        <button class="step" aria-label={t('next')} onclick={() => app.next()}><Icon name="skipForward" size={30} weight={1.3} /></button>
+      {/if}
+
+      {#if can?.like}
+        <button
+          class="step like"
+          class:on={app.liked}
+          aria-label={app.liked ? t('unlike') : t('like')}
+          aria-pressed={app.liked}
+          data-testid="like"
+          onclick={() => app.toggleLike()}
+        >
+          <Icon name={app.liked ? 'heartFilled' : 'heart'} size={28} weight={1.3} />
+        </button>
+      {/if}
+    </div>
+
+    {#if can?.library}
+      <div class="more">
+        <button class="pill" data-testid="open-lists" onclick={() => app.openLibrary({ kind: 'lists' })}>
+          <Icon name="lists" size={20} />
+          <span>{t('lists')}</span>
+        </button>
+        <button class="pill" data-testid="open-search" onclick={() => app.openLibrary({ kind: 'search' })}>
+          <Icon name="search" size={20} />
+          <span>{t('search')}</span>
+        </button>
+      </div>
+    {/if}
+
+    <div class="extras">
+      {#if can?.shuffle}
+        <button class="small" class:on={media?.shuffle} aria-label={t('shuffle')} aria-pressed={media?.shuffle ?? false} onclick={() => app.toggleShuffle()}>
+          <Icon name="shuffle" size={22} weight={1.3} />
+        </button>
       {/if}
       {#if can?.repeat}
         <button
-          class="cell toggle"
+          class="small"
           class:on={media?.repeat !== 'none'}
           aria-label={t('repeat')}
           aria-pressed={media?.repeat !== 'none'}
           data-repeat={media?.repeat}
           onclick={() => app.toggleRepeat()}
         >
-          <Icon name={media?.repeat === 'one' ? 'repeatOne' : 'repeat'} size={20} weight={1.2} />
+          <Icon name={media?.repeat === 'one' ? 'repeatOne' : 'repeat'} size={22} weight={1.3} />
         </button>
       {/if}
-    </div>
-
-    <nav>
-      {#if can?.library}
-        <button data-testid="open-lists" onclick={() => app.openLibrary({ kind: 'lists' })}>
-          <Icon name="lists" size={18} weight={1.2} />
-          <span>{t('lists')}</span>
-        </button>
-        <button data-testid="open-search" onclick={() => app.openLibrary({ kind: 'search' })}>
-          <Icon name="search" size={18} weight={1.2} />
-          <span>{t('search')}</span>
-        </button>
-      {/if}
-      <button data-testid="remote" onclick={() => app.openRemote()}>
-        <Icon name="window" size={18} weight={1.2} />
+      <span class="spacer"></span>
+      <button class="pill quiet" data-testid="remote" onclick={() => app.openRemote()}>
+        <Icon name="window" size={20} />
         <span>{t('remoteView')}</span>
       </button>
-    </nav>
+    </div>
 
     {#if media && !can?.like}
       <p class="hint" data-testid="like-hint">{t('likeHint')}</p>
@@ -162,52 +165,32 @@
 
 <style>
   .player {
-    --gutter: 1.25rem;
+    position: relative;
     height: 100%;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    padding: max(env(safe-area-inset-top), 0.5rem) var(--gutter) max(env(safe-area-inset-bottom), 0.9rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(env(safe-area-inset-top), 0.75rem) 1.4rem max(env(safe-area-inset-bottom), 1.1rem);
     overflow: hidden;
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 3.4rem;
-  }
-
-  .settings {
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-left: -0.6rem;
-    display: grid;
-    place-items: center;
-    color: var(--muted);
-    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .settings:active {
-    transform: rotate(60deg);
-  }
-
-  /* The cover is as big as the room left allows, and always square. */
-  .art {
-    min-height: 0;
-    container-type: size;
-    display: flex;
-    align-items: flex-end;
-    padding-bottom: 1.4rem;
-  }
-
+  /* From the very top, a little under half of the screen, fading into the background. */
   .cover {
-    width: min(100cqw, 100cqh);
-    aspect-ratio: 1;
-    background: var(--surface);
+    position: absolute;
+    inset: 0 0 auto;
+    height: min(100vw, 48dvh);
+    mask-image: linear-gradient(to bottom, #000 50%, transparent);
+  }
+
+  .cover::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 6.5rem;
+    background: linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent);
   }
 
   .cover img {
-    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -217,40 +200,76 @@
   .cover.empty {
     display: grid;
     place-items: center;
-    background: none;
-    outline: 1px solid var(--line);
-    outline-offset: -1px;
   }
 
   .mark {
-    width: 22%;
-    opacity: 0.35;
+    width: min(30vw, 9rem);
+    opacity: 0.4;
   }
 
   @keyframes appear {
     from {
       opacity: 0;
-      clip-path: inset(0 0 100% 0);
+      transform: scale(1.05);
     }
+  }
+
+  header,
+  section {
+    position: relative;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .settings {
+    width: 2.6rem;
+    height: 2.6rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--background) 45%, transparent);
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .settings:active {
+    transform: rotate(60deg);
   }
 
   section {
     display: flex;
     flex-direction: column;
+    gap: 1.4rem;
   }
 
   .notice {
-    margin-bottom: 0.9rem;
-    padding-left: 0.7rem;
-    border-left: 2px solid var(--accent);
-    color: var(--accent);
-    font: 400 0.7rem/1.5 var(--label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    align-self: flex-start;
+    padding: 0.55rem 0.9rem;
+    border-radius: 1rem;
+    background: color-mix(in oklab, var(--background) 70%, transparent);
+    font-size: 0.9rem;
+  }
+
+  .warning {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    text-align: left;
+    border: 1px solid color-mix(in oklab, #ffd27a 45%, transparent);
+    background: color-mix(in oklab, #ffd27a 14%, var(--background));
+  }
+
+  .warning strong {
+    color: #ffd27a;
+    font-weight: 500;
   }
 
   h1 {
-    font: 160 calc(clamp(2.5rem, 11.5vw, 4.2rem) * var(--scale)) / 0.98 var(--title);
+    font: 160 calc(clamp(2.4rem, 11vw, 4rem) * var(--scale)) / 1 var(--title);
     font-stretch: var(--wide);
     letter-spacing: -0.035em;
     display: -webkit-box;
@@ -258,46 +277,74 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    padding-bottom: 0.08em;
+    padding-bottom: 0.06em;
     animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(0.4em);
+      transform: translateY(0.35em);
     }
   }
 
-  .credits {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    min-height: 2.75rem;
-  }
-
-  .credits p {
-    flex: 1;
-    min-width: 0;
+  .track p {
+    margin-top: 0.45rem;
     color: var(--muted);
-    font: 400 0.72rem/1.4 var(--label);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 1.02rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .like {
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-right: -0.7rem;
-    display: grid;
-    place-items: center;
-    color: var(--muted);
+  .transport {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  .like.on {
+  .step {
+    width: 3.6rem;
+    height: 3.6rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+  }
+
+  .step:active,
+  .small:active {
+    background: var(--surface);
+  }
+
+  .main {
+    width: 5rem;
+    height: 5rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    transition: transform 0.15s;
+  }
+
+  .main:active {
+    transform: scale(0.94);
+  }
+
+  .main.wide {
+    width: auto;
+    padding: 0 1.6rem;
+    border-radius: 2.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font: 500 1.08rem/1 var(--body);
+    white-space: nowrap;
+  }
+
+  .like.on,
+  .small.on {
     color: var(--accent);
   }
 
@@ -311,130 +358,83 @@
     }
   }
 
-  /* A band of cells, like the keys of a machine. */
-  .transport {
+  .more {
     display: flex;
-    height: 4.6rem;
-    margin-top: 0.6rem;
-    border-block: 1px solid var(--line);
+    gap: 0.7rem;
   }
 
-  .cell {
+  .pill {
     flex: 1;
-    display: grid;
-    place-items: center;
-    color: var(--text);
-    transition: background-color 0.2s;
-  }
-
-  .cell + .cell {
-    border-left: 1px solid var(--line);
-  }
-
-  .cell:active {
+    height: 3.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    border-radius: 1.65rem;
     background: var(--surface);
-  }
-
-  .toggle {
-    color: var(--muted);
-  }
-
-  .cell.on {
-    color: var(--accent);
-  }
-
-  .main {
-    flex: 2.4;
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  .main + .cell {
-    border-left-color: transparent;
-  }
-
-  .main:active {
-    background: color-mix(in oklab, var(--accent) 82%, var(--text));
-  }
-
-  .listen {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    font: 500 0.66rem/1 var(--label);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  nav {
-    display: flex;
-    border-bottom: 1px solid var(--line);
-  }
-
-  nav button {
-    flex: 1;
-    height: 3.6rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    font: 400 0.66rem/1 var(--label);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 0.98rem;
+    font-weight: 500;
     white-space: nowrap;
   }
 
-  nav button + button {
-    border-left: 1px solid var(--line);
+  .pill:active {
+    background: color-mix(in oklab, var(--text) 14%, transparent);
   }
 
-  nav button:active {
-    background: var(--surface);
+  .extras {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: -0.4rem;
+  }
+
+  .small {
+    width: 2.9rem;
+    height: 2.9rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--muted);
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .pill.quiet {
+    flex: none;
+    height: 2.9rem;
+    padding: 0 1.1rem;
+    background: none;
+    border: 1px solid var(--line);
+    font-size: 0.92rem;
   }
 
   .hint {
-    margin-top: 0.7rem;
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.06em;
+    font-size: 0.82rem;
   }
 
-  /* On its side, the cover goes to the left and the rest to the right. */
+  /* On its side, the cover goes to the left and the controls to the right. */
   @media (orientation: landscape) and (min-width: 640px) {
     .player {
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
-      column-gap: 2rem;
-      padding-left: max(env(safe-area-inset-left), var(--gutter));
-      padding-right: max(env(safe-area-inset-right), var(--gutter));
+      padding-left: calc(min(46vw, 100dvh) + 2rem);
+      padding-right: max(env(safe-area-inset-right), 2rem);
     }
 
-    header {
-      grid-column: 1 / -1;
-    }
-
-    .art {
-      width: min(46vw, calc(100dvh - 5rem));
-      padding-bottom: 0;
-    }
-
-    section {
-      justify-content: flex-end;
-      min-height: 0;
+    .cover {
+      inset: 0 auto 0 0;
+      width: min(46vw, 100dvh);
+      height: 100%;
+      mask-image: linear-gradient(to right, #000 75%, transparent);
     }
 
     h1 {
-      font-size: calc(clamp(2rem, 9vh, 3.6rem) * var(--scale));
+      font-size: calc(clamp(2rem, 9vh, 3.4rem) * var(--scale));
     }
 
-    .transport {
-      height: 3.8rem;
-    }
-
-    nav button {
-      height: 3rem;
+    section {
+      gap: clamp(0.5rem, 2.6vh, 1.2rem);
     }
   }
 </style>

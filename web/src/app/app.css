@@ -22,10 +22,9 @@
   --muted: color-mix(in oklab, var(--text) 64%, var(--background));
   --line: color-mix(in oklab, var(--text) 16%, transparent);
   --surface: color-mix(in oklab, var(--text) 8%, transparent);
-  /* Titles: wide and hairline thin. Labels and numbers: a monospaced face, small and spaced. */
+  /* Titles: wide and hairline thin. The rest: a plain face that reads well when small. */
   --title: 'Anybody Variable', system-ui, sans-serif;
-  --body: 'Anybody Variable', system-ui, sans-serif;
-  --label: 'Azeret Mono Variable', ui-monospace, monospace;
+  --body: 'Geologica Variable', system-ui, sans-serif;
   --wide: 140%;
   /* Sheets and bars: flat, a step lighter than the background. */
   --sheet: color-mix(in oklab, var(--glow) 60%, var(--background));

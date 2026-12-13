@@ -317,7 +317,7 @@
     z-index: 5;
     display: flex;
     flex-direction: column;
-    background: var(--background);
+    background: linear-gradient(to bottom, var(--glow), var(--background) 18rem);
   }
 
   header {
@@ -418,7 +418,7 @@
   }
 
   .name {
-    font: 350 1.02rem/1.25 var(--body);
+    font: 350 1.02rem/1.25 var(--title);
     font-stretch: 112%;
   }
 
@@ -430,9 +430,7 @@
 
   .credits,
   .count {
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .hero {
@@ -457,9 +455,7 @@
     padding: 0 1.2rem 0 1rem;
     background: var(--accent);
     color: var(--on-accent);
-    font: 500 0.68rem/1 var(--label);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font: 500 0.85rem/1.4 var(--body);
   }
 
   .play-all:active {
@@ -482,9 +478,7 @@
   .problem button {
     padding: 0.8rem 1.3rem;
     border: 1px solid var(--line);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .loading {

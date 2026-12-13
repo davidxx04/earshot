@@ -437,3 +437,26 @@ public class H264SpsTests
     public void Leaves_alone_what_it_does_not_need_to_change(string unit) =>
         Assert.Equal(unit, Convert.ToHexStringLower(H264Sps.WithoutReordering(Convert.FromHexString(unit))));
 }
+
+public class TextFieldTests
+{
+    [Theory]
+    [InlineData(TextField.Edit, null, true)]
+    [InlineData(TextField.Edit, false, true)]
+    [InlineData(TextField.Edit, true, false)]
+    [InlineData(TextField.Document, false, true)]
+    [InlineData(TextField.Document, true, false)]
+    [InlineData(TextField.Document, null, false)]
+    [InlineData(50000, false, false)] // a button
+    [InlineData(50003, false, false)] // a combo box: its edit gets the focus, not the box
+    public void Tells_the_controls_to_write_in(int controlType, bool? readOnly, bool writable) =>
+        Assert.Equal(writable, TextField.IsWritable(controlType, readOnly));
+
+    [Theory]
+    [InlineData("Chrome_RenderWidgetHostHWND", true)]
+    [InlineData("Chrome_WidgetWin_1", true)]
+    [InlineData("Edit", false)]
+    [InlineData("", false)]
+    public void Asks_only_the_caret_of_some_programs(string focusClass, bool onlyCaret) =>
+        Assert.Equal(onlyCaret, TextField.AsksOnlyTheCaret(focusClass));
+}

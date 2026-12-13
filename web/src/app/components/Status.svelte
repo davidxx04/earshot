@@ -35,14 +35,13 @@
 <style>
   .status {
     position: relative;
-    min-height: 2.1rem;
-    padding: 0 0.85rem;
+    min-height: 2.2rem;
+    padding: 0 0.95rem;
     border: 1px solid var(--line);
-    background: transparent;
+    border-radius: 1.1rem;
+    background: color-mix(in oklab, var(--background) 35%, transparent);
     color: var(--muted);
-    font: 400 0.66rem/1 var(--label);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font: 500 0.85rem/1.4 var(--body);
     white-space: nowrap;
     overflow: hidden;
     transition:

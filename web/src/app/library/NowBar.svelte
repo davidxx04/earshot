@@ -66,9 +66,7 @@
 
   .credits {
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .toggle {

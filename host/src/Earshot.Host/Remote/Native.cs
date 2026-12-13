@@ -30,6 +30,19 @@ internal static unsafe partial class Native
     public const int GclpHIcon = -14;
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct GuiThreadInfo
+    {
+        public uint Size;
+        public uint Flags;
+        public nint Active;
+        public nint Focus;
+        public nint Capture;
+        public nint MenuOwner;
+        public nint MoveSize;
+        public nint Caret;
+        public Rect CaretRect;
+    }
+
     public struct Rect
     {
         public int Left, Top, Right, Bottom;
@@ -158,6 +171,9 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial nint GetAncestor(nint window, uint flags);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
 
     [LibraryImport("user32.dll")]
     public static partial nint MonitorFromWindow(nint window, uint flags);

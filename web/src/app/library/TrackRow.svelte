@@ -92,7 +92,7 @@
   }
 
   .title {
-    font: 350 1.02rem/1.25 var(--body);
+    font: 350 1.02rem/1.25 var(--title);
     font-stretch: 112%;
   }
 
@@ -102,9 +102,7 @@
 
   .credits {
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .action {

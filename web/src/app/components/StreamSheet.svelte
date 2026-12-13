@@ -162,9 +162,7 @@
   h3 {
     margin: 0.4rem 0 -0.4rem;
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .pc {
@@ -178,9 +176,7 @@
   .pc .label,
   .pc .link {
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .pc strong {
@@ -220,8 +216,7 @@
 
   .what,
   .data {
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.06em;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   .what {
@@ -250,9 +245,7 @@
 
   dt {
     color: var(--muted);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 
   dd {
@@ -279,8 +272,6 @@
   .stop {
     min-height: 3.2rem;
     border: 1px solid var(--line);
-    font: 400 0.64rem/1.5 var(--label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 400 0.85rem/1.4 var(--body);
   }
 </style>

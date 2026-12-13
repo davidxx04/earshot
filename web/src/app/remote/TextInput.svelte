@@ -2,22 +2,25 @@
   import { diffText, FILLER } from '../../lib/textDiff';
 
   interface Props {
-    active: boolean;
     ontext: (text: string) => void;
     onkey: (name: 'Enter' | 'Backspace' | 'Escape') => void;
   }
 
-  let { active = $bindable(), ontext, onkey }: Props = $props();
+  let { ontext, onkey }: Props = $props();
+  let active = false;
   let input: HTMLInputElement;
   let before = FILLER;
 
-  /** Shows or hides the keyboard of the phone. */
-  export function toggle() {
-    if (active) {
-      input.blur();
-    } else {
+  /**
+   * Shows or hides the keyboard of the phone, when the PC says that a tap landed where text goes or out of it. Browsers only
+   * show the keyboard so soon after a touch, which is the case: the answer comes a moment after the tap.
+   */
+  export function show(visible: boolean) {
+    if (visible && !active) {
       reset();
-      input.focus();
+      input.focus({ preventScroll: true });
+    } else if (!visible && active) {
+      input.blur();
     }
   }
 

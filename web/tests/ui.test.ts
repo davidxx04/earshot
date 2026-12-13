@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { adminDictionaries } from '../src/admin/texts';
+import { adminDictionary } from '../src/admin/texts';
 import { dominantColor, makePalette, toHsl } from '../src/lib/color';
-import { dictionaries, pickLanguage, t } from '../src/lib/i18n';
+import { dictionary, t } from '../src/lib/i18n';
 import { currentPosition, formatTime } from '../src/lib/time';
 
 function pixels(...colors: [number, number, number][]): Uint8ClampedArray {
@@ -58,22 +58,13 @@ describe('makePalette', () => {
 });
 
 describe('texts', () => {
-  it.each<[string, Record<'en' | 'es', Record<string, string>>]>([
-    ['phone', dictionaries],
-    ['admin', adminDictionaries],
-  ])('both languages have the same keys and the same gaps (%s)', (_, { en, es }) => {
-    expect(Object.keys(es).sort()).toEqual(Object.keys(en).sort());
-    for (const [key, text] of Object.entries(en)) {
-      const gaps = (s: string) => s.match(/\{\d\}/g) ?? [];
-      expect(gaps(es[key]!), key).toEqual(gaps(text));
+  it.each<[string, Record<string, string>]>([
+    ['phone', dictionary],
+    ['admin', adminDictionary],
+  ])('every text is written (%s)', (_, texts) => {
+    for (const [key, text] of Object.entries(texts)) {
+      expect(text.trim(), key).not.toBe('');
     }
-  });
-
-  it('chooses the language', () => {
-    expect(pickLanguage('es-ES')).toBe('es');
-    expect(pickLanguage('ES')).toBe('es');
-    expect(pickLanguage('fr-FR')).toBe('en');
-    expect(pickLanguage(undefined)).toBe('en');
   });
 
   it('fills the gaps', () => {

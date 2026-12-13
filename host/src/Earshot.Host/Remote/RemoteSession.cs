@@ -40,10 +40,15 @@ internal sealed class RemoteSession : IDisposable
 
     private const int MaxEncoderFailures = 5;
 
+    /// <summary>How long a program takes to move its focus after a click, before looking where it went.</summary>
+    private static readonly TimeSpan FocusDelay = TimeSpan.FromMilliseconds(300);
+
     private readonly WebSocket _socket;
     private readonly WindowInfo _info;
     private readonly TargetWindow _window;
     private readonly InputInjector _input;
+    private readonly TextFocus _textFocus;
+    private readonly SemaphoreSlim _textFocusTurn = new(1, 1);
     private readonly VideoProfile? _profile;
     private readonly string? _ffmpeg;
     private readonly FrameGate _gate;
@@ -63,6 +68,7 @@ internal sealed class RemoteSession : IDisposable
     private long _encoderStarted;
     private int _encoderFailures;
     private string _reason = "closed";
+    private int _lastTap;
 
     /// <param name="profile">Null to send JPEG pictures, for browsers without WebCodecs.</param>
     public RemoteSession(
@@ -73,6 +79,7 @@ internal sealed class RemoteSession : IDisposable
         _info = info;
         _window = new TargetWindow(info.Handle);
         _input = new InputInjector(_window, logger);
+        _textFocus = new TextFocus(info.Handle);
         _profile = profile;
         _ffmpeg = ffmpeg;
         _quality = quality;
@@ -113,7 +120,11 @@ internal sealed class RemoteSession : IDisposable
         await receiving;
     }
 
-    public void Dispose() => _stop.Dispose();
+    public void Dispose()
+    {
+        _stop.Dispose();
+        _textFocusTurn.Dispose();
+    }
 
     private async Task ReceiveLoopAsync(CancellationToken abort)
     {
@@ -163,9 +174,11 @@ internal sealed class RemoteSession : IDisposable
                 break;
             case "tap":
                 _input.Click(message.X, message.Y);
+                LookForTextField();
                 break;
             case "doubleTap":
                 _input.DoubleClick(message.X, message.Y);
+                LookForTextField();
                 break;
             case "longPress":
                 _input.RightClick(message.X, message.Y);
@@ -181,6 +194,40 @@ internal sealed class RemoteSession : IDisposable
                 break;
         }
         return true;
+    }
+
+    /// <summary>After a tap, tells the phone whether it landed where text goes, so it shows or hides its keyboard.</summary>
+    private void LookForTextField()
+    {
+        var tap = Interlocked.Increment(ref _lastTap);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(FocusDelay, _stop.Token);
+                await _textFocusTurn.WaitAsync(_stop.Token);
+                try
+                {
+                    // A newer tap will say it.
+                    if (tap == Volatile.Read(ref _lastTap))
+                    {
+                        var writing = _textFocus.IsWriting();
+                        if (tap == Volatile.Read(ref _lastTap) && !_stop.IsCancellationRequested)
+                        {
+                            SendJson(new { type = "typing", value = writing });
+                        }
+                    }
+                }
+                finally
+                {
+                    _textFocusTurn.Release();
+                }
+            }
+            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
+            {
+                // The session has ended.
+            }
+        });
     }
 
     private static bool IsInput(string type) => type is "tap" or "doubleTap" or "longPress" or "scroll" or "text" or "key";

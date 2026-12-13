@@ -60,12 +60,22 @@ const en = {
   pairTooMany: 'Too many attempts. Wait a minute and try again.',
 
   offlineTitle: 'Can’t reach your PC',
-  offlineHint:
-    'Check that the PC is on and that Tailscale is connected on this phone. If the PC has restarted, Earshot waits until somebody signs in to Windows.',
+  offlineHint: 'Most of the time Tailscale is off, on this phone or on the PC. If the PC has restarted, Earshot waits until somebody signs in to Windows.',
+  unreachable: 'Can’t reach your PC. Is Tailscale on?',
+  howToFix: 'How to fix it',
+  helpTitle: 'Is Tailscale on?',
+  helpLead: 'Earshot reaches your PC through Tailscale. When it is off, on the phone or on the PC, the app cannot find it.',
+  helpPhone: 'On this phone',
+  helpPhoneText: 'Open Tailscale and switch it on.',
+  helpPc: 'On the PC',
+  helpPcText: 'Click the Tailscale icon by the clock and choose Connect.',
+  helpStay: 'So it stays on',
+  helpStayText: 'Android settings → VPN → Tailscale ⚙ → turn on Always-on VPN.',
+  helpPhoneImage: 'The Tailscale app on a phone, switched on',
+  helpPcImage: 'The Tailscale menu by the clock of Windows, with Connect',
   retry: 'Try again',
 
   close: 'Close',
-  keyboard: 'Keyboard',
   enter: 'Enter',
   backspace: 'Backspace',
   escape: 'Esc',
@@ -113,129 +123,14 @@ const en = {
 
 export type TextKey = keyof typeof en;
 
-const es: Record<TextKey, string> = {
-  listen: 'Escuchar aquí',
-  play: 'Reproducir',
-  pause: 'Pausar',
-  next: 'Siguiente',
-  previous: 'Anterior',
-  like: 'Me gusta',
-  unlike: 'Quitar me gusta',
-  shuffle: 'Aleatorio',
-  repeat: 'Repetir',
-  seek: 'Posición',
-  remoteView: 'Vista remota',
-  nothingPlaying: 'No suena nada',
-  nothingPlayingHint: 'Pon algo en tu PC. Vale cualquier aplicación.',
-  likeHint: 'Conecta tu reproductor con WebNowPlaying para tener el me gusta',
-  pausedByConnection: 'Pausado porque se perdió la conexión',
-  streamingPaused: 'La emisión está pausada en el PC',
-  stopListening: 'Dejar de escuchar',
-  audioProblem: 'Problema de audio en el PC: {0}',
-  loopback: 'También suenan los altavoces del PC',
 
-  quality: 'Calidad de audio',
-  qualityAuto: 'Auto',
-  qualityMax: 'Calidad máxima',
-  qualityMaxHint: 'Sin pérdidas (FLAC)',
-  qualityHigh: 'Alta',
-  qualityHighHint: 'Opus 192 kbps',
-  qualitySaver: 'Ahorro',
-  qualitySaverHint: 'Opus 96 kbps',
-  perHour: '~{0} MB/h',
-  measured: 'Ahora',
-  buffer: 'Búfer',
-  connection: 'Conexión',
-  connectionDirect: 'Directa',
-  connectionRelayed: 'Retransmitida',
-  relayedHint: 'Esta red no permite una conexión directa, así que el sonido pasa por un servidor de Tailscale. Puede cortarse más.',
-  restartPending: 'Windows tiene pendiente reiniciar en el PC. Tras un reinicio, Earshot no funciona hasta que alguien inicia sesión.',
+/** The app speaks English only, whatever the language of the phone. */
+export const language = 'en';
 
-  install: 'Instalar',
-  installTitle: 'Instala Earshot',
-  installWhy: 'Earshot se usa como app: se abre desde la pantalla de inicio como las demás, a pantalla completa.',
-  installMenu: 'En el menú ⋮ del navegador, elige «Instalar aplicación» o «Añadir a pantalla de inicio». Si ya la tienes, «Abrir aplicación».',
-  installDone: 'Instalada. Abre Earshot desde tu pantalla de inicio.',
-
-  statusIdle: 'Sin escuchar',
-  statusConnecting: 'Conectando',
-  statusLive: 'En directo',
-  statusReconnecting: 'Reconectando',
-  statusOffline: 'Sin conexión',
-
-  source: 'Fuente',
-  sourceAuto: 'Automática',
-
-  pairTitle: 'Conecta con tu PC',
-  pairHint: 'En el PC, abre Earshot desde la bandeja y elige “Connect a phone”. Escanea el QR o escribe el código de 6 cifras.',
-  pairCode: 'Código de 6 cifras',
-  pairButton: 'Conectar',
-  pairWorking: 'Conectando…',
-  pairRejected: 'Ese código no vale o ha caducado. Crea otro en el PC.',
-  pairTooMany: 'Demasiados intentos. Espera un minuto y vuelve a probar.',
-
-  offlineTitle: 'No se puede contactar con el PC',
-  offlineHint:
-    'Comprueba que el PC está encendido y que Tailscale está conectado en este móvil. Si el PC se ha reiniciado, Earshot espera a que alguien inicie sesión en Windows.',
-  retry: 'Reintentar',
-
-  close: 'Cerrar',
-  keyboard: 'Teclado',
-  enter: 'Intro',
-  backspace: 'Borrar',
-  escape: 'Esc',
-  resetZoom: 'Quitar zoom',
-  chooseWindow: 'Elige una ventana',
-  noWindows: 'No hay ventanas abiertas en el PC.',
-  remoteConnecting: 'Abriendo la ventana…',
-  remoteLost: 'Conexión perdida. Reintentando…',
-  remoteClosed: 'La ventana se ha cerrado en el PC.',
-  remoteNoEncoder: 'El PC no puede capturar esa ventana.',
-  remoteTaken: 'Otro dispositivo ha abierto la vista remota.',
-  remoteLocked: 'El PC está bloqueado. Desbloquéalo allí para usar la vista remota. El sonido y los controles siguen funcionando.',
-  changeWindow: 'Cambiar de ventana',
-  pictureQuality: 'Calidad de imagen',
-  pictureAutoHint: 'Alta con wifi, Ahorro con datos o por retransmisión',
-  pictureMaxHint: 'Resolución completa, para una buena wifi',
-  pictureHighHint: 'Hasta 1600 píxeles de ancho, 4 Mbps',
-  pictureSaverHint: 'Hasta 1280 píxeles de ancho, 1,5 Mbps',
-
-  back: 'Atrás',
-  lists: 'Playlists',
-  search: 'Buscar',
-  searchPlaceholder: 'Canciones, artistas, álbumes',
-  playAll: 'Reproducir todo',
-  songs: '{0} canciones',
-  addToQueue: 'Poner en cola',
-  addedToQueue: 'Añadida a la cola',
-  noResults: 'No se ha encontrado nada',
-  noLists: 'No hay playlists en el reproductor.',
-  libraryUnavailable: 'El reproductor no está conectado a Earshot ahora mismo.',
-  libraryFailed: 'El reproductor no ha respondido. Vuelve a probar.',
-  likeFailed: 'No se ha podido guardar el me gusta.',
-  updated: 'Earshot se ha actualizado en el PC a la versión {0}',
-  settings: 'Ajustes',
-  connectedTo: 'Conectado a',
-  songMenu: 'Opciones de {0}',
-  addToList: 'Añadir a una playlist',
-  addedToList: 'Añadida a {0}',
-  chooseList: 'Añadir a',
-  noEditableLists: 'No tienes playlists a las que se puedan añadir canciones.',
-  saveLike: 'Guardar en Me gusta',
-  removeLike: 'Quitar de Me gusta',
-  backToPlayer: 'Volver al reproductor',
-};
-
-export function pickLanguage(language: string | undefined): 'en' | 'es' {
-  return language?.toLowerCase().startsWith('es') ? 'es' : 'en';
-}
-
-export const language = pickLanguage(globalThis.navigator?.language);
-
-/** Text in the language of the browser. `{0}` is replaced with the first value. */
+/** A text of the app. `{0}` is replaced with the first value. */
 export function t(key: TextKey, ...values: (string | number)[]): string {
-  const text = (language === 'es' ? es : en)[key];
+  const text = en[key];
   return values.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), text);
 }
 
-export const dictionaries = { en, es };
+export const dictionary = en;

@@ -27,7 +27,7 @@
   );
 </script>
 
-<!-- The whole label takes the color of the state: green live, amber on the way, red without connection. -->
+<!-- The whole label takes the color of the state, see-through: green live, amber on the way, red without connection. -->
 <button class="status {kind}" data-testid="status" data-status={kind} {onclick} aria-label="{t('settings')}: {label}">
   {label}
 </button>
@@ -52,23 +52,27 @@
       border-color 0.35s ease;
   }
 
+  /* See-through: the color of the state tints the label, its border and its text. */
   .live {
-    border-color: transparent;
-    background: #8ee3a3;
-    color: #0b2514;
+    --state: #8ee3a3;
   }
 
   .connecting,
   .reconnecting {
-    border-color: transparent;
-    background: #ffd27a;
-    color: #2b1d00;
+    --state: #ffd27a;
   }
 
   .offline {
-    border-color: transparent;
-    background: #ff8a7a;
-    color: #2d0a05;
+    --state: #ff8a7a;
+  }
+
+  .live,
+  .connecting,
+  .reconnecting,
+  .offline {
+    border-color: color-mix(in oklab, var(--state) 45%, transparent);
+    background: color-mix(in oklab, var(--state) 22%, transparent);
+    color: var(--state);
   }
 
   /* On the way: the label breathes. Only opacity, so slow phones do not repaint. */
@@ -77,14 +81,14 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: #fff;
+    background: var(--state);
     opacity: 0;
     animation: breathe 1.1s ease-in-out infinite;
   }
 
   @keyframes breathe {
     50% {
-      opacity: 0.32;
+      opacity: 0.18;
     }
   }
 </style>

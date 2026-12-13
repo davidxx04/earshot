@@ -478,7 +478,7 @@
   }
 
   .bar .text {
-    font-weight: 650;
+    font-weight: 400;
     font-size: 0.95rem;
   }
 

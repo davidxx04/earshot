@@ -227,7 +227,7 @@ Details in DECISIONS.md.
 
 ## M15–M16. A design of its own, English only, help for Tailscale, keyboard by itself: DONE
 
-Wide thin titles (Anybody) with Geologica for the rest, the cover back at the top with its gradient, roomier round controls; all texts
+Anybody for all the text (wide thin titles, light text), the cover back at the top with its gradient, roomier round controls; all texts
 in English; a *How to fix it* help about Tailscale that works without the PC; the phone keyboard comes up by itself when a tap lands
 in a text field of the remote view. Details in DECISIONS.md.
 

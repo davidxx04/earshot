@@ -21,7 +21,8 @@
     padding: 0.85rem 1.1rem;
     background: var(--text);
     color: var(--background);
-    font: 500 0.85rem/1.4 var(--body);
+    font: 350 0.85rem/1.4 var(--body);
+    font-stretch: var(--text-width);
     animation: rise 0.25s ease both;
   }
 

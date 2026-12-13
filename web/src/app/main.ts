@@ -1,5 +1,4 @@
 import '@fontsource-variable/anybody/standard.css';
-import '@fontsource-variable/geologica/wght.css';
 import './app.css';
 import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';

@@ -424,8 +424,10 @@ version of the release inside. Details in `SECURITY.md`.
   (48% of the screen) so the title and the controls have room; the gradient of the cover's colors is back behind everything.
   It keeps the wide, thin titles in Anybody, which stays. Controls are round again: previous, a big play or *Listen here*,
   next and the heart in one row; Playlists and Search as two wide pills; shuffle, repeat and *Remote view* under them.
-- **Geologica for the rest of the text** instead of Azeret Mono: a mono face in small caps everywhere looked like a template and
-  read badly. Geologica is a plain grotesque with some character, easy to read at 13 px, compared side by side with fifteen others.
+- **One family for all the text.** Azeret Mono (small caps everywhere) looked like a template and read badly; Geologica, tried next,
+  was heavier than the hairline titles and looked generic beside them. Now everything is Anybody: titles wide (140%) and hairline
+  thin, the rest light (300, buttons 350) and a little wide (112%), the same face the song menu already used. Compared side by side
+  with fifteen thin faces (Hubot Sans, Mona Sans, Anek Latin, Unbounded…): only the same family matched the titles.
 - **The keyboard comes up by itself in the remote view**, and its button is gone. After every tap the host looks where the focus
   went: the caret, which classic controls, browsers, Chromium apps and most programs have, and UI Automation for controls without a
   caret (WinUI, XAML). Programs built on Chromium are only asked about their caret, because a UI Automation question turns on all of

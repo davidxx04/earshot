@@ -41,7 +41,8 @@
     border-radius: 1.1rem;
     background: color-mix(in oklab, var(--background) 35%, transparent);
     color: var(--muted);
-    font: 500 0.85rem/1.4 var(--body);
+    font: 350 0.85rem/1.4 var(--body);
+    font-stretch: var(--text-width);
     white-space: nowrap;
     overflow: hidden;
     transition:

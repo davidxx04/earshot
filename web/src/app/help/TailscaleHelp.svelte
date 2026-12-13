@@ -127,7 +127,8 @@
 
   .step {
     color: var(--accent);
-    font: 500 0.9rem/1.4 var(--body);
+    font: 350 0.9rem/1.4 var(--body);
+    font-stretch: var(--text-width);
   }
 
   li p {
@@ -146,6 +147,7 @@
     border-radius: 1.7rem;
     background: var(--accent);
     color: var(--on-accent);
-    font: 500 1.02rem/1 var(--body);
+    font: 350 1.02rem/1 var(--body);
+    font-stretch: var(--text-width);
   }
 </style>

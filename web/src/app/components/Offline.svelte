@@ -13,7 +13,8 @@
   button {
     min-height: 3.4rem;
     border-radius: 1.7rem;
-    font: 500 1.02rem/1 var(--body);
+    font: 350 1.02rem/1 var(--body);
+    font-stretch: var(--text-width);
   }
 
   .fix {

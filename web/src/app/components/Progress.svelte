@@ -49,7 +49,8 @@
   .time {
     min-width: 2.6rem;
     color: var(--muted);
-    font: 400 0.85rem/1.4 var(--body);
+    font: 300 0.85rem/1.4 var(--body);
+    font-stretch: var(--text-width);
     font-variant-numeric: tabular-nums;
   }
 

@@ -22,10 +22,12 @@
   --muted: color-mix(in oklab, var(--text) 64%, var(--background));
   --line: color-mix(in oklab, var(--text) 16%, transparent);
   --surface: color-mix(in oklab, var(--text) 8%, transparent);
-  /* Titles: wide and hairline thin. The rest: a plain face that reads well when small. */
+  /* One family for everything: titles wide and hairline thin, the rest light and a little wide. */
   --title: 'Anybody Variable', system-ui, sans-serif;
-  --body: 'Geologica Variable', system-ui, sans-serif;
+  --body: 'Anybody Variable', system-ui, sans-serif;
   --wide: 140%;
+  /* The `font` shorthand puts the width back to normal, so each rule with it says this again. */
+  --text-width: 112%;
   /* Sheets and bars: flat, a step lighter than the background. */
   --sheet: color-mix(in oklab, var(--glow) 60%, var(--background));
 }
@@ -60,7 +62,8 @@ body {
   overscroll-behavior: none;
   background: #14110f;
   color: var(--text);
-  font: 400 1rem/1.4 var(--body);
+  font: 300 1rem/1.4 var(--body);
+  font-stretch: var(--text-width);
   font-variant-numeric: tabular-nums;
 }
 

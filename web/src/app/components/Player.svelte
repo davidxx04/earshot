@@ -265,7 +265,7 @@
 
   .warning strong {
     color: #ffd27a;
-    font-weight: 500;
+    font-weight: 350;
   }
 
   h1 {
@@ -339,7 +339,8 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    font: 500 1.08rem/1 var(--body);
+    font: 350 1.08rem/1 var(--body);
+    font-stretch: var(--text-width);
     white-space: nowrap;
   }
 
@@ -373,7 +374,7 @@
     border-radius: 1.65rem;
     background: var(--surface);
     font-size: 0.98rem;
-    font-weight: 500;
+    font-weight: 350;
     white-space: nowrap;
   }
 

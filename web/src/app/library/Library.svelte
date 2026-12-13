@@ -430,7 +430,8 @@
 
   .credits,
   .count {
-    font: 400 0.85rem/1.4 var(--body);
+    font: 300 0.85rem/1.4 var(--body);
+    font-stretch: var(--text-width);
   }
 
   .hero {
@@ -452,10 +453,12 @@
     align-items: center;
     gap: 0.5rem;
     height: 2.9rem;
-    padding: 0 1.2rem 0 1rem;
+    padding: 0 1.3rem 0 1.1rem;
+    border-radius: 1.45rem;
     background: var(--accent);
     color: var(--on-accent);
-    font: 500 0.85rem/1.4 var(--body);
+    font: 350 0.95rem/1.4 var(--body);
+    font-stretch: var(--text-width);
   }
 
   .play-all:active {
@@ -478,7 +481,8 @@
   .problem button {
     padding: 0.8rem 1.3rem;
     border: 1px solid var(--line);
-    font: 400 0.85rem/1.4 var(--body);
+    font: 300 0.85rem/1.4 var(--body);
+    font-stretch: var(--text-width);
   }
 
   .loading {

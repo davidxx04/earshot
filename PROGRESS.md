@@ -239,6 +239,20 @@ in a text field of the remote view. Details in DECISIONS.md.
 | e2e one suite at a time | library 12, media 12, onboarding 13, admin 13, audio 9, remote 23: all passed |
 | `scripts/check-forbidden-words.ps1` | passed |
 
+## M17. Keyboard button back, long titles slide, open the player from the phone: DONE
+
+The automatic keyboard did not work in Chromium apps and terminals, so the keyboard button is back and the Backspace key of the bar
+is gone. The song title is heavier (250). Long titles and credits slide on the GPU. With nothing open on the PC, the phone offers to
+open the media apps that played there. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 509 passed, 0 failed |
+| `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 78 passed |
+| e2e one suite at a time | media 14, library 12, admin 13, onboarding 13: all passed. Remote not run (the PC was in use; it moves the mouse) |
+| `scripts/check-forbidden-words.ps1` | passed |
+
 ## Before going public
 
 - A download page with a look of its own, and a new logo and icons (the phone app has had its redesign; these have not).

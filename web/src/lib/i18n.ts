@@ -12,6 +12,9 @@ const en = {
   remoteView: 'Remote view',
   nothingPlaying: 'Nothing playing',
   nothingPlayingHint: 'Start something on your PC. Any app works.',
+  openPlayer: 'Open {0}',
+  openingPlayer: 'Opening {0}…',
+  openPlayerFailed: 'Could not open {0} on the PC',
   likeHint: 'Connect your player via WebNowPlaying to enable likes',
   pausedByConnection: 'Paused because the connection was lost',
   streamingPaused: 'Streaming is paused on the PC',
@@ -77,7 +80,7 @@ const en = {
 
   close: 'Close',
   enter: 'Enter',
-  backspace: 'Backspace',
+  keyboard: 'Keyboard',
   escape: 'Esc',
   resetZoom: 'Reset zoom',
   chooseWindow: 'Choose a window',

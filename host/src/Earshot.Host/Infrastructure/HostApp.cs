@@ -68,12 +68,14 @@ public sealed class HostApp : IAsyncDisposable
             var fake = new FakeMediaController(Covers, Clock);
             controllers.Add(fake);
             MediaSessions = fake;
+            PlayerApps = fake;
         }
         else
         {
             _systemMedia = new SystemMediaController(Config, Covers, Loggers.CreateLogger<SystemMediaController>());
             controllers.Add(_systemMedia);
             MediaSessions = _systemMedia;
+            PlayerApps = _systemMedia;
         }
         Media = new MediaRouter(controllers);
         _libraryPictures = new CoverCache(Loggers.CreateLogger<CoverCache>(), System.IsCoverAddressAllowed, maxImages: 300);
@@ -81,6 +83,7 @@ public sealed class HostApp : IAsyncDisposable
 
         Playback = new PlaybackCoordinator(Listeners, Media, Output, Config, Clock, Loggers.CreateLogger<PlaybackCoordinator>());
         State = new StateHub(Media, MediaSessions, Audio, Listeners, Playback, Clock, Loggers.CreateLogger<StateHub>());
+        State.Players = () => PlayerApps.Recent;
         RemoteView = new RemoteViewService(this, _power);
         Audio.Changed += State.Notify;
         State.IsRemoteViewActive = () => RemoteView.IsActive;
@@ -128,6 +131,7 @@ public sealed class HostApp : IAsyncDisposable
     public MediaRouter Media { get; }
     public PlayerLibrary Library { get; }
     public IMediaSessionList? MediaSessions { get; }
+    public IPlayerApps PlayerApps { get; }
     public PlaybackCoordinator Playback { get; }
     public StateHub State { get; }
     public RemoteViewService RemoteView { get; }

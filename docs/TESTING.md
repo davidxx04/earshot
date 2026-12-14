@@ -61,6 +61,10 @@ These need a person, a phone, or changes on the system that the tests never make
       Turn it on again: the warning goes away. Same turning it off on the PC.
 - [ ] Opening the app with Tailscale off: *Can’t reach your PC* → *How to fix it*, pictures included.
 
+- [ ] A title too long for two lines slides and rests at each end; a short one stays still. Same for long credits.
+- [ ] Close the media app on the PC: the player offers *Open …* with its name. It opens on the PC (also with the PC locked), and
+      the player fills in by itself.
+
 ### Lock screen and headphones
 - [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.
 - [ ] Pause and then play **from the lock screen**, several times: it plays every time.
@@ -78,8 +82,7 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] Choose the media app: it comes to the front, sharp with zoom.
 - [ ] A tap shows its result quickly. Compare High and Saver on mobile data, and Maximum on wifi.
 - [ ] Double tap plays a track from a list. Long press opens its menu. Scroll and zoom feel natural.
-- [ ] Search: tap the box and the keyboard of the phone comes up by itself; write (predictive text too), Enter. A tap out of the box
-      takes it down. Try it in the media app, a browser, Explorer's search box and Settings.
+- [ ] Search: tap the box, then the keyboard button; write (predictive text too), delete with the Backspace of the phone, Enter.
 - [ ] With the display of the PC **off**: opening the view turns it on and the picture appears.
 - [ ] With the 4K monitor connected at its own scale: taps land where they should, on both monitors.
 - [ ] Unplug that monitor with the window on it: opening the view brings it to the laptop.

@@ -215,3 +215,40 @@ test('says why the music stopped when the connection was lost', async ({ page, h
   await expect.poll(() => player.state.STATE).toBe('PLAYING');
   await expect(other.getByRole('status')).toBeHidden();
 });
+
+test('a title too long for the screen slides, and a short one stays still', async ({ page }) => {
+  await expect(page.getByTestId('title')).not.toHaveClass(/moving/);
+  player.set('TITLE', 'A Title So Long That It Never Fits On The Screen Of A Phone (Live At The Old Station, Deluxe Edition)');
+  const title = page.getByTestId('title');
+  await expect(title).toHaveClass(/moving/);
+  expect(await title.locator('span').evaluate((line) => line.getAnimations().length)).toBe(1);
+  player.set('TITLE', 'Short one');
+  await expect(page.getByTestId('title')).toHaveText('Short one');
+  await expect(page.getByTestId('title')).not.toHaveClass(/moving/);
+});
+
+test('with no media app open on the PC, the phone offers to open the one that played', async ({ page }) => {
+  // The fake source is always open: the state on its way says it is not.
+  await page.routeWebSocket(/\/api\/ws/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      const state = JSON.parse(message.toString()) as { type: string; media: object };
+      socket.send(
+        JSON.stringify(
+          state.type === 'state'
+            ? { ...state, media: { ...state.media, source: 'none', title: null }, players: [{ id: 'fake-player', name: 'Fake player' }] }
+            : state,
+        ),
+      );
+    });
+  });
+  await page.reload();
+  await expect(page.getByTestId('title')).toHaveText('Nothing playing');
+  const open = page.getByTestId('open-players').getByRole('button');
+  await expect(open).toHaveText('Open Fake player');
+  const answer = page.waitForResponse('**/api/players/open');
+  await open.click();
+  expect((await answer).status()).toBe(204);
+  await expect(open).toHaveText('Opening Fake player…');
+  await expect(open).toBeDisabled();
+});

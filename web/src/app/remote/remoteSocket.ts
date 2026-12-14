@@ -14,7 +14,6 @@ export type HostMessage =
   | { type: 'started'; title: string; process: string }
   | { type: 'config'; codec: string; width: number; height: number }
   | { type: 'locked'; value: boolean }
-  | { type: 'typing'; value: boolean }
   | { type: 'closed'; reason: CloseReason }
   | { type: 'ping' };
 
@@ -24,8 +23,6 @@ export interface RemoteEvents {
   onPicture(packet: Packet): void;
   /** Windows was locked or unlocked. */
   onLocked(locked: boolean): void;
-  /** After a tap: whether it landed where text goes. */
-  onTyping(typing: boolean): void;
   /** The connection was lost. It is already trying again. */
   onLost(): void;
   /** The PC closed the view for good. */
@@ -146,9 +143,6 @@ export class RemoteSocket {
         break;
       case 'config':
         this.events.onConfig(message.codec, message.width, message.height);
-        break;
-      case 'typing':
-        this.events.onTyping(message.value);
         break;
       case 'locked':
         this.events.onLocked(message.value);

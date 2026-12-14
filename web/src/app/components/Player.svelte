@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { openPlayer } from '../../lib/api';
   import { credits as join } from '../../lib/credits';
   import Icon from '../../lib/Icon.svelte';
   import { t } from '../../lib/i18n';
   import { longPress } from '../../lib/longPress';
+  import { marquee } from '../../lib/marquee';
+  import type { PlayerApp } from '../../lib/types';
   import { app } from '../store.svelte';
   import Ear from './Ear.svelte';
   import Progress from './Progress.svelte';
@@ -10,6 +13,8 @@
   import StreamSheet from './StreamSheet.svelte';
 
   let sheetOpen = $state(false);
+  /** The app being opened on the PC. */
+  let opening = $state<string | null>(null);
 
   const media = $derived(app.media);
   const can = $derived(media?.can);
@@ -17,6 +22,10 @@
   const credits = $derived(join(media?.artist, media?.album));
   /** Long titles get smaller type, so that they fit in two lines. */
   const scale = $derived(title.length <= 14 ? 1 : title.length <= 26 ? 0.8 : 0.64);
+  /** Hidden under another screen, the title has no need to move. */
+  const covered = $derived(app.library !== null || app.remoteOpen);
+  /** With nothing open on the PC, the apps that have played there, to open one. */
+  const players = $derived(media ? [] : (app.state?.players ?? []));
   /** A long press on the song opens its menu, if the player can tell which song it is. */
   const openMenu = $derived(can?.library && media?.title ? () => app.openSongMenu(null) : undefined);
 
@@ -35,6 +44,21 @@
     }
     return null;
   });
+
+  async function open(player: PlayerApp) {
+    opening = player.id;
+    if (!(await openPlayer(player.id))) {
+      opening = null;
+      app.showToast(t('openPlayerFailed', player.name));
+      return;
+    }
+    // It takes a few seconds to start. Once it is open, these buttons go away by themselves.
+    setTimeout(() => {
+      if (opening === player.id) {
+        opening = null;
+      }
+    }, 20_000);
+  }
 </script>
 
 <!-- The cover fills the top and melts into the colors it gives; the type is wide and thin, the controls have room. -->
@@ -68,9 +92,13 @@
 
     <div class="track" use:longPress={openMenu} data-testid="track-info">
       {#key title}
-        <h1 data-testid="title" style:--scale={scale}>{title}</h1>
+        <h1 data-testid="title" style:--scale={scale} use:marquee={{ text: title, paused: covered }}><span>{title}</span></h1>
       {/key}
-      <p data-testid="credits">{media?.title ? credits : t('nothingPlayingHint')}</p>
+      {#if media?.title}
+        <p data-testid="credits" use:marquee={{ text: credits, paused: covered }}><span>{credits}</span></p>
+      {:else}
+        <p class="hint-line" data-testid="credits">{t('nothingPlayingHint')}</p>
+      {/if}
     </div>
 
     {#if media?.durationSeconds && app.position !== null}
@@ -127,6 +155,17 @@
           <Icon name="search" size={20} />
           <span>{t('search')}</span>
         </button>
+      </div>
+    {/if}
+
+    {#if players.length > 0}
+      <div class="more players" data-testid="open-players">
+        {#each players as player (player.id)}
+          <button class="pill" disabled={opening !== null} onclick={() => open(player)}>
+            <Icon name="open" size={20} />
+            <span>{t(opening === player.id ? 'openingPlayer' : 'openPlayer', player.name)}</span>
+          </button>
+        {/each}
       </div>
     {/if}
 
@@ -269,7 +308,7 @@
   }
 
   h1 {
-    font: 160 calc(clamp(2.4rem, 11vw, 4rem) * var(--scale)) / 1 var(--title);
+    font: 250 calc(clamp(2.4rem, 11vw, 4rem) * var(--scale)) / 1 var(--title);
     font-stretch: var(--wide);
     letter-spacing: -0.035em;
     display: -webkit-box;
@@ -279,6 +318,23 @@
     overflow: hidden;
     padding-bottom: 0.06em;
     animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* A title too long for two lines, and credits too long for one, go on one line that slides (see marquee.ts). The edges fade
+     in the padding, so the text still starts where the rest does. */
+  h1:global(.moving),
+  .track p:global(.moving) {
+    display: block;
+    white-space: nowrap;
+    text-overflow: clip;
+    padding-inline: 0.7rem;
+    margin-inline: -0.7rem;
+    mask-image: linear-gradient(to right, transparent, #000 0.7rem, #000 calc(100% - 0.7rem), transparent);
+  }
+
+  h1:global(.moving) > span,
+  .track p:global(.moving) > span {
+    display: inline-block;
   }
 
   @keyframes rise {
@@ -295,6 +351,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .track p.hint-line {
+    white-space: normal;
   }
 
   .transport {
@@ -362,6 +422,15 @@
   .more {
     display: flex;
     gap: 0.7rem;
+  }
+
+  .players {
+    flex-wrap: wrap;
+  }
+
+  .players .pill {
+    flex: 1 1 auto;
+    padding-inline: 1.2rem;
   }
 
   .pill {

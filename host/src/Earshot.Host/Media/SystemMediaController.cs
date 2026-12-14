@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Earshot.Core.Config;
 using Earshot.Core.Media;
@@ -17,11 +19,20 @@ public interface IMediaSessionList
     void SelectSession(string? id);
 }
 
+/// <summary>The media apps that have played on this PC, which the phone can open again when none is open.</summary>
+public interface IPlayerApps
+{
+    IReadOnlyList<PlayerAppInfo> Recent { get; }
+
+    /// <summary>False if the app is not one of them or could not be started.</summary>
+    bool Open(string id);
+}
+
 /// <summary>
 /// The media controls of Windows (SMTC): whatever any app publishes there. Follows the session Windows considers current,
 /// or the one the user pinned, which is remembered by its app id.
 /// </summary>
-public sealed class SystemMediaController : IMediaController, IMediaSessionList, IDisposable
+public sealed class SystemMediaController : IMediaController, IMediaSessionList, IPlayerApps, IDisposable
 {
     private readonly ConfigStore _config;
     private readonly CoverCache _covers;
@@ -53,8 +64,34 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
             return Try(() => _manager?.GetSessions()
                 .Select(s => s.SourceAppUserModelId)
                 .Distinct()
-                .Select(id => new MediaSessionInfo(id, FriendlyName(id), id == pinned))
+                .Select(id => new MediaSessionInfo(id, PlayerApps.FriendlyName(id), id == pinned))
                 .ToList()) ?? [];
+        }
+    }
+
+    public IReadOnlyList<PlayerAppInfo> Recent => _config.Read(c => c.Playback.RecentPlayers.Select(p => new PlayerAppInfo(p.Id, p.Name)).ToList());
+
+    public bool Open(string id)
+    {
+        var app = _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault(p => p.Id == id));
+        if (app is null || PlayerApps.Launch(app) is not var (file, arguments))
+        {
+            return false;
+        }
+        try
+        {
+            _logger.LogInformation("Opening {App} for the phone", app.Name);
+            using var process = Process.Start(new ProcessStartInfo(file, arguments ?? "")
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(file) ?? "",
+            });
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            _logger.LogWarning("Could not open {App}: {Message}", app.Name, e.Message);
+            return false;
         }
     }
 
@@ -194,6 +231,10 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
             {
                 _refreshPending = 0;
                 Current = _session is { } session ? await ReadAsync(session) : MediaSnapshot.Empty;
+                if (Current.State == PlaybackState.Playing && _session is { } playing)
+                {
+                    Remember(playing.SourceAppUserModelId);
+                }
             }
             catch (Exception e)
             {
@@ -218,7 +259,7 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         return new MediaSnapshot
         {
             Source = "system",
-            AppName = FriendlyName(session.SourceAppUserModelId),
+            AppName = PlayerApps.FriendlyName(session.SourceAppUserModelId),
             Title = NullIfEmpty(properties?.Title),
             Artist = NullIfEmpty(properties?.Artist) ?? NullIfEmpty(properties?.AlbumArtist),
             Album = NullIfEmpty(properties?.AlbumTitle),
@@ -280,11 +321,51 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         _ => null,
     };
 
-    /// <summary>"Player.exe" or "Company.App_hash!App" in a form that can be shown.</summary>
-    private static string FriendlyName(string id)
+    /// <summary>Puts the app that plays first among the recent ones. Only when it changes, which is rare.</summary>
+    private void Remember(string id)
     {
-        var name = id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(id) : id.Split('!')[0].Split('_')[0];
-        return name.Split('.')[^1];
+        if (string.IsNullOrEmpty(id) || _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault()?.Id) == id)
+        {
+            return;
+        }
+        var path = PlayerApps.IsExeName(id) ? FindExe(id) : null;
+        var app = new PlayerApp(id, PlayerApps.FriendlyName(id), path);
+        if (PlayerApps.Launch(app) is null)
+        {
+            return;
+        }
+        _config.Update(c => c.Playback.RecentPlayers = PlayerApps.Add(c.Playback.RecentPlayers, app));
+    }
+
+    /// <summary>Where the exe of a running app is. Windows gives only its name.</summary>
+    private static string? FindExe(string id)
+    {
+        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(id));
+        try
+        {
+            foreach (var process in processes)
+            {
+                try
+                {
+                    if (process.MainModule?.FileName is { } file)
+                    {
+                        return file;
+                    }
+                }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+                {
+                    // Closed, or not ours to look at.
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
+        }
     }
 
     private static string? NullIfEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;

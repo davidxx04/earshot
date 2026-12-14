@@ -26,6 +26,7 @@ public sealed class PublicPortTests : IAsyncLifetime
         { "GET", "/api/cover/abc" },
         { "POST", "/api/media/next" },
         { "POST", "/api/media/select" },
+        { "POST", "/api/players/open" },
         { "POST", "/api/unpair" },
         { "GET", "/api/remote/windows" },
         { "GET", "/api/remote/icon/1" },
@@ -93,6 +94,16 @@ public sealed class PublicPortTests : IAsyncLifetime
         }
         Assert.Equal(HttpStatusCode.Forbidden, (await phone.PostAsJsonAsync("/api/media/next", new { })).StatusCode);
         Assert.Empty(_host.Media.Commands);
+    }
+
+    [Fact]
+    public async Task The_phone_opens_only_an_app_that_has_played()
+    {
+        using var phone = _host.CreatePhone();
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.PostAsJsonAsync("/api/players/open", new { id = "fake-player" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.PostAsJsonAsync("/api/players/open", new { id = @"C:\Windows\System32\cmd.exe" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await phone.PostAsJsonAsync("/api/players/open", new { })).StatusCode);
+        Assert.Equal(["fake-player", @"C:\Windows\System32\cmd.exe"], _host.Media.Opened);
     }
 
     [Theory]

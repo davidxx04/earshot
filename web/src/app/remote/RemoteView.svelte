@@ -24,6 +24,7 @@
   let endReason = $state<CloseReason>('closed');
   let zoomed = $state(false);
   let locked = $state(false);
+  let typing = $state(false);
   let choosingQuality = $state(false);
   let ripples = $state<{ id: number; at: Point; kind: string }[]>([]);
 
@@ -70,7 +71,6 @@
         // Every connection starts without knowing it. The PC says it at once if it is locked.
         onStarted: () => (locked = false),
         onLocked: (value) => (locked = value),
-        onTyping: (value) => textInput.show(value),
         onConfig: (codec, width, height) => {
           screen.configure(codec, width, height);
           viewport.setPicture({ width, height });
@@ -194,8 +194,6 @@
   }
 
   function onpointerdown(event: PointerEvent) {
-    // Touching the picture must not take the focus from the text box, or the keyboard would go down with every tap.
-    event.preventDefault();
     stage.setPointerCapture(event.pointerId);
     const { x, y } = point(event);
     handle(gestures.down(event.pointerId, x, y, performance.now()));
@@ -295,11 +293,11 @@
     <p class="notice" role="status">{phase === 'lost' ? t('remoteLost') : t('remoteConnecting')}</p>
   {/if}
 
-  <!-- Its keys must not take the focus from the text box either. -->
+  <!-- Its keys must not take the focus from the text box, or the keyboard would go down with them. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="bar" onpointerdown={(event) => event.preventDefault()}>
+    <button class:on={typing} aria-label={t('keyboard')} data-testid="keyboard" onclick={() => textInput.toggle()}><Icon name="keyboard" /></button>
     <button aria-label={t('enter')} data-testid="key-enter" onclick={() => key('Enter')}><Icon name="enter" /></button>
-    <button aria-label={t('backspace')} data-testid="key-backspace" onclick={() => key('Backspace')}><Icon name="backspace" /></button>
     <button class="text" aria-label={t('escape')} data-testid="key-escape" onclick={() => key('Escape')}>{t('escape')}</button>
     <span></span>
     <button
@@ -336,6 +334,7 @@
 
   <TextInput
     bind:this={textInput}
+    bind:active={typing}
     ontext={(text) => socket?.send({ type: 'text', text })}
     onkey={(name) => key(name)}
   />

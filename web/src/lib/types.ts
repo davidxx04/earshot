@@ -56,6 +56,13 @@ export interface PhoneState {
   restartPending: boolean;
   /** Version of Earshot on the PC. */
   version: string;
+  /** Media apps that have played on the PC, most recent first. Only sent while none is open. */
+  players?: PlayerApp[];
+}
+
+export interface PlayerApp {
+  id: string;
+  name: string;
 }
 
 export interface WindowInfo {

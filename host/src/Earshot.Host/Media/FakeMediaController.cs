@@ -9,7 +9,7 @@ namespace Earshot.Host.Media;
 /// Pretend player for tests and development. It stands in for the Windows media controls, so it has no like and no
 /// volume, as they do not either.
 /// </summary>
-public sealed class FakeMediaController : IMediaController, IMediaSessionList
+public sealed class FakeMediaController : IMediaController, IMediaSessionList, IPlayerApps
 {
     private static readonly (string Title, string Artist, string Album, int Seconds, Color From, Color To)[] Tracks =
     [
@@ -42,6 +42,20 @@ public sealed class FakeMediaController : IMediaController, IMediaSessionList
 
     /// <summary>Every command received, so tests can check them.</summary>
     public List<MediaCommand> Commands { get; } = [];
+
+    /// <summary>Every app the phone asked to open. None is really opened.</summary>
+    public List<string> Opened { get; } = [];
+
+    public IReadOnlyList<PlayerAppInfo> Recent => [new("fake-player", "Fake player")];
+
+    public bool Open(string id)
+    {
+        lock (_lock)
+        {
+            Opened.Add(id);
+        }
+        return id == "fake-player";
+    }
 
     public IReadOnlyList<MediaSessionInfo> Sessions =>
     [

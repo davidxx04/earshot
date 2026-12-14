@@ -61,6 +61,9 @@ public sealed class PlaybackConfig
 
     /// <summary>Windows media session fixed by the user (its AppUserModelId). Empty means the current one.</summary>
     public string? PinnedSession { get; set; }
+
+    /// <summary>Media apps that have played here, most recent first, so the phone can open one when none is open.</summary>
+    public List<Earshot.Core.Media.PlayerApp> RecentPlayers { get; set; } = [];
 }
 
 public sealed class BridgeConfig

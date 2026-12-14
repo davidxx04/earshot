@@ -53,6 +53,10 @@ fills: the player would stop. It was measured; see DECISIONS.md.
   have an integration for. It is the only one that offers likes.
 - **Windows media controls** (`SystemMediaController`): what any app publishes in Windows. It is the fallback.
 
+**Opening the player.** `SystemMediaController` remembers the last three apps that played (`PlayerApps`, saved in the config with
+the path of their exe when Windows knows them by its name). While nothing is open, the state carries them and the phone offers
+*Open …*; `POST /api/players/open` starts only an app on that list.
+
 `MediaRouter` picks: if a player is connected to the bridge, the bridge is in charge. The result is a `MediaSnapshot`, the
 same for everybody, with a list of what can be done (`MediaCapabilities`). The phone hides the rest.
 
@@ -117,10 +121,8 @@ finger → gesture recognizer → WebSocket → checks → SendInput → window
   PC). The process is "per-monitor DPI aware", so Windows gives real pixels and no scale factor is needed.
 - **Safety** (`InputInjector`): before every click, the point must be inside the window, the window must be in front, and that pixel
   must really belong to it.
-- **The keyboard of the phone comes up by itself.** 300 ms after every tap the host looks where the focus of the window went
-  (`TextFocus`): the caret first, then UI Automation for controls without one (`TextField` decides). It answers `typing` true or
-  false, and the phone focuses or blurs a hidden text box. The answer comes within the few seconds after a touch in which a browser
-  still lets a page bring up the keyboard. Touching the picture or the keys of the bar does not take the focus from that box.
+- **The keyboard of the phone** comes up with the keyboard button, which focuses a hidden text box (`TextInput`). What is typed
+  there goes to the window as text, and its Backspace as the key. The keys of the bar do not take the focus from that box.
 
 - **A locked PC** shows nothing and accepts nothing. The host asks Windows once per second while the view is open (`LockWatch`), tells
   the phone, and goes on by itself when it is unlocked.

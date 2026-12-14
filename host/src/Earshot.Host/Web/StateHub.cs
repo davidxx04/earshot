@@ -26,6 +26,9 @@ public sealed record PhoneState(
 
     /// <summary>Version of Earshot on the PC. The phone tells the user when it changes.</summary>
     public string Version { get; init; } = "";
+
+    /// <summary>Media apps that have played on the PC, which the phone offers to open when none is open.</summary>
+    public IReadOnlyList<PlayerAppInfo> Players { get; init; } = [];
 }
 
 /// <param name="Loopback">There is no virtual cable, so the speakers of the PC sound too.</param>
@@ -83,6 +86,8 @@ public sealed class StateHub : IDisposable
 
     public Func<bool> IsRestartPending { get; set; } = () => false;
 
+    public Func<IReadOnlyList<PlayerAppInfo>> Players { get; set; } = () => [];
+
     public bool HasClients => !_clients.IsEmpty;
 
     public PhoneState Current => new(
@@ -96,6 +101,8 @@ public sealed class StateHub : IDisposable
         _clock.GetUtcNow())
     {
         RestartPending = IsRestartPending(),
+        // Only needed when nothing is open.
+        Players = _media.IsAvailable ? [] : Players(),
         Version = typeof(StateHub).Assembly.GetName().Version?.ToString(3) ?? "",
     };
 

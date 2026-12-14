@@ -120,6 +120,8 @@ public sealed class PublicServer : IAsyncDisposable
         _app.MapGet("/api/cover/{key}", ServeCover);
         _app.MapPost("/api/media/select", SelectSession);
         _app.MapPost("/api/media/{command}", ExecuteAsync);
+        _app.MapPost("/api/players/open", (SelectRequest request) =>
+            request.Id is { } id && _host.PlayerApps.Open(id) ? Results.NoContent() : Results.NotFound());
         _app.MapPost("/api/unpair", Unpair);
         MapLibrary();
         _host.RemoteView.Map(_app, Lifetime);

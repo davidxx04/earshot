@@ -433,5 +433,28 @@ version of the release inside. Details in `SECURITY.md`.
   caret (WinUI, XAML). Programs built on Chromium are only asked about their caret, because a UI Automation question turns on all of
   their accessibility, which slows them down. Asking only after a tap costs nothing while the view is just watched, and the answer
   arrives while the browser still lets the page bring up the keyboard. If a program says nothing either way, the keyboard does not
-  come: then the button would have to come back.
+  come: then the button would have to come back. (Undone in M17: it did not work in real use.)
+
+## M17. The keyboard button is back, long titles slide, and the phone opens the player
+
+### What changed and why
+- **The keyboard button is back**; the keyboard no longer comes by itself. On the phone it did not come up in the apps that matter:
+  programs built on Chromium (browsers, many media apps) and terminals have no system caret, and asking them through UI
+  Automation turns on all of their accessibility, which slows them down. Making it work everywhere was not worth that, so the
+  host no longer looks at the focus after a tap. The **Backspace key of the bar is gone**: the Backspace of the phone keyboard
+  already works (the hidden text box keeps a few invisible characters for it to delete). The keys of the bar keep the keyboard
+  up.
+- **The song title is a little heavier** (Anybody 250 instead of 160): hairline thin was too faint beside the light text.
+- **Long lines slide.** A title that does not fit in two lines, or credits that do not fit in one, go on one line that slides to
+  its end and back, resting 1.4 s at each end, at 32 px/s. It costs next to nothing: the browser moves it on the GPU (Web
+  Animations on `transform`), with no JavaScript and no layout per frame, the line is only measured when its text or its width
+  change, it rests while the library or the remote view cover the player, and the browser stops it when the screen is off.
+  Only the two lines of the player move. Lists keep their "…": twenty moving rows would be noise, and more for the GPU to do.
+  Nothing moves when the phone asks for less motion.
+- **The phone opens the player on the PC.** When nothing is open there, the player offers *Open …* for the media apps that have
+  played on this PC, the most recent first (three at most). Nothing is searched for and no list of apps is kept in the code:
+  Windows says which app plays (its id in the media controls), and the host remembers it, with the path of its exe when Windows
+  knows it only by that name. Apps changed by a mod open as they are, because their own exe is what starts. Opening uses that exe,
+  or `shell:AppsFolder\<id>` for apps from the Store or the Start menu. The phone sends only the id, and only an app on that list is
+  opened. A player in a browser tab cannot be opened this way: only its browser.
 

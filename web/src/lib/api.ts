@@ -49,6 +49,15 @@ export async function selectSession(id: string | null): Promise<void> {
   }
 }
 
+/** Opens on the PC a media app that has played there. False if it could not. */
+export async function openPlayer(id: string): Promise<boolean> {
+  try {
+    return (await post('/api/players/open', { id })).ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function listWindows(): Promise<WindowInfo[]> {
   const response = await fetch('/api/remote/windows', { cache: 'no-store' });
   return response.ok ? ((await response.json()) as WindowInfo[]) : [];

@@ -86,6 +86,16 @@ public sealed class SystemMediaTests : IAsyncLifetime
         Assert.Null(_config.Read(c => c.Playback.PinnedSession));
     }
 
+    [Fact]
+    public void The_app_that_played_is_remembered_with_its_exe_so_the_phone_can_open_it()
+    {
+        var saved = new ConfigStore(_config.Path).Read(c => c.Playback.RecentPlayers);
+        var player = Assert.Single(saved, p => p.Id.Contains(PlayerName, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("TestPlayer", player.Name);
+        Assert.Equal(_player.MainModule!.FileName, player.Path, ignoreCase: true);
+        Assert.Contains(_controller.Recent, p => p.Id == player.Id && p.Name == "TestPlayer");
+    }
+
     private static bool IsOurs(MediaSessionInfo session) => session.Id.Contains(PlayerName, StringComparison.OrdinalIgnoreCase);
 
     private Task ExecuteAsync(MediaCommandType command)

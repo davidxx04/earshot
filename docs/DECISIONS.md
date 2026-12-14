@@ -249,7 +249,7 @@ said that a step was missing, nor what exactly to do.
 - **The certificate first.** Tailscale gets the HTTPS certificate on the first visit. The assistant makes that visit, so the phone
   does not wait for it.
 - **Restart now.** The driver may need it. Only when the user presses it, and never in safe mode.
-- **The steps are written to the log**, so *Log* shows where it stopped.
+- **The steps are written to the log** (`%LOCALAPPDATA%\Earshot\logs`), so it shows where it stopped.
 - Steps 1 to 3 on the phone page, with what to press in the app of Tailscale. The words of its buttons are not copied, because they
   change between versions and languages.
 
@@ -486,13 +486,18 @@ version of the release inside. Details in `SECURITY.md`.
   that is a little gray and a little blue, and a light blue only for what is on (a like, shuffle, repeat, the keyboard of the
   remote view, the song that plays in a list) and for focus. With a cover the colors still follow it, as before. The tray icon is
   neutral gray when idle and light blue while somebody listens.
-- **The logo as drawn, everywhere.** On dark screens the swooshes would disappear, so the app shows the icon itself (the white
-  tile with the metal swooshes) where it used to draw the mark: with nothing playing and on the screens before the player. One
-  component (`web/src/lib/Logo.svelte`) reads `icon.svg`, so the icons and the pages never differ.
+- **The logo without its tile in the pages.** The icons keep the white tile: a launcher needs a solid background, and the dark
+  metal reads on it. A white square in the middle of a dark screen looked pasted, so the pages draw the swooshes alone: dark
+  metal on the light page of the panel, and on dark screens every gray turned around (black becomes white), which keeps the
+  shine. One component (`web/src/lib/Logo.svelte`) makes both from `icon.svg`, so the icons and the pages never differ.
 - **The panel of the PC is an installer.** A light page, the color of the tile, holds one dark window, like the installers of
-  big programs: the steps to get going on the left (this PC, then the phone, with a check when done), the places to look at and
-  change things below them, and at the bottom of each page a bar with *Next* on the right. Every button that went on is now
-  *Next*. The look follows the references the author chose: a thin, sharp serif for the few big words (Fraunces at its display
+  big programs: three tabs along the top (this PC, your phone, overview, each with a check when done) and at the bottom of each
+  page a bar with *Next* on the right. Every button that went on is now *Next*. The overview keeps only what tells the user
+  something (audio source, player bridge, Tailscale), lists the phones with a button to remove each, and opens the settings,
+  which go back to it. FFmpeg, the video encoder and the start with Windows left it: the steps of this PC already check them,
+  and a pending restart of Windows shows as a warning under the title. The *Log* page left too: nobody read it there, and the
+  files stay in `%LOCALAPPDATA%\Earshot\logs`.
+- **The look** follows the references the author chose: a thin, sharp serif for the few big words (Fraunces at its display
   size), a plain grotesque for the rest (Hanken Grotesk), round buttons, and states as filled blocks (green ready, yellow to do,
   red failed). Both fonts are under the Open Font License, so they can ship in a public repository; the paid fonts of the
   references could not.

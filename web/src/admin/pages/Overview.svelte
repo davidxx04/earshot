@@ -1,14 +1,15 @@
 <script lang="ts">
   import { call, type Status } from '../api';
   import { t } from '../texts';
+  import Phones from './Phones.svelte';
 
   let {
     status,
     refresh,
     ongo,
-  }: { status: Status; refresh: () => Promise<void>; ongo: (page: 'setup' | 'phone') => void } = $props();
+  }: { status: Status; refresh: () => Promise<void>; ongo: (page: 'setup' | 'phone' | 'settings') => void } = $props();
 
-  /** What is still missing, so it is never necessary to look for it. */
+  /** What is still missing, so it is never necessary to look for it. Only what tells the user something is listed. */
   const todo = $derived(status.tailscale.route === null ? 'setup' : status.devices === 0 ? 'phone' : null);
 
   type Tone = 'good' | 'warn' | 'bad' | 'none';
@@ -19,8 +20,6 @@
       audio.error
         ? { name: t('audioSource'), value: t('sourceError', audio.error), tone: 'bad' }
         : { name: t('audioSource'), value: audio.cable ? t('sourceCable') : t('sourceLoopback'), tone: audio.cable ? 'good' : 'warn' },
-      { name: t('ffmpeg'), value: status.ffmpeg ?? t('missing'), tone: status.ffmpeg ? 'good' : 'bad' },
-      { name: t('videoEncoder'), value: status.encoder ?? t('encoderUnknown'), tone: 'none' },
       bridge.error
         ? { name: t('bridge'), value: bridge.error, tone: 'warn' }
         : {
@@ -39,11 +38,6 @@
               : `${t('tsReady')}: ${tailscale.dnsName}`,
         tone: tailscale.route === null ? 'warn' : 'good',
       },
-      {
-        name: t('afterRestart'),
-        value: status.restartPending ? t('restartPending') : status.startWithWindows ? t('startsAtSignIn') : t('startsByHand'),
-        tone: status.restartPending || !status.startWithWindows ? 'warn' : 'none',
-      },
     ];
   });
 
@@ -60,6 +54,7 @@
     {#if status.media.artist}<p class="muted">{status.media.artist}</p>{/if}
     {#if status.remoteView}<p class="warn">{t('remoteOpen')}</p>{/if}
     {#if status.pausedByEarshot}<p class="warn">{t('pausedByEarshot')}</p>{/if}
+    {#if status.restartPending}<p class="warn">{t('restartPending')}</p>{/if}
   </div>
 
   {#if todo}
@@ -78,7 +73,10 @@
     {/each}
   </dl>
 
+  <Phones count={status.devices} onadd={() => ongo('phone')} />
+
   <div class="footer">
+    <button class="start" data-testid="open-settings" onclick={() => ongo('settings')}>{t('settings')}</button>
     <button onclick={toggleStreaming}>{status.streamingPaused ? t('resumeStreaming') : t('pauseStreaming')}</button>
   </div>
 </div>
@@ -116,6 +114,10 @@
   dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  .good {
+    color: var(--good);
   }
 
   .warn {

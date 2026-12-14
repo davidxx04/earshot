@@ -151,8 +151,6 @@ public sealed class HostApp : IAsyncDisposable
     /// <summary>Address that opens the settings panel already signed in.</summary>
     public string AdminUrl => $"http://127.0.0.1:{AdminPort}/#{AdminToken}";
 
-    public IReadOnlyList<string> RecentLog => _log.Recent();
-
     public async Task StartAsync()
     {
         Output.Restore(); // in case the previous run ended badly

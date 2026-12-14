@@ -3,7 +3,7 @@
   import { call, type Config, type SetupStep, type UpdateStatus } from '../api';
   import { t, type AdminKey } from '../texts';
 
-  let { refresh }: { refresh: () => Promise<void> } = $props();
+  let { refresh, onback }: { refresh: () => Promise<void>; onback: () => void } = $props();
 
   let config = $state<Config | null>(null);
   let windows = $state<{ processName: string; title: string }[]>([]);
@@ -154,6 +154,7 @@
       </div>
     </section>
     <div class="footer">
+      <button class="start" data-testid="back" onclick={onback}>{t('back')}</button>
       {#if saved}<span data-testid="saved">{t('saved')}</span>{/if}
       <button class="primary" data-testid="save" onclick={save}>{t('save')}</button>
     </div>

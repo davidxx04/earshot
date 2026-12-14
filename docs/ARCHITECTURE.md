@@ -66,7 +66,7 @@ Annex B, 2 = JPEG), 1 byte of flags (1 = key picture), 4 bytes with the number o
 Needs `Authorization: Bearer <token>`, with the token in `%APPDATA%\Earshot\admin-token`.
 
 `GET /api/status`, `GET|PUT /api/config`, `GET /api/devices`, `DELETE /api/devices/{id}`, `POST /api/pairing/link`,
-`POST /api/pairing/code`, `GET /api/pairing/tailscale`, `GET /api/windows`, `GET /api/log`, `GET /api/setup`, `POST /api/setup/{check|run|dry-run|finish|undo}`,
+`POST /api/pairing/code`, `GET /api/pairing/tailscale`, `GET /api/windows`, `GET /api/setup`, `POST /api/setup/{check|run|dry-run|finish|undo}`,
 `POST /api/streaming/{pause|resume}`, `GET /api/media/sessions`, `POST /api/media/select`, `POST /api/media/{command}`.
 
 ## Files

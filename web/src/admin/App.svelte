@@ -2,20 +2,19 @@
   import { onMount } from 'svelte';
   import Logo from '../lib/Logo.svelte';
   import { call, readFragment, Unauthorized, type Status } from './api';
-  import Devices from './pages/Devices.svelte';
-  import Log from './pages/Log.svelte';
   import Overview from './pages/Overview.svelte';
   import Phone from './pages/Phone.svelte';
   import Settings from './pages/Settings.svelte';
   import Setup from './pages/Setup.svelte';
   import { t, type AdminKey } from './texts';
 
-  const pages = ['overview', 'phone', 'setup', 'settings', 'devices', 'log'] as const;
+  const pages = ['overview', 'phone', 'setup', 'settings'] as const;
   type Page = (typeof pages)[number];
 
-  /** The way to get going, in order, as an installer shows it. The rest are places to look at and change things. */
-  const steps = ['setup', 'phone'] as const satisfies readonly Page[];
-  const places = ['overview', 'settings', 'devices', 'log'] as const satisfies readonly Page[];
+  /** The tabs of the installer, in order: this PC, then the phone, then the overview. The settings open from the overview. */
+  const tabs = ['setup', 'phone', 'overview'] as const satisfies readonly Page[];
+  type Tab = (typeof tabs)[number];
+  const labels: Record<Tab, AdminKey> = { setup: 'navSetup', phone: 'navPhone', overview: 'overview' };
 
   const REFRESH_MS = 3000;
 
@@ -23,10 +22,13 @@
   let status = $state<Status | null>(null);
   let problem = $state<AdminKey | null>(null);
 
-  /** A step is done when what it sets up works: remote access for this PC, a paired phone for the phone. */
-  const done = $derived<Record<(typeof steps)[number], boolean>>({
-    setup: status !== null && status.tailscale.route !== null,
-    phone: (status?.devices ?? 0) > 0,
+  const tab = $derived<Tab>(page === 'settings' ? 'overview' : page);
+
+  /** A step is done when what it sets up works: remote access for this PC, a paired phone for the phone. With both, all is set. */
+  const done = $derived.by((): Record<Tab, boolean> => {
+    const setup = status !== null && status.tailscale.route !== null;
+    const phone = (status?.devices ?? 0) > 0;
+    return { setup, phone, overview: setup && phone };
   });
 
   async function refresh() {
@@ -51,39 +53,32 @@
 
 {#if problem}
   <main class="alone">
-    <div class="mark"><Logo /></div>
+    <div class="mark"><Logo on="light" /></div>
     <h1>Earshot</h1>
     <p data-testid="problem">{t(problem)}</p>
   </main>
 {:else if status}
   <div class="frame">
     <header>
-      <div class="brand"><span class="mark"><Logo /></span><span>Earshot</span></div>
+      <div class="brand"><span class="mark"><Logo on="light" /></span><span>Earshot</span></div>
       <div class="machine"><span>{status.hostName}</span><span>{status.version}</span></div>
     </header>
 
     <div class="window">
       <nav>
-        <p class="group-name">{t('getGoing')}</p>
-        {#each steps as name (name)}
+        {#each tabs as name, index (name)}
+          {#if index > 0}<span class="link" aria-hidden="true"></span>{/if}
           <button
-            class="step"
-            class:on={page === name}
+            class:on={tab === name}
             class:done={done[name]}
-            aria-current={page === name ? 'step' : undefined}
+            aria-current={tab === name ? 'step' : undefined}
             data-testid="nav-{name}"
             onclick={() => (page = name)}
           >
             <span class="state" aria-hidden="true">
               {#if done[name]}<svg viewBox="0 0 16 16"><path d="M4 8.4 6.8 11 12 5.4" /></svg>{/if}
             </span>
-            {t(name === 'setup' ? 'navSetup' : 'navPhone')}
-          </button>
-        {/each}
-        <p class="group-name">{t('manage')}</p>
-        {#each places as name (name)}
-          <button class:on={page === name} aria-current={page === name ? 'page' : undefined} data-testid="nav-{name}" onclick={() => (page = name)}>
-            {t(name)}
+            {t(labels[name])}
           </button>
         {/each}
       </nav>
@@ -96,12 +91,8 @@
           <Phone {status} onsetup={() => (page = 'setup')} ondone={() => (page = 'overview')} />
         {:else if page === 'setup'}
           <Setup onfinish={() => (page = 'phone')} />
-        {:else if page === 'settings'}
-          <Settings {refresh} />
-        {:else if page === 'devices'}
-          <Devices />
         {:else}
-          <Log />
+          <Settings {refresh} onback={() => (page = 'overview')} />
         {/if}
       </main>
     </div>
@@ -144,16 +135,14 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.6rem;
     font-size: 1.15rem;
     font-weight: 500;
     letter-spacing: -0.02em;
   }
 
   .brand .mark {
-    width: 2.4rem;
-    border-radius: 0.55rem;
-    box-shadow: 0 0 0 1px rgb(14 15 17 / 0.08);
+    width: 2.3rem;
   }
 
   .machine {
@@ -163,14 +152,14 @@
     font-size: 0.8rem;
   }
 
-  /* The installer: one dark window, the steps and places on the left. */
+  /* The installer: one dark window, its steps along the top, the page, and the bar with what comes next. */
   .window {
-    width: min(70rem, 100%);
+    width: min(60rem, 100%);
     height: min(46rem, calc(100vh - 7rem));
     min-height: 34rem;
     margin: 0 auto;
     display: grid;
-    grid-template-columns: 15.5rem 1fr;
+    grid-template-rows: auto 1fr;
     border-radius: 1.5rem;
     background: var(--background);
     color: var(--text);
@@ -179,28 +168,16 @@
 
   nav {
     display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding: 1.6rem 1rem;
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-  }
-
-  .group-name {
-    padding: 0 0.8rem 0.45rem;
-    color: var(--muted);
-    font-size: 0.78rem;
-  }
-
-  .group-name:not(:first-child) {
-    margin-top: 1.6rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
   }
 
   nav button {
-    justify-content: flex-start;
-    height: 2.5rem;
-    padding: 0 0.8rem;
-    border-radius: 0.7rem;
+    height: 2.4rem;
+    padding: 0 1rem 0 0.7rem;
     background: none;
     color: var(--muted);
     font-weight: 450;
@@ -216,6 +193,14 @@
     color: var(--text);
   }
 
+  /* The short line between two steps. */
+  .link {
+    width: 1.4rem;
+    height: 1px;
+    flex: none;
+    background: var(--line);
+  }
+
   .state {
     width: 1.25rem;
     height: 1.25rem;
@@ -226,11 +211,11 @@
     box-shadow: inset 0 0 0 1.5px var(--muted);
   }
 
-  .step.on .state {
+  .on .state {
     box-shadow: inset 0 0 0 1.5px var(--accent);
   }
 
-  .step.done .state {
+  .done .state {
     background: var(--accent);
     box-shadow: none;
   }
@@ -269,17 +254,9 @@
     .window {
       height: auto;
       min-height: 0;
-      grid-template-columns: 1fr;
     }
 
-    nav {
-      flex-direction: row;
-      flex-wrap: wrap;
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .group-name {
+    .link {
       display: none;
     }
 

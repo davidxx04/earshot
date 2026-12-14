@@ -235,7 +235,7 @@ in a text field of the remote view. Details in DECISIONS.md.
 |---|---|
 | `dotnet test host/Earshot.sln` | 507 passed, 0 failed |
 | `npm run build --prefix web` | 454 files checked, 0 errors, 0 warnings |
-| `npm test --prefix web` | 78 passed |
+| `npm test --prefix web` | 81 passed |
 | e2e one suite at a time | library 12, media 12, onboarding 13, admin 13, audio 9, remote 23: all passed |
 | `scripts/check-forbidden-words.ps1` | passed |
 
@@ -251,7 +251,7 @@ open the media apps that played there. Details in DECISIONS.md.
 | Installed on this PC | the two ids of the player became one *Open …*, and the browser of the tests is gone |
 | Installed on this PC | the player that plays was remembered with its own exe and name (its id in Windows says neither) |
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
-| `npm test --prefix web` | 78 passed |
+| `npm test --prefix web` | 81 passed |
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13: all passed. Remote not run (the PC was in use; it moves the mouse) |
 | `scripts/check-forbidden-words.ps1` | passed |
 
@@ -266,20 +266,22 @@ work and versions; `dev` the work in progress. Details in DECISIONS.md.
 | `dotnet test host/Earshot.sln` | 521 passed, 0 failed |
 | Installed on this PC | the two ids of the player became one *Open …*, and the browser of the tests is gone |
 | `npm run build --prefix web` | 454 files checked, 0 errors, 0 warnings |
-| `npm test --prefix web` | 78 passed |
+| `npm test --prefix web` | 81 passed |
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13, remote 23 (the keyboard of M17 included), audio 9: all passed |
 | `scripts/check-forbidden-words.ps1` | passed |
 
 ## M19. Colors of the logo, the panel as an installer: DONE (on `dev`)
 
-No brown left: neutral by default, near-white buttons and light blue for what is on. The icon itself is the logo inside the app.
-The panel of the PC is an installer window with the steps on the left and *Next* at the bottom. Details in DECISIONS.md.
+No brown left: neutral by default, near-white buttons and light blue for what is on. The pages draw the logo without its tile.
+The panel of the PC is an installer window with three tabs on top and *Next* at the bottom; the overview holds the phones and
+opens the settings, and the log page is gone. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
-| `npm test --prefix web` | 78 passed |
-| e2e one suite at a time | admin 13, onboarding 13, media 14, library 12: all passed (one media test failed once on timing and passed 3 of 3 again) |
+| `npm test --prefix web` | 81 passed |
+| `dotnet test host/Earshot.sln` | 521 passed |
+| e2e one suite at a time | admin 12, onboarding 13, media 14, library 12: all passed (one media test failed once on timing and passed 3 of 3 again) |
 | `scripts/check-forbidden-words.ps1` | passed |
 
 ## Before going public

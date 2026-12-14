@@ -204,7 +204,8 @@ input[type='checkbox'] {
   background: var(--background);
 }
 
-.footer > :first-child:not(button) {
+.footer > :first-child:not(button),
+.footer > .start {
   margin-right: auto;
 }
 

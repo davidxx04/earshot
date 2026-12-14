@@ -69,8 +69,8 @@ test('a phone pairs with the QR, and only once', async ({ page, host, browser })
   await stranger.goto(url);
   await expect(stranger.getByTestId('pair-code')).toBeVisible();
 
-  // It appears in the list, and removing it sends the phone back to the pairing screen.
-  await page.getByTestId('nav-devices').click();
+  // It appears in the overview, and removing it sends the phone back to the pairing screen.
+  await page.getByTestId('nav-overview').click();
   await expect(page.getByTestId('device')).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByTestId('device')).toHaveCount(0);
@@ -107,6 +107,9 @@ test('saves the settings', async ({ page, host }) => {
   await page.getByTestId('config-startWithWindows').check();
   await page.getByTestId('save').click();
   await expect(page.getByTestId('saved')).toBeVisible();
+  await page.getByTestId('back').click();
+  await expect(page.getByTestId('listeners')).toBeVisible();
+  await page.getByTestId('open-settings').click();
   const config = await host.admin<{ switchOutput: boolean; graceSeconds: number; startWithWindows: boolean }>('GET', '/config');
   expect(config).toMatchObject({ switchOutput: false, graceSeconds: 40, startWithWindows: true });
 
@@ -134,10 +137,6 @@ test('the assistant lists what is missing and says what it would do', async ({ p
   await expect(page.getByTestId('setup-ask')).toContainText('Press Next to try again');
 });
 
-test('shows the log', async ({ page, host }) => {
-  await openPanel(page, host, 'log');
-  await expect(page.getByTestId('log')).toContainText('started');
-});
 
 test('when the PC is off, the phone says so and recovers', async ({ browser, host }) => {
   const phone = await browser.newContext({ ...devices['Pixel 7'], locale: 'en-US', serviceWorkers: 'allow' });
@@ -185,7 +184,7 @@ test('when the PC stops answering, the player asks whether Tailscale is on', asy
 
 test('a copy that is not the installed one says it does not update itself', async ({ page, host }) => {
   await openPanel(page, host);
-  await page.getByTestId('nav-settings').click();
+  await page.getByTestId('open-settings').click();
   await expect(page.getByTestId('update-status')).toHaveText(/^Version \d+\.\d+\.\d+\. This copy does not update itself/);
   await expect(page.getByTestId('check-updates')).toBeHidden();
 });

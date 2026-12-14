@@ -94,7 +94,6 @@ public sealed class AdminServer : IAsyncDisposable
         _app.MapPost("/api/pairing/code", CreateCode);
         _app.MapGet("/api/pairing/tailscale", () => Results.Json(new { url = TailscaleAppUrl, svg = Qr(TailscaleAppUrl) }));
         _app.MapGet("/api/windows", () => Results.Json(_host.RemoteView.ListWindows().Select(w => new { w.ProcessName, w.Title }).DistinctBy(w => w.ProcessName)));
-        _app.MapGet("/api/log", () => Results.Json(_host.RecentLog));
         _app.MapGet("/api/setup", () => Results.Json(new { running = _host.Setup.IsRunning, steps = _host.Setup.Status }, WebServer.Json));
         _app.MapPost("/api/setup/check", async () =>
         {

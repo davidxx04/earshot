@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adminDictionary } from '../src/admin/texts';
 import { dominantColor, makePalette, toHsl } from '../src/lib/color';
+import { invertHex, logoFor } from '../src/lib/logo';
 import { dictionary, t } from '../src/lib/i18n';
 import { currentPosition, formatTime } from '../src/lib/time';
 
@@ -69,5 +70,33 @@ describe('texts', () => {
 
   it('fills the gaps', () => {
     expect(t('perHour', 85)).toContain('85');
+  });
+});
+
+describe('logo', () => {
+  const icon =
+    '<svg><defs><linearGradient id="a"><stop stop-color="#121212" /><stop stop-color="#000" /></linearGradient></defs>' +
+    '<rect width="512" height="512" rx="116" fill="#fff" /><g transform="scale(.34)"><path fill="url(#a)" d="M0 0" /></g></svg>';
+
+  it('turns grays around', () => {
+    expect(invertHex('121212')).toBe('#ededed');
+    expect(invertHex('000')).toBe('#ffffff');
+    expect(invertHex('fff')).toBe('#000000');
+  });
+
+  it('leaves the tile out and draws the swooshes larger', () => {
+    const svg = logoFor(icon, 'light');
+    expect(svg).not.toContain('<rect');
+    expect(svg).toContain('scale(.45)');
+    expect(svg).toContain('stop-color="#121212"');
+  });
+
+  it('is light metal on a dark screen, with gradients of its own', () => {
+    const svg = logoFor(icon, 'dark');
+    expect(svg).toContain('stop-color="#ededed"');
+    expect(svg).toContain('stop-color="#ffffff"');
+    expect(svg).toContain('id="logo-dark-a"');
+    expect(svg).toContain('url(#logo-dark-a)');
+    expect(svg).not.toContain('url(#a)');
   });
 });

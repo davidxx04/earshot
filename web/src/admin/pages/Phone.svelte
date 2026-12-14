@@ -82,16 +82,16 @@
 {/snippet}
 
 <div class="page" data-testid="phone-step" data-step={step}>
-  <div>
+  <div class="heading">
     <h1>{t('phone')}</h1>
     {#if number > 0}<p class="muted">{t('stepOf', number)}</p>{/if}
   </div>
 
   {#if step === 'pc'}
-    <section class="group">
-      <p>{t('phonePcFirst')}</p>
-      <div><button class="primary" data-testid="go-setup" onclick={onsetup}>{t('continue')}</button></div>
-    </section>
+    <p class="lead">{t('phonePcFirst')}</p>
+    <div class="footer">
+      <button class="primary" data-testid="go-setup" onclick={onsetup}>{t('continue')}</button>
+    </div>
   {:else if step === 'tailscale'}
     <div class="qr" data-testid="tailscale-qr">
       {#if getTailscale}{@render picture(getTailscale.svg)}{/if}
@@ -102,9 +102,11 @@
           <li>{status.tailscale.account ? t('tailscaleSignIn', status.tailscale.account) : t('tailscaleSignInSame')}</li>
           <li>{t('tailscaleVpn')}</li>
         </ol>
-        {@render waiting()}
-        <button class="quiet" data-testid="skip-tailscale" onclick={() => (skipped = true)}>{t('tailscaleSkip')}</button>
       </div>
+    </div>
+    <div class="footer">
+      {@render waiting()}
+      <button class="quiet" data-testid="skip-tailscale" onclick={() => (skipped = true)}>{t('tailscaleSkip')}</button>
     </div>
   {:else if step === 'pair'}
     {#if link}
@@ -113,9 +115,7 @@
         <div>
           <h2>{t('phoneStep2')}</h2>
           <p>{t('qrHint')}</p>
-          {@render waiting()}
           <p class="muted">{t('qrExpires', time(link.expires))}</p>
-          <button class="quiet" onclick={createLink}>{t('newQr')}</button>
         </div>
       </div>
     {/if}
@@ -128,31 +128,41 @@
       {/if}
       <div><button data-testid="new-code" onclick={createCode}>{t('newCode')}</button></div>
     </details>
+    <div class="footer">
+      {@render waiting()}
+      <button onclick={createLink}>{t('newQr')}</button>
+    </div>
   {:else}
-    <section class="group">
+    <div class="heading">
       <h2>{t('phoneStep3')}</h2>
       <p class="good">{t('phoneDone')}</p>
       <p>{t('phoneInstall')}</p>
-      <div class="row">
-        <button class="primary" data-testid="phone-finish" onclick={ondone}>{t('finish')}</button>
-        <button data-testid="another-phone" onclick={another}>{t('phoneAnother')}</button>
-      </div>
-    </section>
+    </div>
+    <div class="footer">
+      <button data-testid="another-phone" onclick={another}>{t('phoneAnother')}</button>
+      <button class="primary" data-testid="phone-finish" onclick={ondone}>{t('finish')}</button>
+    </div>
   {/if}
 </div>
 
 <style>
+  .lead {
+    max-width: 34rem;
+    font-size: 1.1rem;
+  }
+
   .qr {
     display: flex;
     flex-wrap: wrap;
-    gap: 2rem;
+    gap: 2.4rem;
     align-items: center;
   }
 
   .qr img {
-    width: 17rem;
-    padding: 0.6rem;
-    border-radius: 1.2rem;
+    display: block;
+    width: 15.5rem;
+    padding: 0.7rem;
+    border-radius: 1.1rem;
     background: #fff;
   }
 
@@ -161,7 +171,7 @@
     min-width: 15rem;
     display: grid;
     justify-items: start;
-    gap: 0.8rem;
+    gap: 0.9rem;
   }
 
   .code-picture {
@@ -172,33 +182,27 @@
     margin: 0;
     padding-left: 1.2rem;
     display: grid;
-    gap: 0.5rem;
-    font-size: 1.05rem;
+    gap: 0.55rem;
+    font-size: 1.02rem;
   }
 
   summary {
     cursor: pointer;
-    font-weight: 600;
-  }
-
-  .quiet {
-    background: none;
-    color: var(--muted);
-    padding-left: 0;
+    font-weight: 500;
   }
 
   .waiting {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    color: var(--warn);
+    color: var(--muted);
   }
 
   .dot {
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.55rem;
+    height: 0.55rem;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--accent);
     animation: pulse 1.2s ease-in-out infinite;
   }
 
@@ -208,13 +212,9 @@
     }
   }
 
-  .group .primary {
-    background: var(--accent);
-  }
-
   .good {
     color: var(--good);
-    font-size: 1.3rem;
+    font-size: 1.2rem;
   }
 
   .code {

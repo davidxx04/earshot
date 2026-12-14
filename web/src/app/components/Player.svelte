@@ -2,12 +2,12 @@
   import { openPlayer } from '../../lib/api';
   import { credits as join } from '../../lib/credits';
   import Icon from '../../lib/Icon.svelte';
+  import Logo from '../../lib/Logo.svelte';
   import { t } from '../../lib/i18n';
   import { longPress } from '../../lib/longPress';
   import { marquee } from '../../lib/marquee';
   import type { PlayerApp } from '../../lib/types';
   import { app } from '../store.svelte';
-  import Ear from './Ear.svelte';
   import Progress from './Progress.svelte';
   import Status from './Status.svelte';
   import StreamSheet from './StreamSheet.svelte';
@@ -69,7 +69,7 @@
         <img src={app.cover.url} alt="" />
       {/key}
     {:else}
-      <div class="mark"><Ear /></div>
+      <div class="mark"><Logo /></div>
     {/if}
   </div>
 
@@ -236,14 +236,19 @@
     animation: appear 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
+  /* Without a cover, the logo whole: nothing fades it and no shade darkens it. */
   .cover.empty {
     display: grid;
     place-items: center;
+    mask-image: none;
+  }
+
+  .cover.empty::after {
+    display: none;
   }
 
   .mark {
-    width: min(30vw, 9rem);
-    opacity: 0.4;
+    width: min(30vw, 8.5rem);
   }
 
   @keyframes appear {
@@ -406,7 +411,7 @@
 
   .like.on,
   .small.on {
-    color: var(--accent);
+    color: var(--highlight);
   }
 
   .like.on :global(svg) {

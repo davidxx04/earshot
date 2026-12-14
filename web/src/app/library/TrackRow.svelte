@@ -97,7 +97,7 @@
   }
 
   .current .title {
-    color: var(--accent);
+    color: var(--highlight);
   }
 
   .credits {
@@ -120,6 +120,6 @@
   }
 
   .like.on {
-    color: var(--accent);
+    color: var(--highlight);
   }
 </style>

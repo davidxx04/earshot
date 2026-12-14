@@ -158,4 +158,4 @@ was tried and measured, are in [docs/DECISIONS.md](docs/DECISIONS.md). What has 
 ## License
 
 [MIT](LICENSE). Earshot does not include or redistribute FFmpeg, Tailscale or VB-CABLE: the assistant installs them from their
-official sources. The fonts (Sofia Sans and Martian Mono) are under the SIL Open Font License.
+official sources. The fonts (Anybody, Fraunces, Hanken Grotesk and Martian Mono) are under the SIL Open Font License.

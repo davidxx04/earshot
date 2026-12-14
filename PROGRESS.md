@@ -270,9 +270,21 @@ work and versions; `dev` the work in progress. Details in DECISIONS.md.
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13, remote 23 (the keyboard of M17 included), audio 9: all passed |
 | `scripts/check-forbidden-words.ps1` | passed |
 
+## M19. Colors of the logo, the panel as an installer: DONE (on `dev`)
+
+No brown left: neutral by default, near-white buttons and light blue for what is on. The icon itself is the logo inside the app.
+The panel of the PC is an installer window with the steps on the left and *Next* at the bottom. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 78 passed |
+| e2e one suite at a time | admin 13, onboarding 13, media 14, library 12: all passed (one media test failed once on timing and passed 3 of 3 again) |
+| `scripts/check-forbidden-words.ps1` | passed |
+
 ## Before going public
 
-- A download page with a look of its own (the logo and icons are done).
+- The README as a download page with the look of the panel (the logo, the icons and the panel are done).
 - Screenshots for the README (four images in `docs/images`).
 - Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
 - Make the repository public and publish the first release with `scripts/release.ps1` (the one-line installer and the automatic

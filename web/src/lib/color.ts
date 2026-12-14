@@ -13,10 +13,21 @@ export interface Palette {
   accent: string;
   /** Color of the text over the accent. */
   onAccent: string;
+  /** What is on (a like, shuffle, the keyboard): the accent, or a light blue when the buttons are almost white. */
+  highlight: string;
 }
 
-/** Used when there is no cover, or the cover is gray. */
-export const DEFAULT_HUE = 24;
+/**
+ * Without a cover, or with a gray one, the colors of the logo: near black, a white that is a little gray and a little blue
+ * for the buttons, and a light blue for what is on.
+ */
+const NEUTRAL: Palette = {
+  background: 'hsl(220 9% 5.5%)',
+  glow: 'hsl(220 8% 13%)',
+  accent: 'hsl(214 24% 91%)',
+  onAccent: 'hsl(220 14% 8%)',
+  highlight: 'hsl(214 92% 80%)',
+};
 
 /**
  * Finds the color that stands out in an image: the hue with the most weight, where vivid pixels
@@ -49,13 +60,18 @@ export function dominantColor(pixels: Uint8ClampedArray): Rgb | null {
 
 /** Builds the colors of the screen from the color of the cover. */
 export function makePalette(color: Rgb | null): Palette {
-  const { h, s } = color ? toHsl(color) : { h: DEFAULT_HUE, s: 0.4 };
+  if (!color) {
+    return NEUTRAL;
+  }
+  const { h, s } = toHsl(color);
   const saturation = Math.min(s, 0.75);
+  const accent = hsl(h, Math.max(0.45, saturation), 0.76);
   return {
     background: hsl(h, saturation * 0.35, 0.065),
     glow: hsl(h, saturation * 0.62, 0.16),
-    accent: hsl(h, color ? Math.max(0.45, saturation) : 0.85, color ? 0.76 : 0.74),
+    accent,
     onAccent: hsl(h, 0.5, 0.1),
+    highlight: accent,
   };
 }
 

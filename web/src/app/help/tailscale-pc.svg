@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
-  <rect x="126" y="44" width="170" height="122" rx="10" fill="#1c1815" stroke="#f6f1ec" stroke-opacity=".3" stroke-width="1.2"/>
-  <text x="142" y="70" fill="#f6f1ec" fill-opacity=".5" font-size="10">This device: my-pc</text>
-  <line x1="138" y1="82" x2="284" y2="82" stroke="#f6f1ec" stroke-opacity=".15"/>
-  <rect x="134" y="90" width="154" height="28" rx="6" fill="#f5b483"/>
-  <text x="146" y="108" fill="#1c1815" font-size="12" font-weight="600">Connect</text>
-  <text x="146" y="138" fill="#f6f1ec" fill-opacity=".7" font-size="11">Preferences</text>
-  <text x="146" y="156" fill="#f6f1ec" fill-opacity=".7" font-size="11">Exit</text>
-  <rect x="0" y="182" width="320" height="38" fill="#1c1815"/>
-  <line x1="0" y1="182" x2="320" y2="182" stroke="#f6f1ec" stroke-opacity=".12"/>
-  <g fill="#f6f1ec" fill-opacity=".3">
+  <rect x="126" y="44" width="170" height="122" rx="10" fill="#16181b" stroke="#eef1f5" stroke-opacity=".3" stroke-width="1.2"/>
+  <text x="142" y="70" fill="#eef1f5" fill-opacity=".5" font-size="10">This device: my-pc</text>
+  <line x1="138" y1="82" x2="284" y2="82" stroke="#eef1f5" stroke-opacity=".15"/>
+  <rect x="134" y="90" width="154" height="28" rx="6" fill="#9cc3fc"/>
+  <text x="146" y="108" fill="#16181b" font-size="12" font-weight="600">Connect</text>
+  <text x="146" y="138" fill="#eef1f5" fill-opacity=".7" font-size="11">Preferences</text>
+  <text x="146" y="156" fill="#eef1f5" fill-opacity=".7" font-size="11">Exit</text>
+  <rect x="0" y="182" width="320" height="38" fill="#16181b"/>
+  <line x1="0" y1="182" x2="320" y2="182" stroke="#eef1f5" stroke-opacity=".12"/>
+  <g fill="#eef1f5" fill-opacity=".3">
     <rect x="150" y="195" width="12" height="12" rx="2"/>
     <rect x="172" y="195" width="12" height="12" rx="2"/>
   </g>
-  <g fill="#f6f1ec">
+  <g fill="#eef1f5">
     <circle cx="198" cy="196" r="1.5"/><circle cx="203" cy="196" r="1.5" fill-opacity=".35"/><circle cx="208" cy="196" r="1.5"/>
     <circle cx="198" cy="201" r="1.5" fill-opacity=".35"/><circle cx="203" cy="201" r="1.5"/><circle cx="208" cy="201" r="1.5" fill-opacity=".35"/>
     <circle cx="198" cy="206" r="1.5"/><circle cx="203" cy="206" r="1.5"/><circle cx="208" cy="206" r="1.5"/>
   </g>
-  <circle cx="203" cy="201" r="14" fill="none" stroke="#f5b483" stroke-width="1.5" stroke-dasharray="3 4"/>
-  <text x="300" y="199" fill="#f6f1ec" font-size="10" text-anchor="end">12:30</text>
-  <text x="300" y="211" fill="#f6f1ec" fill-opacity=".5" font-size="8" text-anchor="end">13/12</text>
+  <circle cx="203" cy="201" r="14" fill="none" stroke="#9cc3fc" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <text x="300" y="199" fill="#eef1f5" font-size="10" text-anchor="end">12:30</text>
+  <text x="300" y="211" fill="#eef1f5" fill-opacity=".5" font-size="8" text-anchor="end">13/12</text>
 </svg>

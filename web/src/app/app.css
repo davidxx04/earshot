@@ -2,23 +2,28 @@
 @property --background {
   syntax: '<color>';
   inherits: true;
-  initial-value: #14110f;
+  initial-value: #0d0e10;
 }
 @property --glow {
   syntax: '<color>';
   inherits: true;
-  initial-value: #2b2019;
+  initial-value: #1e2023;
 }
 @property --accent {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f5b483;
+  initial-value: #e3e8ef;
+}
+@property --highlight {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9cc3fc;
 }
 
 :root {
   color-scheme: dark;
-  --on-accent: #1c120b;
-  --text: #f6f1ec;
+  --on-accent: #121417;
+  --text: #eef1f5;
   --muted: color-mix(in oklab, var(--text) 64%, var(--background));
   --line: color-mix(in oklab, var(--text) 16%, transparent);
   --surface: color-mix(in oklab, var(--text) 8%, transparent);
@@ -60,7 +65,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #14110f;
+  background: #0d0e10;
   color: var(--text);
   font: 300 1rem/1.4 var(--body);
   font-stretch: var(--text-width);
@@ -90,7 +95,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--highlight);
   outline-offset: 3px;
 }
 

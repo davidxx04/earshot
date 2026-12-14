@@ -21,6 +21,15 @@
     return key ? t(key) : step.title;
   };
 
+  const tones: Record<SetupState, string> = {
+    unknown: '',
+    done: 'good',
+    missing: 'warn',
+    running: 'warn',
+    needsUser: 'warn',
+    failed: 'bad',
+  };
+
   const labels: Record<SetupState, AdminKey> = {
     unknown: 'stepUnknown',
     done: 'stepDone',
@@ -70,14 +79,14 @@
 </script>
 
 <div class="page">
-  <div>
+  <div class="heading">
     <h1>{t('setupTitle')}</h1>
     <p class="muted">{t('setupHint')}</p>
   </div>
 
   {#if current && ask}
     <section class="ask {current.state}" data-testid="setup-ask" data-step={current.id}>
-      <p><strong>{title(current)}:</strong> {t(ask)}</p>
+      <p><strong>{title(current)}</strong> {t(ask)}</p>
       {#if current.message && current.state !== 'running'}<p class="muted detail">{current.message}</p>{/if}
       {#if current.link || needsRestart(current)}
         <div class="row">
@@ -88,30 +97,30 @@
     </section>
   {/if}
 
-  <div class="row">
-    {#if allDone}
-      <span data-testid="setup-done">{t('setupDone')}</span>
-      <button class="primary" onclick={finish}>{t('continue')}</button>
-    {:else}
-      <button class="primary" data-testid="install-all" disabled={running} onclick={run}>
-        {running ? t('installing') : t('continue')}
-      </button>
-      <button class="quiet" data-testid="show-plan" onclick={() => (showPlan = !showPlan)}>{t('showPlan')}</button>
-    {/if}
-  </div>
-
-  <ol class="group">
+  <ol>
     {#each steps as step (step.id)}
-      <li class={step.state} data-testid="step-{step.id}" data-state={step.state}>
+      <li data-testid="step-{step.id}" data-state={step.state}>
         <div>
-          <strong>{title(step)}</strong>
-          <span class="state">{t(labels[step.state])}</span>
+          <span>{title(step)}</span>
+          <span class="tag {tones[step.state]}">{t(labels[step.state])}</span>
         </div>
         {#if step.message && step.state === 'running' && !askFor(step)}<p class="muted">{step.message}</p>{/if}
         {#if showPlan && step.state !== 'done'}<p class="plan">{step.plan}</p>{/if}
       </li>
     {/each}
   </ol>
+
+  <div class="footer">
+    {#if allDone}
+      <span data-testid="setup-done">{t('setupDone')}</span>
+      <button class="primary" onclick={finish}>{t('continue')}</button>
+    {:else}
+      <button class="quiet" data-testid="show-plan" onclick={() => (showPlan = !showPlan)}>{t('showPlan')}</button>
+      <button class="primary" data-testid="install-all" disabled={running} onclick={run}>
+        {running ? t('installing') : t('continue')}
+      </button>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -119,14 +128,17 @@
     display: grid;
     gap: 0.8rem;
     padding: 1.1rem 1.3rem;
-    border: 2px solid var(--accent);
     border-radius: 1rem;
-    background: var(--panel);
-    font-size: 1.1rem;
+    background: var(--raised);
+    font-size: 1.05rem;
   }
 
   .ask.failed {
-    border-color: var(--bad);
+    background: color-mix(in oklab, var(--bad) 16%, var(--panel));
+  }
+
+  .ask strong {
+    font-weight: 600;
   }
 
   .detail {
@@ -134,65 +146,29 @@
     overflow-wrap: anywhere;
   }
 
-  .button {
-    padding: 0.65rem 1.15rem;
-    border-radius: 0.8rem;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .ask button {
-    background: var(--line);
-  }
-
-  .quiet {
-    background: none;
-    color: var(--muted);
-  }
-
   ol {
     margin: 0;
+    padding: 0;
     list-style: none;
+    border-top: 1px solid var(--line);
   }
 
   li {
     display: grid;
     gap: 0.4rem;
-    padding-bottom: 0.9rem;
+    padding: 0.85rem 0;
     border-bottom: 1px solid var(--line);
-  }
-
-  li:last-child {
-    padding-bottom: 0;
-    border: 0;
   }
 
   li > div:first-child {
     display: flex;
+    align-items: center;
     justify-content: space-between;
+    gap: 1rem;
   }
 
   li p {
     overflow-wrap: anywhere;
-  }
-
-  .state {
-    color: var(--muted);
-  }
-
-  .done .state {
-    color: var(--good);
-  }
-
-  .running .state,
-  .needsUser .state {
-    color: var(--warn);
-  }
-
-  .failed .state {
-    color: var(--bad);
   }
 
   .plan {

@@ -1,5 +1,5 @@
-import '@fontsource-variable/sofia-sans/wght.css';
-import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/hanken-grotesk/wght.css';
 import '@fontsource-variable/martian-mono/wght.css';
 import './admin.css';
 import { mount } from 'svelte';

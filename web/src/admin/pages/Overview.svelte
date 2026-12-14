@@ -54,14 +54,7 @@
 </script>
 
 <div class="page">
-  {#if todo}
-    <section class="todo" data-testid="todo" data-page={todo}>
-      <p>{t(todo === 'setup' ? 'todoSetup' : 'todoPhone')}</p>
-      <button class="primary" onclick={() => ongo(todo)}>{t('continue')}</button>
-    </section>
-  {/if}
-
-  <div>
+  <div class="heading">
     <p class="muted" data-testid="listeners">{status.listeners > 0 ? t('listening', status.listeners) : t('nobody')}</p>
     <h1>{status.media.title ?? t('nothing')}</h1>
     {#if status.media.artist}<p class="muted">{status.media.artist}</p>{/if}
@@ -69,11 +62,14 @@
     {#if status.pausedByEarshot}<p class="warn">{t('pausedByEarshot')}</p>{/if}
   </div>
 
-  <div class="row">
-    <button onclick={toggleStreaming}>{status.streamingPaused ? t('resumeStreaming') : t('pauseStreaming')}</button>
-  </div>
+  {#if todo}
+    <section class="todo" data-testid="todo" data-page={todo}>
+      <p>{t(todo === 'setup' ? 'todoSetup' : 'todoPhone')}</p>
+      <button class="primary" onclick={() => ongo(todo)}>{t('continue')}</button>
+    </section>
+  {/if}
 
-  <dl class="group">
+  <dl>
     {#each rows as row (row.name)}
       <div>
         <dt>{row.name}</dt>
@@ -81,6 +77,10 @@
       </div>
     {/each}
   </dl>
+
+  <div class="footer">
+    <button onclick={toggleStreaming}>{status.streamingPaused ? t('resumeStreaming') : t('pauseStreaming')}</button>
+  </div>
 </div>
 
 <style>
@@ -90,20 +90,23 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1.1rem 1.3rem;
-    border: 2px solid var(--accent);
+    padding: 1rem 1rem 1rem 1.3rem;
     border-radius: 1rem;
-    font-size: 1.1rem;
+    background: var(--raised);
+    font-size: 1.05rem;
   }
 
   dl {
     margin: 0;
+    border-top: 1px solid var(--line);
   }
 
   dl div {
     display: grid;
     grid-template-columns: 11rem 1fr;
     gap: 1rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--line);
   }
 
   dt {
@@ -121,9 +124,5 @@
 
   .bad {
     color: var(--bad);
-  }
-
-  .good {
-    color: var(--good);
   }
 </style>

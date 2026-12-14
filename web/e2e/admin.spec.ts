@@ -42,8 +42,8 @@ test('shows the state and pauses the stream', async ({ page, host }) => {
 test('what is missing is always one button away', async ({ page, host }) => {
   await openPanel(page, host);
   await expect(page.getByTestId('todo')).toHaveAttribute('data-page', 'setup');
-  await page.getByTestId('todo').getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByTestId('install-all')).toHaveText('Continue');
+  await page.getByTestId('todo').getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByTestId('install-all')).toHaveText('Next');
 });
 
 test('without remote access there is no QR to scan', async ({ page, host }) => {
@@ -131,7 +131,7 @@ test('the assistant lists what is missing and says what it would do', async ({ p
   await expect(page.getByTestId('step-cable')).toHaveAttribute('data-state', 'done');
   await expect(page.getByTestId('step-tailscale')).toHaveAttribute('data-state', 'failed');
   await expect(page.getByTestId('install-all')).toBeEnabled();
-  await expect(page.getByTestId('setup-ask')).toContainText('Press Continue to try again');
+  await expect(page.getByTestId('setup-ask')).toContainText('Press Next to try again');
 });
 
 test('shows the log', async ({ page, host }) => {

@@ -266,7 +266,7 @@
   }
 
   .actions .on {
-    color: var(--accent);
+    color: var(--highlight);
   }
 
   header {

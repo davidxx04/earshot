@@ -134,10 +134,6 @@
       {/if}
     </section>
 
-    <div class="row">
-      <button class="primary" data-testid="save" onclick={save}>{t('save')}</button>
-      {#if saved}<span data-testid="saved">{t('saved')}</span>{/if}
-    </div>
 
     <section class="group">
       <h2>{t('remoteAccess')}</h2>
@@ -157,6 +153,10 @@
         {#if undone}<span data-testid="undone">{t('undone')} {routeLeft ? t('routeLeft') : ''}</span>{/if}
       </div>
     </section>
+    <div class="footer">
+      {#if saved}<span data-testid="saved">{t('saved')}</span>{/if}
+      <button class="primary" data-testid="save" onclick={save}>{t('save')}</button>
+    </div>
   </div>
 {/if}
 

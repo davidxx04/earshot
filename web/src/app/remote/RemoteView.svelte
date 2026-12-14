@@ -375,7 +375,7 @@
     height: 2.6rem;
     margin: -1.3rem;
     border-radius: 50%;
-    border: 3px solid var(--accent);
+    border: 3px solid var(--highlight);
     pointer-events: none;
     animation: ripple 0.45s ease-out both;
   }
@@ -458,7 +458,7 @@
     display: flex;
     align-items: center;
     padding: 0 max(env(safe-area-inset-right), 0.4rem) env(safe-area-inset-bottom) max(env(safe-area-inset-left), 0.4rem);
-    background: #0c0b0a;
+    background: #0b0c0e;
   }
 
   .bar span {
@@ -473,7 +473,7 @@
   }
 
   .bar button.on {
-    color: var(--accent);
+    color: var(--highlight);
   }
 
   .bar .text {

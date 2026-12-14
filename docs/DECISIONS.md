@@ -479,3 +479,20 @@ version of the release inside. Details in `SECURITY.md`.
   commit that GitHub does not have, and tags that commit. Work in progress goes to `dev` and is merged into `main` when done. A
   branch only for versions would repeat what the tags `vX.Y.Z` and their releases already say.
 
+## M19. The colors of the logo, and the panel as an installer
+
+### What changed and why
+- **No more brown.** Without a cover (or with a gray one) the app takes the colors of the logo: near black, buttons in a white
+  that is a little gray and a little blue, and a light blue only for what is on (a like, shuffle, repeat, the keyboard of the
+  remote view, the song that plays in a list) and for focus. With a cover the colors still follow it, as before. The tray icon is
+  neutral gray when idle and light blue while somebody listens.
+- **The logo as drawn, everywhere.** On dark screens the swooshes would disappear, so the app shows the icon itself (the white
+  tile with the metal swooshes) where it used to draw the mark: with nothing playing and on the screens before the player. One
+  component (`web/src/lib/Logo.svelte`) reads `icon.svg`, so the icons and the pages never differ.
+- **The panel of the PC is an installer.** A light page, the color of the tile, holds one dark window, like the installers of
+  big programs: the steps to get going on the left (this PC, then the phone, with a check when done), the places to look at and
+  change things below them, and at the bottom of each page a bar with *Next* on the right. Every button that went on is now
+  *Next*. The look follows the references the author chose: a thin, sharp serif for the few big words (Fraunces at its display
+  size), a plain grotesque for the rest (Hanken Grotesk), round buttons, and states as filled blocks (green ready, yellow to do,
+  red failed). Both fonts are under the Open Font License, so they can ship in a public repository; the paid fonts of the
+  references could not.

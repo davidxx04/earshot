@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import Ear from './Ear.svelte';
+  import Logo from '../../lib/Logo.svelte';
 
   let { title, text, children }: { title: string; text: string; children: Snippet } = $props();
 </script>
 
 <div class="message">
-  <div class="mark"><Ear /></div>
+  <div class="mark"><Logo /></div>
   <h1>{title}</h1>
   <p>{text}</p>
   {@render children()}

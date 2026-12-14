@@ -29,6 +29,7 @@
   style:--glow={app.palette.glow}
   style:--accent={app.palette.accent}
   style:--on-accent={app.palette.onAccent}
+  style:--highlight={app.palette.highlight}
 >
   {#if installer.step !== 'app'}
     <InstallScreen />

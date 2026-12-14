@@ -2,7 +2,8 @@ namespace Earshot.Core.Media;
 
 /// <summary>A media app that has played on this PC, so the phone can open it again when it is closed.</summary>
 /// <param name="Id">Its id in the Windows media controls (its AppUserModelId).</param>
-/// <param name="Path">Its exe, for apps that Windows knows only by the name of their exe.</param>
+/// <param name="Name">The name it gives itself.</param>
+/// <param name="Path">Its exe. Null for apps from the Store, which are opened by their id.</param>
 public sealed record PlayerApp(string Id, string Name, string? Path);
 
 /// <summary>What the phone sees of a <see cref="PlayerApp"/>: where it lives on the PC is not its business.</summary>
@@ -27,22 +28,23 @@ public static class PlayerApps
         return name.Split('.')[^1];
     }
 
-    /// <summary>Windows knows some apps only by the name of their exe. Those are opened from their path.</summary>
+    /// <summary>Windows knows some apps only by the name of their exe.</summary>
     public static bool IsExeName(string id) => id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// What to start to open the app: its exe, or Explorer with its id, which opens what the Start menu or the Store installed.
-    /// Null if it cannot be opened.
-    /// </summary>
+    /// <summary>The helper apps of Earshot's tests play too, on the same PC. They are never offered.</summary>
+    public static bool IsEarshot(string id) => id.StartsWith("Earshot.", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Apps from the Store: "Company.App_hash!App".</summary>
+    public static bool IsPackaged(string id) => id.Contains('!');
+
+    /// <summary>What to start to open the app: its exe, or Explorer with the id of a Store app. Null if it cannot be opened.</summary>
     public static (string File, string? Arguments)? Launch(PlayerApp app)
     {
-        if (IsExeName(app.Id))
+        if (app.Path is { } path)
         {
-            return app.Path is { } path && System.IO.Path.IsPathFullyQualified(path) && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                ? (path, null)
-                : null;
+            return System.IO.Path.IsPathFullyQualified(path) && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? (path, null) : null;
         }
-        return IsPlainId(app.Id) ? ("explorer.exe", $@"shell:AppsFolder\{app.Id}") : null;
+        return IsPackaged(app.Id) && IsPlainId(app.Id) ? ("explorer.exe", $@"shell:AppsFolder\{app.Id}") : null;
     }
 
     /// <summary>Ids are letters, digits and a few signs. Anything else stays out of a command line.</summary>

@@ -1,0 +1,108 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using NAudio.CoreAudioApi;
+
+namespace Earshot.Host.Media;
+
+/// <summary>
+/// Finds the exe of a media app. The Windows media controls give only an id, and many apps (those built on Chromium, among
+/// others) use an id that says nothing about where they are.
+/// </summary>
+internal static class AppProcess
+{
+    /// <summary>The exe of a running app, by the name of its exe.</summary>
+    public static string? ByName(string exeName)
+    {
+        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exeName));
+        try
+        {
+            return processes.Select(ExeOf).FirstOrDefault(path => path is not null);
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The exe of the app that sounds now, or the loudest if several do. Asked once, when a new app starts to play: that app is
+    /// the one making the sound.
+    /// </summary>
+    public static string? Playing()
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            var loudest = (Id: 0u, Peak: -1f);
+            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+            {
+                using (device)
+                {
+                    var sessions = device.AudioSessionManager.Sessions;
+                    for (var i = 0; i < sessions.Count; i++)
+                    {
+                        using var session = sessions[i];
+                        var id = session.GetProcessID;
+                        // 0 is the sounds of Windows itself.
+                        if (session.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive || id == 0 || id == Environment.ProcessId)
+                        {
+                            continue;
+                        }
+                        var peak = session.AudioMeterInformation.MasterPeakValue;
+                        if (peak > loudest.Peak)
+                        {
+                            loudest = (id, peak);
+                        }
+                    }
+                }
+            }
+            if (loudest.Id == 0)
+            {
+                return null;
+            }
+            using var process = Process.GetProcessById((int)loudest.Id);
+            return ExeOf(process);
+        }
+        catch (Exception e) when (e is COMException or ArgumentException or InvalidOperationException)
+        {
+            // No audio device, or the app has just closed.
+            return null;
+        }
+    }
+
+    /// <summary>The name the exe gives itself, as Windows shows it, or else the name of the file.</summary>
+    public static string NameOf(string exe)
+    {
+        try
+        {
+            var info = FileVersionInfo.GetVersionInfo(exe);
+            var name = new[] { info.FileDescription, info.ProductName }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))?.Trim();
+            if (name is { Length: <= 40 })
+            {
+                return name;
+            }
+        }
+        catch (FileNotFoundException)
+        {
+            // Moved or uninstalled.
+        }
+        return Path.GetFileNameWithoutExtension(exe);
+    }
+
+    private static string? ExeOf(Process process)
+    {
+        try
+        {
+            return process.MainModule?.FileName;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        {
+            // Closed, or not ours to look at.
+            return null;
+        }
+    }
+}

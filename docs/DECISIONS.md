@@ -453,8 +453,10 @@ version of the release inside. Details in `SECURITY.md`.
   Nothing moves when the phone asks for less motion.
 - **The phone opens the player on the PC.** When nothing is open there, the player offers *Open …* for the media apps that have
   played on this PC, the most recent first (three at most). Nothing is searched for and no list of apps is kept in the code:
-  Windows says which app plays (its id in the media controls), and the host remembers it, with the path of its exe when Windows
-  knows it only by that name. Apps changed by a mod open as they are, because their own exe is what starts. Opening uses that exe,
-  or `shell:AppsFolder\<id>` for apps from the Store or the Start menu. The phone sends only the id, and only an app on that list is
-  opened. A player in a browser tab cannot be opened this way: only its browser.
+  when Windows says that an app starts to play, the host remembers it with the exe that is sounding at that moment (from the
+  audio sessions of Windows, the loudest if several sound). The id of the media controls is not enough: apps built on Chromium
+  use one that says nothing of where they are, with no Start menu entry behind it. Apps changed by a mod open as they are,
+  because their own exe is what starts. Store apps are opened with `shell:AppsFolder\<id>`. The phone sends only the id, and only
+  an app on that list is opened. A player in a browser tab cannot be opened this way: only its browser. The helper apps of the
+  tests play on the same PC, so ids that start with `Earshot.` are never offered.
 

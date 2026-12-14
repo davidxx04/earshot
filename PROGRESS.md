@@ -247,7 +247,8 @@ open the media apps that played there. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|
-| `dotnet test host/Earshot.sln` | 509 passed, 0 failed |
+| `dotnet test host/Earshot.sln` | 511 passed, 0 failed |
+| Installed on this PC | the player that plays was remembered with its own exe and name (its id in Windows says neither) |
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 78 passed |
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13: all passed. Remote not run (the PC was in use; it moves the mouse) |

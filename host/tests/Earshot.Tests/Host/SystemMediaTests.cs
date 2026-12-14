@@ -35,7 +35,7 @@ public sealed class SystemMediaTests : IAsyncLifetime
         _player.BeginOutputReadLine();
 
         _config = new ConfigStore(Path.Combine(_folder, "config.json"));
-        _controller = new SystemMediaController(_config, _covers, NullLogger<SystemMediaController>.Instance);
+        _controller = new SystemMediaController(_config, _covers, NullLogger<SystemMediaController>.Instance, rememberEarshot: true);
         await _controller.StartAsync();
         await TestHost.EventuallyAsync(() => _controller.Sessions.Any(IsOurs), "session of the test player", TimeSpan.FromSeconds(20));
         _controller.SelectSession(_controller.Sessions.First(IsOurs).Id);
@@ -87,13 +87,15 @@ public sealed class SystemMediaTests : IAsyncLifetime
     }
 
     [Fact]
-    public void The_app_that_played_is_remembered_with_its_exe_so_the_phone_can_open_it()
+    public async Task The_app_that_played_is_remembered_with_its_exe_so_the_phone_can_open_it()
     {
+        static bool IsOursApp(PlayerApp p) => p.Id.Contains(PlayerName, StringComparison.OrdinalIgnoreCase);
+        await TestHost.EventuallyAsync(() => _config.Read(c => c.Playback.RecentPlayers.Any(IsOursApp)), "remembered");
         var saved = new ConfigStore(_config.Path).Read(c => c.Playback.RecentPlayers);
-        var player = Assert.Single(saved, p => p.Id.Contains(PlayerName, StringComparison.OrdinalIgnoreCase));
-        Assert.Equal("TestPlayer", player.Name);
+        var player = Assert.Single(saved, IsOursApp);
+        Assert.Equal("Earshot.TestPlayer", player.Name); // the name its exe gives itself
         Assert.Equal(_player.MainModule!.FileName, player.Path, ignoreCase: true);
-        Assert.Contains(_controller.Recent, p => p.Id == player.Id && p.Name == "TestPlayer");
+        Assert.Contains(_controller.Recent, p => p.Id == player.Id && p.Name == player.Name);
     }
 
     private static bool IsOurs(MediaSessionInfo session) => session.Id.Contains(PlayerName, StringComparison.OrdinalIgnoreCase);

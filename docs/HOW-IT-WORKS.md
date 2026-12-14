@@ -53,8 +53,8 @@ fills: the player would stop. It was measured; see DECISIONS.md.
   have an integration for. It is the only one that offers likes.
 - **Windows media controls** (`SystemMediaController`): what any app publishes in Windows. It is the fallback.
 
-**Opening the player.** `SystemMediaController` remembers the last three apps that played (`PlayerApps`, saved in the config with
-the path of their exe when Windows knows them by its name). While nothing is open, the state carries them and the phone offers
+**Opening the player.** `SystemMediaController` remembers the last three apps that played (`PlayerApps`, saved in the config), each
+with the exe that was sounding when it started to play (`AppProcess`). While nothing is open, the state carries them and the phone offers
 *Open …*; `POST /api/players/open` starts only an app on that list.
 
 `MediaRouter` picks: if a player is connected to the bridge, the bridge is in charge. The result is a `MediaSnapshot`, the

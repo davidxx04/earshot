@@ -42,9 +42,12 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
     private int _refreshPending;
+    private readonly bool _rememberEarshot;
 
-    public SystemMediaController(ConfigStore config, CoverCache covers, ILogger<SystemMediaController> logger)
+    /// <param name="rememberEarshot">Remember the helper apps of the tests too, for the tests themselves.</param>
+    public SystemMediaController(ConfigStore config, CoverCache covers, ILogger<SystemMediaController> logger, bool rememberEarshot = false)
     {
+        _rememberEarshot = rememberEarshot;
         _config = config;
         _covers = covers;
         _logger = logger;
@@ -69,11 +72,12 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         }
     }
 
-    public IReadOnlyList<PlayerAppInfo> Recent => _config.Read(c => c.Playback.RecentPlayers.Select(p => new PlayerAppInfo(p.Id, p.Name)).ToList());
+    public IReadOnlyList<PlayerAppInfo> Recent => _config.Read(c =>
+        c.Playback.RecentPlayers.Where(p => IsOffered(p) && PlayerApps.Launch(p) is not null).Select(p => new PlayerAppInfo(p.Id, p.Name)).ToList());
 
     public bool Open(string id)
     {
-        var app = _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault(p => p.Id == id));
+        var app = _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault(p => p.Id == id && IsOffered(p)));
         if (app is null || PlayerApps.Launch(app) is not var (file, arguments))
         {
             return false;
@@ -313,6 +317,8 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         }
     }
 
+    private bool IsOffered(PlayerApp app) => _rememberEarshot || !PlayerApps.IsEarshot(app.Id);
+
     private static RepeatMode? ToRepeat(MediaPlaybackAutoRepeatMode? mode) => mode switch
     {
         MediaPlaybackAutoRepeatMode.Track => RepeatMode.One,
@@ -322,49 +328,30 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
     };
 
     /// <summary>Puts the app that plays first among the recent ones. Only when it changes, which is rare.</summary>
-    private void Remember(string id)
+    private void Remember(string id, bool again = true)
     {
-        if (string.IsNullOrEmpty(id) || _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault()?.Id) == id)
+        var last = _config.Read(c => c.Playback.RecentPlayers.FirstOrDefault());
+        if (string.IsNullOrEmpty(id) || (PlayerApps.IsEarshot(id) && !_rememberEarshot) || (last?.Id == id && PlayerApps.Launch(last) is not null))
         {
             return;
         }
-        var path = PlayerApps.IsExeName(id) ? FindExe(id) : null;
-        var app = new PlayerApp(id, PlayerApps.FriendlyName(id), path);
-        if (PlayerApps.Launch(app) is null)
+        // Store apps are opened by their id. The rest by their exe, which the id does not always tell.
+        var path = PlayerApps.IsPackaged(id) ? null : (PlayerApps.IsExeName(id) ? AppProcess.ByName(id) : null) ?? AppProcess.Playing();
+        var app = new PlayerApp(id, path is null ? PlayerApps.FriendlyName(id) : AppProcess.NameOf(path), path);
+        if (PlayerApps.Launch(app) is not null)
         {
-            return;
+            _config.Update(c => c.Playback.RecentPlayers = PlayerApps.Add(c.Playback.RecentPlayers.Where(IsOffered), app));
         }
-        _config.Update(c => c.Playback.RecentPlayers = PlayerApps.Add(c.Playback.RecentPlayers, app));
-    }
-
-    /// <summary>Where the exe of a running app is. Windows gives only its name.</summary>
-    private static string? FindExe(string id)
-    {
-        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(id));
-        try
+        else if (again)
         {
-            foreach (var process in processes)
+            // The sound may come a moment after the app says it plays.
+            _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ =>
             {
-                try
+                if (Current.State == PlaybackState.Playing && Try(() => _session?.SourceAppUserModelId) == id)
                 {
-                    if (process.MainModule?.FileName is { } file)
-                    {
-                        return file;
-                    }
+                    Remember(id, again: false);
                 }
-                catch (Exception e) when (e is Win32Exception or InvalidOperationException)
-                {
-                    // Closed, or not ours to look at.
-                }
-            }
-            return null;
-        }
-        finally
-        {
-            foreach (var process in processes)
-            {
-                process.Dispose();
-            }
+            }, TaskScheduler.Default);
         }
     }
 

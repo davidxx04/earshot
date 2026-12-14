@@ -1,3 +1,5 @@
+<img src="web/public/icons/icon.svg" alt="" width="96">
+
 # Earshot
 
 **Hear your PC from your phone, wherever you are.** Earshot streams whatever your Windows PC is playing to your Android phone,

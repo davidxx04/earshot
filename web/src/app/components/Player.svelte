@@ -308,7 +308,7 @@
   }
 
   h1 {
-    font: 250 calc(clamp(2.4rem, 11vw, 4rem) * var(--scale)) / 1 var(--title);
+    font: 330 calc(clamp(2.4rem, 11vw, 4rem) * var(--scale)) / 1 var(--title);
     font-stretch: var(--wide);
     letter-spacing: -0.035em;
     display: -webkit-box;

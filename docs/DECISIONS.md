@@ -460,3 +460,14 @@ version of the release inside. Details in `SECURITY.md`.
   an app on that list is opened. A player in a browser tab cannot be opened this way: only its browser. The helper apps of the
   tests play on the same PC, so ids that start with `Earshot.` are never offered.
 
+## M18. A new logo, and a heavier title
+
+### What changed and why
+- **A new logo**: three swooshes that curl inwards, from black to silver. The author drew it as a picture; it was traced into
+  three paths with a gradient each, so every icon comes from one small SVG (`web/public/icons/icon.svg`) through
+  `npm run icons`, as before. The app and program icons keep it as drawn, dark on a white tile, because the swooshes are dark.
+  The maskable icon has no corners and a smaller drawing. The tray icon is the drawing alone in one color, which still tells the
+  state (gray idle, warm listening, red remote view). Inside the app the mark is the same three paths in the accent color, the
+  smaller the fainter, as in the drawing.
+- **The song title is heavier again** (330 instead of 250).
+

@@ -64,6 +64,8 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] A title too long for two lines slides and rests at each end; a short one stays still. Same for long credits.
 - [ ] Close the media app on the PC: the player offers *Open …* with its name. It opens on the PC (also with the PC locked), and
       the player fills in by itself.
+- [ ] The new logo on the home screen icon (also round, with a maskable launcher), the exe, the tray in its three colors and
+      the screens without a cover.
 
 ### Lock screen and headphones
 - [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.

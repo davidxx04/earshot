@@ -8,9 +8,9 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const svg = await readFile(here('../public/icons/icon.svg'), 'utf8');
 
 // Maskable icons are cropped by the launcher, so the drawing is smaller and the background has no corners.
-const maskable = svg.replace('rx="116"', '').replace('<g ', '<g transform="translate(77 77) scale(.7)" ').replace('<circle ', '<circle transform="translate(77 77) scale(.7)" ');
-// The tray icon has no background: it goes straight on the taskbar.
-const tray = (color) => svg.replace(/<rect[^>]*>/, '').replaceAll('#f5b483', color).replace('viewBox="0 0 512 512"', 'viewBox="30 70 452 452"');
+const maskable = svg.replace(' rx="116"', '').replace('scale(.34)', 'scale(.26)');
+// The tray icon has no background: it goes straight on the taskbar, in one color that tells the state.
+const tray = (color) => svg.replace(/<rect[^>]*>/, '').replace('scale(.34)', 'scale(.45)').replace(/url\(#[abc]\)/g, color);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

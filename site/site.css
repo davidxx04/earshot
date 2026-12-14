@@ -1,0 +1,265 @@
+/*
+  The landing page, in the look of the panel: the cool off-white of the tile of the logo, near black ink, a thin sharp
+  serif for the few big words and a plain grotesque for the rest. Both fonts are under the Open Font License.
+*/
+@font-face {
+  font-family: 'Fraunces';
+  src: url('fonts/fraunces.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('fonts/hanken-grotesk.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --page: #eeeff2;
+  --ink: #0e0f11;
+  --muted: #6c6f77;
+  --line: rgb(14 15 17 / 0.12);
+  --display: 'Fraunces', Georgia, serif;
+  --body: 'Hanken Grotesk', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1rem/1.55 var(--body);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+}
+
+.wrap {
+  width: min(80rem, 100%);
+  margin: 0 auto;
+  padding: 0 2.5rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.link {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 200ms ease;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.top {
+  height: 5.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+/* The big words: next to them, the rest is small. */
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 22rem;
+  align-items: end;
+  gap: 4rem;
+  padding-top: 5rem;
+}
+
+h1,
+.display {
+  font-family: var(--display);
+  font-weight: 300;
+  font-variation-settings:
+    'opsz' 144,
+    'SOFT' 0,
+    'WONK' 0;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(3.4rem, 8.2vw, 7.6rem);
+  line-height: 0.95;
+}
+
+.pitch {
+  display: grid;
+  gap: 2.2rem;
+  padding-bottom: 1rem;
+}
+
+.lead {
+  max-width: 34rem;
+  font-size: 1.2rem;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.4rem;
+  font-size: 0.9rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: 3.1rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 200ms ease;
+}
+
+.button:hover {
+  background: #2a2c31;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.phone {
+  width: 100%;
+  border-radius: 2.2rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5rem;
+  margin-top: 7rem;
+}
+
+.features > div {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.features p {
+  color: var(--muted);
+  max-width: 22rem;
+}
+
+.setup {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  align-items: center;
+  gap: 4rem;
+  margin-top: 8rem;
+}
+
+.setup > div {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.setup .display {
+  font-size: clamp(2.4rem, 4.4vw, 3.8rem);
+  line-height: 1;
+}
+
+.setup p {
+  color: var(--muted);
+  max-width: 28rem;
+}
+
+.setup img {
+  border-radius: 1.5rem;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 8rem;
+  padding: 1.6rem 0 3rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .wrap {
+    padding: 0 1.4rem;
+  }
+
+  .hero,
+  .setup {
+    grid-template-columns: 1fr;
+  }
+
+  .hero {
+    padding-top: 2.5rem;
+  }
+
+  .phone {
+    width: min(20rem, 100%);
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+    margin-top: 4.5rem;
+  }
+
+  .setup {
+    margin-top: 5rem;
+  }
+}

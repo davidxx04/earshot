@@ -27,7 +27,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(_status);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Connect a phone", null, (_, _) => OpenPanel("phone"));
-        menu.Items.Add("Open settings", null, (_, _) => OpenPanel(""));
+        menu.Items.Add("Open Earshot", null, (_, _) => OpenPanel(""));
         menu.Items.Add(_pause);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => ExitThread());
@@ -97,8 +97,9 @@ internal sealed class TrayApp : ApplicationContext
         _pause.Text = _host.Audio.Paused ? "Resume streaming" : "Pause streaming";
     }
 
-    // With the real runner, because opening a page is harmless and it is also needed in safe mode.
-    private void OpenPanel(string page) => new CommandRunner().Open($"{_host.AdminUrl}{(page.Length > 0 ? $"&{page}" : "")}");
+    // With the real runner, because opening a page is harmless and it is also needed in safe mode. In a window of its own, so
+    // the panel looks like the program it is.
+    private void OpenPanel(string page) => new CommandRunner().OpenWindow($"{_host.AdminUrl}{(page.Length > 0 ? $"&{page}" : "")}");
 
     private static Icon LoadIcon(string name)
     {

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using Earshot.Core.Setup;
 
 namespace Earshot.Host.Infrastructure;
 
@@ -107,6 +108,24 @@ public sealed class CommandRunner : ICommandRunner
         catch (Win32Exception e)
         {
             return new CommandResult(-1, e.Message); // the user said no to the Windows prompt
+        }
+    }
+
+    /// <summary>Opens a page of Earshot in a window of its own, or in a tab when no browser of the PC can do that.</summary>
+    public void OpenWindow(string url)
+    {
+        if (PanelWindow.Pick(Browsers.Default(), Browsers.Installed()) is not { } browser)
+        {
+            Open(url);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(browser, PanelWindow.Arguments(url)) { UseShellExecute = false })?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            Open(url);
         }
     }
 

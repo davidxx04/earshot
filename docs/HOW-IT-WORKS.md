@@ -6,6 +6,9 @@ A plain explanation of every piece and of the path the data follows. Start here 
 
 - **The host** is one program on the PC (`Earshot.exe`). It captures, encodes, controls, and serves web pages.
 - **The phone app** is a web page that the host itself serves (a PWA). The phone installs nothing else, and does nothing heavy.
+- **The panel** of the PC is another page of the host, on `127.0.0.1` only. The tray opens it in a window of its own (a
+  browser built on Chromium started with `--app`, see `PanelWindow`), so it looks like the program it is; with no such browser,
+  in a tab.
 
 They talk over three kinds of connection: plain HTTP requests (orders, covers, pairing), one HTTP response that never ends (the
 audio), and two WebSockets (the state of the player, and the remote view).
@@ -187,6 +190,7 @@ Windows, other programs. `--safe` and the tests replace all of them with fakes, 
 | The API or who can enter | `host/src/Earshot.Host/Web` |
 | What the phone shows | `web/src/app` |
 | The settings panel | `web/src/admin` |
+| The landing page | `site` (plain HTML and CSS, published by `.github/workflows/site.yml`) |
 | Playlists and search | `PlayerLibrary.cs`, `LibraryProtocol.cs`, `web/src/app/library` |
 | Updates | `Updater.cs`, `ReleaseSignature.cs`, `scripts/release.ps1` |
 | How everything is connected | `HostApp.cs`, the only file that knows all the others |

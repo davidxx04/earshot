@@ -274,19 +274,21 @@ work and versions; `dev` the work in progress. Details in DECISIONS.md.
 
 No brown left: neutral by default, near-white buttons and light blue for what is on. The pages draw the logo without its tile.
 The panel of the PC is an installer window with three tabs on top and *Next* at the bottom; the overview holds the phones and
-opens the settings, and the log page is gone. Details in DECISIONS.md.
+opens the settings, and the log page is gone. The tray opens the panel in a window of its own. A landing page in `site/`
+says what Earshot does and links the download. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 81 passed |
-| `dotnet test host/Earshot.sln` | 521 passed |
+| `dotnet test host/Earshot.sln` | 525 passed |
 | e2e one suite at a time | admin 12, onboarding 13, media 14, library 12: all passed (one media test failed once on timing and passed 3 of 3 again) |
 | `scripts/check-forbidden-words.ps1` | passed |
 
 ## Before going public
 
-- The README as a download page with the look of the panel (the logo, the icons and the panel are done).
+- Turn on GitHub Pages (source: GitHub Actions) once the repository is public, so `site/` goes live, and link it from the top
+  of the README.
 - Screenshots for the README (four images in `docs/images`).
 - Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
 - Make the repository public and publish the first release with `scripts/release.ps1` (the one-line installer and the automatic

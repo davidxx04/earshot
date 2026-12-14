@@ -66,6 +66,9 @@ These need a person, a phone, or changes on the system that the tests never make
       the player fills in by itself.
 - [ ] The new logo on the home screen icon (also round, with a maskable launcher), the exe, the tray in its three colors and
       the screens without a cover.
+- [ ] The tray opens the panel in a window of its own, without tabs or address bar, with the default browser if it is built
+      on Chromium and with another one that is if not.
+- [ ] `site/index.html` opened from disk: the download button, the two pictures, and the layout on a phone.
 
 ### Lock screen and headphones
 - [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.

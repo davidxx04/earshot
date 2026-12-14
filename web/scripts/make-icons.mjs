@@ -56,3 +56,9 @@ await writeFile(`${host}tray-idle.ico`, await ico(tray('#b4b9c0')));
 await writeFile(`${host}tray-listening.ico`, await ico(tray('#9cc3fc')));
 await writeFile(`${host}tray-remote.ico`, await ico(tray('#ff6b5e')));
 await browser.close();
+
+// The landing page: the icon as its tab icon, and the swooshes alone, dark metal on its light page, as the panel draws them
+// (web/src/lib/logo.ts).
+const site = here('../../site/');
+await writeFile(`${site}icon.svg`, svg);
+await writeFile(`${site}logo.svg`, svg.replace(/<rect[^>]*>/, '').replace('scale(.34)', 'scale(.45)'));

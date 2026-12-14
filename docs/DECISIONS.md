@@ -501,3 +501,10 @@ version of the release inside. Details in `SECURITY.md`.
   size), a plain grotesque for the rest (Hanken Grotesk), round buttons, and states as filled blocks (green ready, yellow to do,
   red failed). Both fonts are under the Open Font License, so they can ship in a public repository; the paid fonts of the
   references could not.
+- **The panel in a window of its own.** In a tab it looked like a website, and it was not clear that something was installed on
+  the PC. The tray opens it with `--app` (no tabs, no address bar), which browsers built on Chromium understand: the default
+  browser if it is one of them, otherwise another one of the PC, otherwise a tab as before. The menu item is *Open Earshot*.
+- **A landing page** (`site/`): what Earshot does in three lines, two real pictures (the phone and the panel, taken from the
+  tests with made-up data) and one button that downloads the latest `Earshot.exe`; the program installs the rest. Plain HTML
+  and CSS in the look of the panel, published with GitHub Pages, which is free for public repositories: the workflow is
+  skipped while the repository is private.

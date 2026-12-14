@@ -247,21 +247,24 @@ open the media apps that played there. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|
-| `dotnet test host/Earshot.sln` | 511 passed, 0 failed |
+| `dotnet test host/Earshot.sln` | 521 passed, 0 failed |
+| Installed on this PC | the two ids of the player became one *Open …*, and the browser of the tests is gone |
 | Installed on this PC | the player that plays was remembered with its own exe and name (its id in Windows says neither) |
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 78 passed |
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13: all passed. Remote not run (the PC was in use; it moves the mouse) |
 | `scripts/check-forbidden-words.ps1` | passed |
 
-## M18. New logo, heavier title: DONE
+## M18. New logo, heavier title, cleaner Open list, branches: DONE
 
 The logo of the author, traced into one SVG, is now the icon of the app, the program and the tray, and the mark inside the app.
-The song title is heavier (330). Details in DECISIONS.md.
+The song title is heavier (330). *Open …* lists each app once and never a browser or a console program. `main` holds finished
+work and versions; `dev` the work in progress. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|
-| `dotnet test host/Earshot.sln` | 511 passed, 0 failed |
+| `dotnet test host/Earshot.sln` | 521 passed, 0 failed |
+| Installed on this PC | the two ids of the player became one *Open …*, and the browser of the tests is gone |
 | `npm run build --prefix web` | 454 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 78 passed |
 | e2e one suite at a time | media 14, library 12, admin 13, onboarding 13, remote 23 (the keyboard of M17 included), audio 9: all passed |

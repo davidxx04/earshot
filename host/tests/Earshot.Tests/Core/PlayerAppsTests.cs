@@ -56,4 +56,72 @@ public class PlayerAppsTests
     [InlineData("", null)]
     public void What_cannot_be_opened_safely_is_not_opened(string id, string? path) =>
         Assert.Null(PlayerApps.Launch(new PlayerApp(id, "App", path)));
+
+    [Fact]
+    public void An_app_with_two_ids_is_offered_once()
+    {
+        var other = Chromium with { Id = "Other.exe" };
+        var list = PlayerApps.Add([Chromium, Store], other);
+        Assert.Equal(["Other.exe", "Company.Player_1a2b3c!App"], list.Select(p => p.Id));
+
+        // Store apps have no exe of their own on the list, and are told apart by their id.
+        list = PlayerApps.Unique([Store, Store with { Id = "Company.Other_1a2b3c!App" }, Chromium, Chromium with { Path = Chromium.Path!.ToUpperInvariant() }]);
+        Assert.Equal(["Company.Player_1a2b3c!App", "Company.Other_1a2b3c!App", "Chromium.ABCDEF123"], list.Select(p => p.Id));
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void Only_programs_with_windows_are_offered(ushort subsystem, bool windowed) =>
+        Assert.Equal(windowed, PlayerApps.IsWindowedExe(Exe(subsystem)));
+
+    [Fact]
+    public void Files_that_are_not_programs_are_not_offered()
+    {
+        Assert.False(PlayerApps.IsWindowedExe([]));
+        Assert.False(PlayerApps.IsWindowedExe(new byte[512]));
+
+        var noSignature = Exe(2);
+        noSignature[0x80] = (byte)'X';
+        Assert.False(PlayerApps.IsWindowedExe(noSignature));
+
+        var headerOutside = Exe(2);
+        headerOutside[0x3C] = 0xF0;
+        headerOutside[0x3D] = 0xFF;
+        Assert.False(PlayerApps.IsWindowedExe(headerOutside));
+
+        var negative = Exe(2);
+        negative[0x3F] = 0x80;
+        Assert.False(PlayerApps.IsWindowedExe(negative));
+    }
+
+    [Theory]
+    [InlineData(@"""C:\Program Files\Browser\browser.exe"" --single-argument %1", @"C:\Program Files\Browser\browser.exe")]
+    [InlineData(@"C:\Program Files\Old Browser\old.exe", @"C:\Program Files\Old Browser\old.exe")]
+    [InlineData(@"  C:\Browser\b.EXE -url", @"C:\Browser\b.EXE")]
+    [InlineData("\"", null)]
+    [InlineData("browser", null)]
+    public void The_exe_of_a_command_is_found(string command, string? exe) => Assert.Equal(exe, PlayerApps.ExeOfCommand(command));
+
+    [Fact]
+    public void Browsers_are_not_offered()
+    {
+        string[] browsers = [@"""C:\Program Files\Browser\browser.exe"" %1", @"C:\Program Files\Old Browser\old.exe"];
+        Assert.True(PlayerApps.IsBrowser(@"c:\program files\browser\BROWSER.exe", browsers));
+        Assert.True(PlayerApps.IsBrowser(@"C:\Program Files\Old Browser\old.exe", browsers));
+        Assert.False(PlayerApps.IsBrowser(Chromium.Path!, browsers));
+        Assert.False(PlayerApps.IsBrowser(Chromium.Path!, []));
+    }
+
+    /// <summary>The start of an exe: "MZ", where its PE header is, the signature and the subsystem.</summary>
+    private static byte[] Exe(ushort subsystem)
+    {
+        var bytes = new byte[0x200];
+        bytes[0] = (byte)'M';
+        bytes[1] = (byte)'Z';
+        bytes[0x3C] = 0x80;
+        "PE\0\0"u8.CopyTo(bytes.AsSpan(0x80));
+        BitConverter.TryWriteBytes(bytes.AsSpan(0x80 + 4 + 20 + 68), subsystem);
+        return bytes;
+    }
 }

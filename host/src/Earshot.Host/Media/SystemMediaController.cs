@@ -51,6 +51,7 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         _config = config;
         _covers = covers;
         _logger = logger;
+        ForgetWhatCannotBeOffered();
     }
 
     public event Action? Changed;
@@ -327,6 +328,19 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         _ => null,
     };
 
+    /// <summary>
+    /// Earlier versions kept every app that played, even twice: they are cleaned once at the start, so that the state the phone
+    /// reads often never has to look at files.
+    /// </summary>
+    private void ForgetWhatCannotBeOffered()
+    {
+        var kept = _config.Read(c => PlayerApps.Unique(c.Playback.RecentPlayers.Where(p => p.Path is null || AppProcess.CanOffer(p.Path))));
+        if (kept.Count != _config.Read(c => c.Playback.RecentPlayers.Count))
+        {
+            _config.Update(c => c.Playback.RecentPlayers = kept);
+        }
+    }
+
     /// <summary>Puts the app that plays first among the recent ones. Only when it changes, which is rare.</summary>
     private void Remember(string id, bool again = true)
     {
@@ -337,6 +351,10 @@ public sealed class SystemMediaController : IMediaController, IMediaSessionList,
         }
         // Store apps are opened by their id. The rest by their exe, which the id does not always tell.
         var path = PlayerApps.IsPackaged(id) ? null : (PlayerApps.IsExeName(id) ? AppProcess.ByName(id) : null) ?? AppProcess.Playing();
+        if (path is not null && !AppProcess.CanOffer(path))
+        {
+            return;
+        }
         var app = new PlayerApp(id, path is null ? PlayerApps.FriendlyName(id) : AppProcess.NameOf(path), path);
         if (PlayerApps.Launch(app) is not null)
         {

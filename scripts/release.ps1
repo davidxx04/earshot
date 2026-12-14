@@ -25,6 +25,11 @@ $gh = Find-Tool 'gh.exe' @("$env:ProgramFiles\GitHub CLI\gh.exe")
 if (-not $DryRun) {
     if (-not $gh) { throw 'The GitHub CLI (gh) is missing.' }
     if (git -C $RepoRoot status --porcelain) { throw 'There are changes not committed. A version is made from a commit.' }
+    # Versions come from main, the branch of finished work, and only once it is on GitHub: the tag points at that same commit.
+    if ((git -C $RepoRoot branch --show-current) -ne 'main') { throw 'Versions are made from main.' }
+    git -C $RepoRoot fetch --quiet origin main
+    $commit = (git -C $RepoRoot rev-parse HEAD).Trim()
+    if ($commit -ne (git -C $RepoRoot rev-parse origin/main).Trim()) { throw 'Push main first: GitHub must have this same commit.' }
     & $gh release view $tag 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { throw "$tag already exists. Raise <Version> in host/Directory.Build.props." }
 }
@@ -41,5 +46,5 @@ if ($DryRun) {
     Write-Host "Built and signed $tag. Not published (dry run)."
     return
 }
-Invoke-Checked $gh @('release', 'create', $tag, $exe, "$exe.sha256", "$exe.sig", '--repo', 'davidxx04/earshot', '--title', "Earshot $version", '--generate-notes')
+Invoke-Checked $gh @('release', 'create', $tag, $exe, "$exe.sha256", "$exe.sig", '--repo', 'davidxx04/earshot', '--target', $commit, '--title', "Earshot $version", '--generate-notes')
 Write-Host "Published $tag. Installed copies update to it within a few hours, when nobody is listening."

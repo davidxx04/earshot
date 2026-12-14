@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- With windows, as the media apps that the host remembers; it still talks through its redirected input and output. -->
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>

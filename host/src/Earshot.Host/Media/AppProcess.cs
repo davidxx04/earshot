@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security;
+using Earshot.Core.Media;
+using Microsoft.Win32;
 using NAudio.CoreAudioApi;
 
 namespace Earshot.Host.Media;
@@ -71,6 +74,47 @@ internal static class AppProcess
         {
             // No audio device, or the app has just closed.
             return null;
+        }
+    }
+
+    /// <summary>
+    /// True if opening this exe brings a player back: a program with windows, and not a web browser, which would open without the
+    /// page that played.
+    /// </summary>
+    public static bool CanOffer(string exe)
+    {
+        try
+        {
+            var start = new byte[4096];
+            using (var file = File.OpenRead(exe))
+            {
+                start = start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+            }
+            return PlayerApps.IsWindowedExe(start) && !PlayerApps.IsBrowser(exe, BrowserCommands());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // Moved, uninstalled or not ours to read.
+            return false;
+        }
+    }
+
+    /// <summary>The commands that open the web browsers of the PC, as they register themselves.</summary>
+    private static IEnumerable<string> BrowserCommands()
+    {
+        (RegistryHive, RegistryView)[] places = [(RegistryHive.CurrentUser, RegistryView.Default), (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32)];
+        foreach (var (hive, view) in places)
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, view);
+            using var browsers = root.OpenSubKey(@"SOFTWARE\Clients\StartMenuInternet");
+            foreach (var name in browsers?.GetSubKeyNames() ?? [])
+            {
+                using var command = browsers!.OpenSubKey($@"{name}\shell\open\command");
+                if (command?.GetValue(null) is string text)
+                {
+                    yield return Environment.ExpandEnvironmentVariables(text);
+                }
+            }
         }
     }
 

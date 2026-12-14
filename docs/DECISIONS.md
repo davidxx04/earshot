@@ -460,7 +460,7 @@ version of the release inside. Details in `SECURITY.md`.
   an app on that list is opened. A player in a browser tab cannot be opened this way: only its browser. The helper apps of the
   tests play on the same PC, so ids that start with `Earshot.` are never offered.
 
-## M18. A new logo, and a heavier title
+## M18. A new logo, a heavier title, a cleaner Open list, and branches
 
 ### What changed and why
 - **A new logo**: three swooshes that curl inwards, from black to silver. The author drew it as a picture; it was traced into
@@ -470,4 +470,12 @@ version of the release inside. Details in `SECURITY.md`.
   state (gray idle, warm listening, red remote view). Inside the app the mark is the same three paths in the accent color, the
   smaller the fainter, as in the drawing.
 - **The song title is heavier again** (330 instead of 250).
+- **Open … lists each app once, and only apps worth opening.** Windows gives one app different ids depending on how it was started,
+  so the same exe is the same app. A program without windows is not kept (read from its PE header): the browser that runs the tests
+  plays too, and opening it showed an empty terminal. Web browsers are not kept either (the ones registered in
+  `Clients\StartMenuInternet`): opening one would not bring back the page that played. Old lists are cleaned once when the host
+  starts.
+- **Branches.** `main` holds finished work, and every version is made from it: `scripts/release.ps1` refuses another branch or a
+  commit that GitHub does not have, and tags that commit. Work in progress goes to `dev` and is merged into `main` when done. A
+  branch only for versions would repeat what the tags `vX.Y.Z` and their releases already say.
 

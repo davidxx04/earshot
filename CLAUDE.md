@@ -32,6 +32,11 @@ If `dotnet` on PATH has no .NET 10 SDK, the scripts look for it in `%ProgramFile
   starting the host by hand.
 - Record design decisions in `docs/DECISIONS.md`.
 
+## Branches
+
+- `main`: finished work only. Versions (`vX.Y.Z` tags and their GitHub releases) are made from it with `scripts/release.ps1`.
+- `dev`: work in progress. Merge into `main` when it is done and every test passes.
+
 ## Map
 
 - `host/src/Earshot.Core`: pure logic (state machines, protocol parsing, coordinates, auth, config).

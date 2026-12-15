@@ -68,7 +68,9 @@ These need a person, a phone, or changes on the system that the tests never make
       the screens without a cover.
 - [ ] The tray opens the panel in a window of its own, without tabs or address bar, with the default browser if it is built
       on Chromium and with another one that is if not.
-- [ ] `site/index.html` opened from disk: the download button, the two pictures, and the layout on a phone.
+- [ ] The landing page served over http (`python -m http.server` in `site`; from disk the browser refuses the fonts): the
+      opening plays once and ends with a wheel, a touch or a key; with reduced motion it does not play; the download button,
+      the two pictures, what rises while scrolling, and the layout on a phone.
 
 ### Lock screen and headphones
 - [ ] Cover, title, artist and progress. Play, pause, next, previous and seek.

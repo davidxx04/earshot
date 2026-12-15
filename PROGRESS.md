@@ -274,8 +274,8 @@ work and versions; `dev` the work in progress. Details in DECISIONS.md.
 
 No brown left: neutral by default, near-white buttons and light blue for what is on. The pages draw the logo without its tile.
 The panel of the PC is an installer window with three tabs on top and *Next* at the bottom; the overview holds the phones and
-opens the settings, and the log page is gone. The tray opens the panel in a window of its own. A landing page in `site/`
-says what Earshot does and links the download. Details in DECISIONS.md.
+opens the settings, and the log page is gone. The tray opens the panel in a window of its own, which it fills. A landing
+page in `site/` says what Earshot does, with an opening animation, and links the download. Details in DECISIONS.md.
 
 | Command | Result |
 |---|---|

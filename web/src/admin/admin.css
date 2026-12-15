@@ -1,12 +1,9 @@
 /*
-  The colors of the logo. Around it, the cool off-white of its tile; inside the window, near black like the swooshes.
+  The colors of the logo: near black like the swooshes, and the light metal they become on a dark screen.
   Buttons are a white that is a little gray and a little blue; what is on or chosen is a light blue.
 */
 :root {
   color-scheme: dark;
-  --page: #eeeff2;
-  --page-ink: #0e0f11;
-  --page-muted: #6c6f77;
   --background: #0e0f11;
   --panel: #17181b;
   --raised: #202226;
@@ -31,8 +28,8 @@
 
 body {
   margin: 0;
-  background: var(--page);
-  color: var(--page-ink);
+  background: var(--background);
+  color: var(--text);
   font: 400 0.95rem/1.5 var(--body);
   letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
@@ -200,8 +197,17 @@ input[type='checkbox'] {
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem 1rem;
-  border-top: 1px solid var(--line);
   background: var(--background);
+  /* The bar goes from side to side of the window, wider than the page it closes. */
+  box-shadow: 0 0 0 100vmax var(--background);
+  clip-path: inset(0 -100vmax);
+}
+
+.footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 -100vmax auto;
+  border-top: 1px solid var(--line);
 }
 
 .footer > :first-child:not(button),

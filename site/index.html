@@ -5,43 +5,73 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Earshot: hear your PC from your phone</title>
     <meta name="description" content="Earshot sends the sound of your Windows PC to your phone, at home or away, and lets you run the player from it. Free and open source." />
-    <meta name="theme-color" content="#eeeff2" />
+    <meta name="theme-color" content="#0b0c0e" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="site.css" />
+    <script>
+      // Motion only for those who did not ask their system for less. Without it, or without scripts, the page is shown as it ends.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion', 'intro');
+    </script>
+    <script src="site.js" defer></script>
   </head>
   <body>
-    <header class="wrap top">
-      <a class="brand" href="./"><img src="logo.svg" alt="" width="36" height="36" />Earshot</a>
-      <a class="link" href="https://github.com/davidxx04/earshot">GitHub</a>
-    </header>
+    <section class="hero">
+      <!-- The opening: big words that change places on the light page, and a dark card that opens until it is the page. -->
+      <div class="words" aria-hidden="true">
+        <span class="word big"><span>Hear</span></span>
+        <span class="word big"><span>your PC</span></span>
+        <span class="word big"><span>from</span></span>
+        <span class="word big"><span>your phone</span></span>
+        <span class="word small"><span>PC → phone</span></span>
+        <span class="word small"><span>Windows 10 and 11</span></span>
+        <span class="word small"><span>Free and open source</span></span>
+        <span class="word small"><span class="clock">Local time</span></span>
+      </div>
 
-    <main>
-      <section class="wrap hero">
+      <div class="stage" aria-hidden="true">
+        <div class="parallax">
+          <div class="drift"><img class="swoosh" src="logo-on-dark.svg" alt="" width="512" height="512" /></div>
+        </div>
+      </div>
+
+      <header class="wrap top" data-in style="--d: 0ms">
+        <a class="brand" href="./"><img src="logo-on-dark.svg" alt="" width="36" height="36" />Earshot</a>
+        <a class="link" href="https://github.com/davidxx04/earshot">GitHub</a>
+      </header>
+
+      <div class="wrap content">
         <div class="pitch">
-          <h1>Hear your PC from your phone.</h1>
-          <p class="lead">
+          <h1>
+            <span class="line"><span style="--i: 0">Hear your PC</span></span>
+            <span class="line indent"><span style="--i: 1">from your phone.</span></span>
+          </h1>
+          <p class="lead" data-in style="--d: 350ms">
             Earshot sends the sound of your Windows PC to your phone, at home or away, and lets you run the player from it.
           </p>
-          <div class="actions">
+          <div class="actions" data-in style="--d: 480ms">
             <a class="button" href="https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe">Download for Windows</a>
             <span class="muted">Windows 10 and 11. Free and open source.</span>
           </div>
         </div>
-        <img class="phone" src="images/phone.webp" alt="The app on the phone, playing a song from the PC" width="760" height="1547" />
-      </section>
+        <div class="phone" data-in style="--d: 200ms">
+          <img src="images/phone.webp" alt="The app on the phone, playing a song from the PC" width="760" height="1547" />
+        </div>
+      </div>
+    </section>
 
+    <main>
       <section class="wrap features">
-        <div>
+        <div data-reveal style="--d: 0ms">
           <h2>Listen anywhere</h2>
           <p>The sound of the PC plays on the phone, through a private network that only your devices can reach.</p>
         </div>
-        <div>
+        <div data-reveal style="--d: 120ms">
           <h2>Run the player</h2>
           <p>Play, pause and skip from the phone, with any app that plays on the PC.</p>
         </div>
-        <div>
+        <div data-reveal style="--d: 240ms">
           <h2>See the PC</h2>
           <p>Open one window of the PC on the phone and use it with your fingers.</p>
         </div>
@@ -49,18 +79,23 @@
 
       <section class="wrap setup">
         <div>
-          <h2 class="display">Open it, and press Next.</h2>
-          <p>
+          <h2 class="display" data-reveal>
+            <span class="line"><span style="--i: 0">Open it,</span></span>
+            <span class="line"><span style="--i: 1">and press Next.</span></span>
+          </h2>
+          <p data-reveal style="--d: 250ms">
             Earshot installs what it needs on the PC (Tailscale, a virtual audio cable and FFmpeg) and asks Windows for
             permission when it must. Then it shows a code: scan it with the phone, and the app is there.
           </p>
         </div>
-        <img src="images/panel.webp" alt="The window of Earshot on the PC, with a phone connected" width="1600" height="1228" loading="lazy" />
+        <div class="shot" data-reveal>
+          <img src="images/panel.webp" alt="The window of Earshot on the PC, with a phone connected" width="1600" height="1068" loading="lazy" />
+        </div>
       </section>
     </main>
 
     <footer class="wrap">
-      <div class="bottom">
+      <div class="bottom" data-reveal>
         <p>Earshot is open source, under the MIT license. The sound goes from your PC to your phone, and nowhere else.</p>
         <a class="link" href="https://github.com/davidxx04/earshot">Source code</a>
       </div>

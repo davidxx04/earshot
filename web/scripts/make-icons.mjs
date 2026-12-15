@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { logoFor } from '../src/lib/logo.ts';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const svg = await readFile(here('../public/icons/icon.svg'), 'utf8');
@@ -57,8 +58,9 @@ await writeFile(`${host}tray-listening.ico`, await ico(tray('#9cc3fc')));
 await writeFile(`${host}tray-remote.ico`, await ico(tray('#ff6b5e')));
 await browser.close();
 
-// The landing page: the icon as its tab icon, and the swooshes alone, dark metal on its light page, as the panel draws them
-// (web/src/lib/logo.ts).
+// The landing page: the icon as its tab icon, and the swooshes alone as the pages draw them, dark metal for a light page
+// and light metal for a dark one.
 const site = here('../../site/');
 await writeFile(`${site}icon.svg`, svg);
-await writeFile(`${site}logo.svg`, svg.replace(/<rect[^>]*>/, '').replace('scale(.34)', 'scale(.45)'));
+await writeFile(`${site}logo.svg`, logoFor(svg, 'light'));
+await writeFile(`${site}logo-on-dark.svg`, logoFor(svg, 'dark'));

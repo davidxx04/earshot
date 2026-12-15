@@ -502,9 +502,14 @@ version of the release inside. Details in `SECURITY.md`.
   red failed). Both fonts are under the Open Font License, so they can ship in a public repository; the paid fonts of the
   references could not.
 - **The panel in a window of its own.** In a tab it looked like a website, and it was not clear that something was installed on
-  the PC. The tray opens it with `--app` (no tabs, no address bar), which browsers built on Chromium understand: the default
+  the PC. In its own window, a light page around a dark window looked like a window inside a window, so the panel now fills
+  the window: one bar on top with the name, the three steps and the PC, the page, and the bar with *Next* below. The tray opens it with `--app` (no tabs, no address bar), which browsers built on Chromium understand: the default
   browser if it is one of them, otherwise another one of the PC, otherwise a tab as before. The menu item is *Open Earshot*.
 - **A landing page** (`site/`): what Earshot does in three lines, two real pictures (the phone and the panel, taken from the
-  tests with made-up data) and one button that downloads the latest `Earshot.exe`; the program installs the rest. Plain HTML
+  tests with made-up data) and one button that downloads the latest `Earshot.exe`; the program installs the rest. It opens
+  the way the reference the author chose does: on the light page, the words of the title change places while a dark card
+  with the metal of the logo opens in the middle, grows, and becomes the first screen, where the title rises line by line.
+  Any wheel, touch or key ends the opening at once; with reduced motion, or without scripts, the page is shown as it ends.
+  Further down, lines rise from masks, the lines of the page draw themselves and the picture of the panel opens. Plain HTML
   and CSS in the look of the panel, published with GitHub Pages, which is free for public repositories: the workflow is
   skipped while the repository is private.

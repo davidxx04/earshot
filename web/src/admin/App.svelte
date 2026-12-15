@@ -53,18 +53,15 @@
 
 {#if problem}
   <main class="alone">
-    <div class="mark"><Logo on="light" /></div>
+    <div class="mark"><Logo /></div>
     <h1>Earshot</h1>
     <p data-testid="problem">{t(problem)}</p>
   </main>
 {:else if status}
-  <div class="frame">
+  <!-- The whole browser window is the window of Earshot: a bar with the name and the steps, the page, and its bar below. -->
+  <div class="app">
     <header>
-      <div class="brand"><span class="mark"><Logo on="light" /></span><span>Earshot</span></div>
-      <div class="machine"><span>{status.hostName}</span><span>{status.version}</span></div>
-    </header>
-
-    <div class="window">
+      <div class="brand"><span class="mark"><Logo /></span><span>Earshot</span></div>
       <nav>
         {#each tabs as name, index (name)}
           {#if index > 0}<span class="link" aria-hidden="true"></span>{/if}
@@ -82,8 +79,11 @@
           </button>
         {/each}
       </nav>
+      <div class="machine"><span>{status.hostName}</span><span>{status.version}</span></div>
+    </header>
 
-      <main>
+    <main>
+      <div class="content">
         {#if status.safe}<p class="safe">{t('safeMode')}</p>{/if}
         {#if page === 'overview'}
           <Overview {status} {refresh} ongo={(next) => (page = next)} />
@@ -94,8 +94,8 @@
         {:else}
           <Settings {refresh} onback={() => (page = 'overview')} />
         {/if}
-      </main>
-    </div>
+      </div>
+    </main>
   </div>
 {/if}
 
@@ -114,64 +114,50 @@
   }
 
   .alone p {
-    color: var(--page-muted);
+    color: var(--muted);
   }
 
-  .frame {
-    min-height: 100vh;
-    padding: 1.5rem 2rem 2rem;
+  .app {
+    height: 100vh;
     display: grid;
     grid-template-rows: auto 1fr;
-    gap: 1.5rem;
   }
 
   header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
     gap: 1rem;
+    min-height: 4.2rem;
+    padding: 0 1.5rem;
+    border-bottom: 1px solid var(--line);
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
-    font-size: 1.15rem;
+    gap: 0.55rem;
+    font-size: 1.1rem;
     font-weight: 500;
     letter-spacing: -0.02em;
   }
 
   .brand .mark {
-    width: 2.3rem;
+    width: 2rem;
   }
 
   .machine {
+    justify-self: end;
     display: flex;
     gap: 1.2rem;
-    color: var(--page-muted);
+    color: var(--muted);
     font-size: 0.8rem;
-  }
-
-  /* The installer: one dark window, its steps along the top, the page, and the bar with what comes next. */
-  .window {
-    width: min(60rem, 100%);
-    height: min(46rem, calc(100vh - 7rem));
-    min-height: 34rem;
-    margin: 0 auto;
-    display: grid;
-    grid-template-rows: auto 1fr;
-    border-radius: 1.5rem;
-    background: var(--background);
-    color: var(--text);
-    overflow: hidden;
   }
 
   nav {
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.9rem 1.25rem;
-    border-bottom: 1px solid var(--line);
     overflow-x: auto;
   }
 
@@ -229,15 +215,24 @@
     stroke-linejoin: round;
   }
 
+  /* Scrolls; the page in it keeps a width that reads well, even in a big window. */
   main {
-    position: relative;
-    padding: 2.6rem 2.75rem 0;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
   }
 
-  main > :global(.page) {
+  .content {
+    flex: 1;
+    width: min(60rem, 100%);
+    margin: 0 auto;
+    padding: 2.6rem 2.75rem 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .content > :global(.page) {
     flex: 1;
   }
 
@@ -246,21 +241,22 @@
     color: var(--warn);
   }
 
-  @media (max-width: 760px) {
-    .frame {
-      padding: 1rem;
+  @media (max-width: 860px) {
+    header {
+      grid-template-columns: 1fr auto;
+      padding: 0.6rem 1rem;
     }
 
-    .window {
-      height: auto;
-      min-height: 0;
+    nav {
+      grid-column: 1 / -1;
+      grid-row: 2;
     }
 
     .link {
       display: none;
     }
 
-    main {
+    .content {
       padding: 1.6rem 1.4rem 0;
     }
   }

@@ -1,6 +1,7 @@
 /*
-  The landing page, in the look of the panel: the cool off-white of the tile of the logo, near black ink, a thin sharp
-  serif for the few big words and a plain grotesque for the rest. Both fonts are under the Open Font License.
+  The landing page, in the look of Earshot: a dark first screen with the metal of the logo, then the cool off-white of the
+  tile of the logo. A thin, sharp serif for the few big words and a plain grotesque for the rest, both under the Open Font
+  License. Everything that moves is only for html.motion; without it the page is shown as it ends.
 */
 @font-face {
   font-family: 'Fraunces';
@@ -21,17 +22,27 @@
   --ink: #0e0f11;
   --muted: #6c6f77;
   --line: rgb(14 15 17 / 0.12);
+  --dark: #0b0c0e;
+  --text: #eef1f5;
+  --text-muted: #9a9ea6;
+  --button: #e3e8ef;
   --display: 'Fraunces', Georgia, serif;
   --body: 'Hanken Grotesk', system-ui, sans-serif;
+  /* Fast at first and very soft at the end, and slow at both ends for what travels. */
+  --expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --travel: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  background: var(--page);
+}
+
 body {
   margin: 0;
-  background: var(--page);
   color: var(--ink);
   font: 400 1rem/1.55 var(--body);
   letter-spacing: -0.005em;
@@ -75,11 +86,93 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid currentColor;
   outline-offset: 3px;
 }
 
+h1,
+.display {
+  font-family: var(--display);
+  font-weight: 300;
+  font-variation-settings:
+    'opsz' 144,
+    'SOFT' 0,
+    'WONK' 0;
+  letter-spacing: -0.03em;
+}
+
+/* A line of a big title, in a mask it rises from. */
+.line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.line > span {
+  display: inline-block;
+}
+
+/* ---- The first screen ---- */
+
+.hero {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: var(--dark);
+  color: var(--text);
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  background: var(--dark);
+  overflow: hidden;
+}
+
+/* The metal stays in the middle of the first screen, even when the first screen is taller than the window. */
+.parallax {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+}
+
+.drift {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.drift {
+  opacity: 0.42;
+  animation: turn 140s linear infinite;
+  transition: opacity 1800ms ease;
+}
+
+/* While the card opens, the metal shines at full; then it steps back behind the words. */
+.intro:not(.shown) .drift {
+  opacity: 1;
+}
+
+/* Whole inside the card of the opening; once the card is the page, much bigger. */
+.swoosh {
+  width: min(64vh, 80vw);
+  max-width: none;
+  transform: scale(1.75);
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .top {
+  position: relative;
+  z-index: 3;
   height: 5.5rem;
   display: flex;
   align-items: center;
@@ -96,41 +189,44 @@ a {
   text-decoration: none;
 }
 
-/* The big words: next to them, the rest is small. */
-.hero {
+.hero .link {
+  color: var(--text-muted);
+}
+
+.hero .link:hover {
+  color: var(--text);
+}
+
+.content {
+  position: relative;
+  z-index: 3;
   display: grid;
-  grid-template-columns: 1fr 22rem;
+  grid-template-columns: 1fr auto;
   align-items: end;
   gap: 4rem;
-  padding-top: 5rem;
-}
-
-h1,
-.display {
-  font-family: var(--display);
-  font-weight: 300;
-  font-variation-settings:
-    'opsz' 144,
-    'SOFT' 0,
-    'WONK' 0;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-
-h1 {
-  font-size: clamp(3.4rem, 8.2vw, 7.6rem);
-  line-height: 0.95;
+  padding-top: 2rem;
+  padding-bottom: 3.5rem;
 }
 
 .pitch {
   display: grid;
   gap: 2.2rem;
-  padding-bottom: 1rem;
+  padding-bottom: 0.5rem;
+}
+
+h1 {
+  font-size: clamp(3.4rem, 8vw, 7.6rem);
+  line-height: 0.95;
+}
+
+.indent {
+  padding-left: 0.9em;
 }
 
 .lead {
-  max-width: 34rem;
-  font-size: 1.2rem;
+  max-width: 33rem;
+  color: var(--text-muted);
+  font-size: 1.15rem;
   text-wrap: pretty;
 }
 
@@ -142,34 +238,135 @@ h1 {
   font-size: 0.9rem;
 }
 
+.hero .muted {
+  color: var(--text-muted);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
   height: 3.1rem;
   padding: 0 1.6rem;
   border-radius: 999px;
-  background: var(--ink);
-  color: var(--page);
+  background: var(--button);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 500;
   text-decoration: none;
   transition:
-    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms var(--expo),
     background-color 200ms ease;
 }
 
 .button:hover {
-  background: #2a2c31;
+  background: #f6f8fb;
 }
 
 .button:active {
   transform: scale(0.97);
 }
 
-.phone {
-  width: 100%;
+.phone img {
+  height: min(40rem, calc(100svh - 12rem));
+  width: auto;
   border-radius: 2.2rem;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
 }
+
+/* The words of the opening: only while it plays. */
+.words {
+  display: none;
+}
+
+.intro .words {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.word {
+  position: absolute;
+  white-space: nowrap;
+  overflow: hidden;
+  translate: 0 -50%;
+  transition:
+    left 900ms var(--travel),
+    top 900ms var(--travel);
+}
+
+.word > span {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 1000ms var(--expo);
+}
+
+.word.on > span {
+  transform: none;
+}
+
+.word.big {
+  padding-bottom: 0.06em;
+  font: 300 clamp(3rem, 7vw, 7.4rem) / 1.05 var(--display);
+  font-variation-settings:
+    'opsz' 144,
+    'SOFT' 0,
+    'WONK' 0;
+  letter-spacing: -0.03em;
+}
+
+.word.small {
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.intro .stage {
+  z-index: 2;
+  clip-path: inset(50% 50% 50% 50% round 1rem);
+}
+
+.intro .words.gone {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 400ms ease,
+    visibility 0s 400ms;
+}
+
+/* The first screen waits for the opening, then comes in. */
+.motion [data-in] {
+  opacity: 0;
+  transform: translateY(1.4rem);
+}
+
+.motion .hero .line > span {
+  transform: translateY(105%);
+}
+
+.motion.shown [data-in] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 1000ms ease var(--d, 0ms),
+    transform 1300ms var(--expo) var(--d, 0ms);
+}
+
+.motion.shown .hero .line > span {
+  transform: none;
+  transition: transform 1300ms var(--expo) calc(var(--i, 0) * 110ms);
+}
+
+.motion.shown .phone {
+  transition-duration: 1200ms, 1600ms;
+}
+
+.intro:not(.shown) {
+  overflow: hidden;
+}
+
+/* ---- The rest of the page ---- */
 
 .features {
   display: grid;
@@ -179,11 +376,19 @@ h1 {
 }
 
 .features > div {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 0.5rem;
   padding-top: 1.4rem;
+}
+
+.features > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
   border-top: 1px solid var(--line);
+  transform-origin: left;
 }
 
 h2 {
@@ -205,7 +410,7 @@ h2 {
   margin-top: 8rem;
 }
 
-.setup > div {
+.setup > div:first-child {
   display: grid;
   gap: 1.4rem;
 }
@@ -220,7 +425,8 @@ h2 {
   max-width: 28rem;
 }
 
-.setup img {
+.shot {
+  overflow: hidden;
   border-radius: 1.5rem;
 }
 
@@ -236,22 +442,86 @@ h2 {
   font-size: 0.9rem;
 }
 
+/* What comes into view: lines rise from their masks, lines of the page draw themselves, pictures open. */
+.motion [data-reveal] {
+  opacity: 0;
+  transform: translateY(2rem);
+  transition:
+    opacity 900ms ease var(--d, 0ms),
+    transform 1300ms var(--expo) var(--d, 0ms);
+}
+
+.motion [data-reveal].in {
+  opacity: 1;
+  transform: none;
+}
+
+.motion .features > [data-reveal]::before {
+  transform: scaleX(0);
+  transition: transform 1400ms var(--expo) var(--d, 0ms);
+}
+
+.motion .features > [data-reveal].in::before {
+  transform: none;
+}
+
+.motion .display[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.motion .display .line > span {
+  transform: translateY(105%);
+  transition: transform 1300ms var(--expo) calc(var(--i, 0) * 110ms);
+}
+
+.motion .display.in .line > span {
+  transform: none;
+}
+
+.motion .shot[data-reveal] {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(22% 0 0 0 round 1.5rem);
+  transition: clip-path 1500ms var(--expo);
+}
+
+.motion .shot img {
+  transform: scale(1.18);
+  transition: transform 1800ms var(--expo);
+}
+
+.motion .shot.in {
+  clip-path: inset(0 0 0 0 round 1.5rem);
+}
+
+.motion .shot.in img {
+  transform: none;
+}
+
 @media (max-width: 900px) {
   .wrap {
     padding: 0 1.4rem;
   }
 
-  .hero,
+  .content,
   .setup {
     grid-template-columns: 1fr;
   }
 
-  .hero {
+  .content {
+    gap: 3rem;
     padding-top: 2.5rem;
   }
 
-  .phone {
+  .phone img {
+    height: auto;
     width: min(20rem, 100%);
+  }
+
+  /* On a phone the words cover the metal: it steps further back. */
+  .drift {
+    opacity: 0.26;
   }
 
   .features {

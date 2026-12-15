@@ -278,9 +278,11 @@ h1 {
   display: none;
 }
 
+/* The words stand on the first screen, even when the first screen is shorter than the hero. */
 .intro .words {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100svh;
   z-index: 1;
   display: block;
   background: var(--page);

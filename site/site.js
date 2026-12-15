@@ -5,17 +5,28 @@
   const motion = root.classList.contains('motion');
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // Where each word of the opening stands in each of its four moments, as [left, top] in % of the screen. The card opens in
-  // the middle third, so from the second moment on the big words keep to the sides.
+  // Where each word of the opening stands before and after its one move, as [left, top] in % of the screen. The card then
+  // opens in the middle third, so after the move the big words keep to the sides.
   const PLACES = [
-    [[40, 16], [6, 16], [70, 16], [4, 38]], // Hear
-    [[47, 38], [68, 38], [4, 38], [68, 60]], // your PC
-    [[36, 60], [16, 60], [74, 60], [8, 16]], // from
-    [[42, 80], [66, 80], [2, 80], [62, 82]], // your phone
-    [[47, 29], [16, 29], [82, 71], [30, 92]], // PC → phone
-    [[34, 91], [78, 23], [12, 51], [72, 27]], // Windows 10 and 11
-    [[48, 96], [6, 94], [70, 92], [14, 66]], // Free and open source
-    [[60, 96], [58, 96], [36, 96], [82, 94]], // local time
+    [[40, 16], [6, 16]], // Hear
+    [[47, 38], [70, 38]], // your PC
+    [[36, 60], [16, 60]], // from
+    [[42, 80], [69, 80]], // your phone
+    [[47, 29], [16, 29]], // PC → phone
+    [[34, 91], [79, 23]], // Windows 10 and 11
+    [[48, 96], [6, 94]], // Free and open source
+    [[60, 96], [58, 96]], // local time
+  ];
+  // On a phone the card takes the width, so after the move the words keep above and below it.
+  const NARROW_PLACES = [
+    [[10, 20], [8, 9]],
+    [[30, 37], [40, 20]],
+    [[14, 55], [8, 80]],
+    [[18, 72], [36, 92]],
+    [[56, 29], [62, 9]],
+    [[10, 86], [8, 25]],
+    [[10, 93], [8, 74]],
+    [[60, 93], [64, 74]],
   ];
 
   function localTime() {
@@ -58,7 +69,7 @@
     const at = (ms, step) => timers.push(setTimeout(step, ms));
     const place = (moment) =>
       words.forEach((word, i) => {
-        const [left, top] = PLACES[i][moment];
+        const [left, top] = (innerWidth < 700 ? NARROW_PLACES : PLACES)[i][moment];
         word.style.left = `${left}%`;
         word.style.top = `${top}%`;
       });
@@ -100,23 +111,24 @@
 
     const travel = 'cubic-bezier(0.76, 0, 0.24, 1)';
     words.forEach((word, i) => at(i * 55, () => word.classList.add('on')));
-    animations.push(
-      swoosh.animate(
-        [
-          { transform: 'scale(1.25) rotate(-16deg)', easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-          { transform: 'scale(1) rotate(0deg)', offset: 0.67, easing: travel },
-          { transform: 'scale(1.75) rotate(0deg)' },
-        ],
-        { duration: 5600, fill: 'forwards' },
-      ),
-    );
-    at(250, () => open('line', 'card', 1100, 'cubic-bezier(0.16, 1, 0.3, 1)'));
-    at(950, () => place(1));
-    at(1750, () => place(2));
-    at(2550, () => place(3));
-    at(3000, () => open('card', 'square', 800, travel));
-    at(3750, () => open('square', 'full', 1050, travel));
-    at(4500, () => end(false));
+    // The words move once; as they land, the card opens and grows until it is the first screen.
+    at(1000, () => place(1));
+    at(1800, () => {
+      open('line', 'card', 1000, 'cubic-bezier(0.16, 1, 0.3, 1)');
+      animations.push(
+        swoosh.animate(
+          [
+            { transform: 'scale(1.25) rotate(-16deg)', easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+            { transform: 'scale(1) rotate(0deg)', offset: 0.61, easing: travel },
+            { transform: 'scale(1.75) rotate(0deg)' },
+          ],
+          { duration: 2800, fill: 'forwards' },
+        ),
+      );
+    });
+    at(2700, () => open('card', 'square', 800, travel));
+    at(3500, () => open('square', 'full', 1050, travel));
+    at(4600, () => end(false));
   }
 
   function watchWhatComesIntoView() {

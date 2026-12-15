@@ -139,14 +139,18 @@ public sealed class Tailscale(ICommandRunner commands, ConfigStore config, ILogg
     /// <summary>Address the phone uses, or null if Tailscale is not ready.</summary>
     public string? PublicUrl(int httpsPort) => DnsName is { } name ? $"https://{name}{(httpsPort == 443 ? "" : $":{httpsPort}")}" : null;
 
-    private async Task<IReadOnlyDictionary<int, string>> ReadRoutesAsync()
+    /// <summary>True if Tailscale Funnel opens this HTTPS port to the whole internet, and not only to the tailnet.</summary>
+    public async Task<bool> IsFunnelOpenAsync(int httpsPort) => TailscaleParser.ParseFunnel(await ReadServeAsync()).Contains(httpsPort);
+
+    private async Task<IReadOnlyDictionary<int, string>> ReadRoutesAsync() => TailscaleParser.ParseServe(await ReadServeAsync());
+
+    private async Task<string> ReadServeAsync()
     {
         if (FindExe() is not { } exe)
         {
-            return new Dictionary<int, string>();
+            return "";
         }
-        var result = await commands.RunAsync(exe, ["serve", "status", "--json"], Short);
-        return TailscaleParser.ParseServe(result.Output);
+        return (await commands.RunAsync(exe, ["serve", "status", "--json"], Short)).Output;
     }
 
     private static string? FindInstalledExe()

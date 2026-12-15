@@ -99,7 +99,7 @@ internal sealed class TrayApp : ApplicationContext
 
     // With the real runner, because opening a page is harmless and it is also needed in safe mode. In a window of its own, so
     // the panel looks like the program it is.
-    private void OpenPanel(string page) => new CommandRunner().OpenWindow($"{_host.AdminUrl}{(page.Length > 0 ? $"&{page}" : "")}");
+    private void OpenPanel(string page) => new CommandRunner().OpenWindow($"{_host.NewPanelUrl()}{(page.Length > 0 ? $"&{page}" : "")}");
 
     private static Icon LoadIcon(string name)
     {

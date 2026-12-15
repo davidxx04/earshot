@@ -49,6 +49,8 @@ public sealed class DeviceRegistry(ConfigStore config, TimeProvider clock)
         return device;
     }
 
+    public bool Exists(string id) => config.Read(c => c.Devices.Any(d => d.Id == id));
+
     public bool Revoke(string id)
     {
         var removed = false;

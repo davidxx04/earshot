@@ -8,6 +8,9 @@ public sealed class FileLoggerProvider : ILoggerProvider
 {
     private const int DaysToKeep = 7;
 
+    /// <summary>A day's file stops growing here, so nothing that floods the log can fill the disk.</summary>
+    private const long MaxFileBytes = 20 * 1024 * 1024;
+
     private readonly string _folder;
     private readonly Channel<string> _queue = Channel.CreateBounded<string>(
         new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest });
@@ -40,9 +43,13 @@ public sealed class FileLoggerProvider : ILoggerProvider
         {
             var path = Path.Combine(_folder, $"earshot-{DateTime.Now:yyyy-MM-dd}.log");
             await using var file = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite));
+            var full = file.BaseStream.Length >= MaxFileBytes;
             while (_queue.Reader.TryRead(out var line))
             {
-                await file.WriteLineAsync(line);
+                if (!full)
+                {
+                    await file.WriteLineAsync(line);
+                }
             }
         }
     }

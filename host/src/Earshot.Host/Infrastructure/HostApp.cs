@@ -148,8 +148,8 @@ public sealed class HostApp : IAsyncDisposable
     public bool RestartPending => _restartPending;
     public string AdminToken => _admin.Token;
 
-    /// <summary>Address that opens the settings panel already signed in.</summary>
-    public string AdminUrl => $"http://127.0.0.1:{AdminPort}/#{AdminToken}";
+    /// <summary>Address that opens the settings panel already signed in, once: it carries a launch code, not the token.</summary>
+    public string NewPanelUrl() => $"http://127.0.0.1:{AdminPort}/#{_admin.CreateLaunchCode()}";
 
     public async Task StartAsync()
     {

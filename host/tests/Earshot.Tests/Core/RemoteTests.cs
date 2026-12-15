@@ -437,3 +437,22 @@ public class H264SpsTests
     public void Leaves_alone_what_it_does_not_need_to_change(string unit) =>
         Assert.Equal(unit, Convert.ToHexStringLower(H264Sps.WithoutReordering(Convert.FromHexString(unit))));
 }
+
+public class RemoteWindowPolicyTests
+{
+    [Theory]
+    [InlineData("MediaApp", "Night Train Home", true)]
+    [InlineData("msedge", "Some web player - Microsoft Edge", true)]
+    [InlineData("explorer", "Downloads", false)]
+    [InlineData("Explorer", "Downloads", false)]
+    [InlineData("cmd", "Command Prompt", false)]
+    [InlineData("WindowsTerminal", "Windows PowerShell", false)]
+    [InlineData("Code", "notes.md - Visual Studio Code", false)]
+    [InlineData("Taskmgr", "Task Manager", false)]
+    [InlineData("chrome", "Earshot", false)] // the panel in a window of its own
+    [InlineData("chrome", "Earshot - Google Chrome", false)]
+    [InlineData("msedge", "Earshot and 2 more pages - Personal - Microsoft\u200b Edge", false)]
+    [InlineData("MediaApp", "Earshotgun Live", true)]
+    public void Tools_that_run_anything_are_never_shown(string process, string title, bool allowed) =>
+        Assert.Equal(allowed, RemoteWindowPolicy.IsAllowed(process, title));
+}

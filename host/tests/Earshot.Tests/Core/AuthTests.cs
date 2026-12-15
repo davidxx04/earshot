@@ -20,6 +20,20 @@ public class PairingServiceTests
     }
 
     [Fact]
+    public void Pairing_with_one_secret_ends_the_other()
+    {
+        var (token, _) = _pairing.CreateLink();
+        var (code, _) = _pairing.CreateCode();
+        Assert.True(_pairing.RedeemLink(token));
+        Assert.False(_pairing.RedeemCode(code));
+
+        (token, _) = _pairing.CreateLink();
+        (code, _) = _pairing.CreateCode();
+        Assert.True(_pairing.RedeemCode(code));
+        Assert.False(_pairing.RedeemLink(token));
+    }
+
+    [Fact]
     public void A_link_lasts_ten_minutes()
     {
         var (token, expires) = _pairing.CreateLink();
@@ -235,8 +249,70 @@ public sealed class ConfigStoreTests : IDisposable
     }
 }
 
+public class LaunchCodeTests
+{
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.UnixEpoch.AddYears(50));
+
+    [Fact]
+    public void A_code_opens_the_panel_once()
+    {
+        var codes = new LaunchCodes(_clock);
+        var code = codes.Create();
+        Assert.True(codes.Redeem(code));
+        Assert.False(codes.Redeem(code));
+        Assert.False(codes.Redeem("made-up"));
+        Assert.False(codes.Redeem(null));
+    }
+
+    [Fact]
+    public void A_code_expires()
+    {
+        var codes = new LaunchCodes(_clock);
+        var code = codes.Create();
+        _clock.Advance(LaunchCodes.Lifetime);
+        Assert.False(codes.Redeem(code));
+    }
+
+    [Fact]
+    public void Only_the_newest_codes_are_kept()
+    {
+        var codes = new LaunchCodes(_clock);
+        var first = codes.Create();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var all = Enumerable.Range(0, 20).Select(_ => codes.Create()).ToList();
+        Assert.False(codes.Redeem(first));
+        Assert.All(all, code => Assert.True(codes.Redeem(code)));
+    }
+}
+
 public class RequestPolicyTests
 {
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("same-origin", true)]
+    [InlineData("same-site", false)]
+    [InlineData("cross-site", false)]
+    [InlineData("none", false)]
+    public void Only_the_app_itself_calls_the_api(string? fetchSite, bool allowed) =>
+        Assert.Equal(allowed, RequestPolicy.IsFetchSiteAllowed(fetchSite));
+
+    [Theory]
+    [InlineData(null, true)] // on this PC
+    [InlineData("100.64.0.2", true)]
+    [InlineData("100.127.255.254", true)]
+    [InlineData("fd7a:115c:a1e0::1234", true)]
+    [InlineData("203.0.113.9, 100.101.102.103", true)] // the last address is the one Tailscale adds
+    [InlineData("127.0.0.1", true)]
+    [InlineData("203.0.113.9", false)] // the internet, through Funnel
+    [InlineData("100.101.102.103, 203.0.113.9", false)]
+    [InlineData("192.168.1.20", false)]
+    [InlineData("100.128.0.1", false)]
+    [InlineData("2001:db8::1", false)]
+    [InlineData("nonsense", false)]
+    public void Only_the_tailnet_comes_through_tailscale(string? forwardedFor, bool allowed) =>
+        Assert.Equal(allowed, RequestPolicy.IsForwardedFromTailnet(forwardedFor));
+
     [Theory]
     [InlineData("localhost", true)]
     [InlineData("127.0.0.1", true)]

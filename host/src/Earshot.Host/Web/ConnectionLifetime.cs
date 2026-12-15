@@ -19,6 +19,11 @@ public sealed class ConnectionLifetime : IDisposable
         _stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, closing);
         Token = _stop.Token;
         devices.Revoked += OnRevoked;
+        // Removed between the check of the request and now: it would never hear of it.
+        if (!devices.Exists(deviceId))
+        {
+            Stop();
+        }
     }
 
     public CancellationToken Token { get; }

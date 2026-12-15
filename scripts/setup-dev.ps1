@@ -74,7 +74,7 @@ function Install-AudioCable {
     $setup = Join-Path $folder 'VBCABLE_Setup_x64.exe'
 
     $signature = Get-AuthenticodeSignature $setup
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'BUREL VINCENT|VB-AUDIO') {
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'SERIALNUMBER=423 734 177') {
         $manual.Add("The downloaded audio cable installer is not signed by its author, it was NOT run ($setup).")
         return
     }

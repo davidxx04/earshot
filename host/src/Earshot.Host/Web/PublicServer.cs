@@ -78,9 +78,19 @@ public sealed class PublicServer : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
             return;
         }
+        if (!RequestPolicy.IsForwardedFromTailnet(request.Headers["X-Forwarded-For"]))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
         var changesState = !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method);
         var needsOrigin = changesState || context.WebSockets.IsWebSocketRequest;
         if (!RequestPolicy.IsOriginAllowed(request.Headers.Origin, request.Host.Value, needsOrigin))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        if (request.Path.StartsWithSegments("/api") && !RequestPolicy.IsFetchSiteAllowed(request.Headers["Sec-Fetch-Site"]))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -213,23 +223,35 @@ public sealed class PublicServer : IAsyncDisposable
 
     private IResult PairAsync(HttpContext context, PairRequest request)
     {
-        if (TooManyPairFailures())
+        bool accepted;
+        if (request.Token is { Length: > 0 and < 200 } token)
         {
-            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            // Nobody guesses 256 random bits, so a wrong link counts for nothing: a page that opens /pair with junk cannot
+            // block pairing for everybody else.
+            accepted = _host.Pairing.RedeemLink(token);
         }
-        var accepted = request switch
+        else if (request.Code is { Length: 6 } code)
         {
-            { Token: { Length: > 0 and < 200 } token } => _host.Pairing.RedeemLink(token),
-            { Code: { Length: 6 } code } => _host.Pairing.RedeemCode(code),
-            _ => false,
-        };
+            if (TooManyPairFailures())
+            {
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            }
+            accepted = _host.Pairing.RedeemCode(code);
+            if (!accepted)
+            {
+                lock (_pairLock)
+                {
+                    _pairFailures.Enqueue(_host.Clock.GetUtcNow());
+                }
+            }
+        }
+        else
+        {
+            accepted = false;
+        }
         if (!accepted)
         {
             _logger.LogWarning("Pairing rejected");
-            lock (_pairLock)
-            {
-                _pairFailures.Enqueue(_host.Clock.GetUtcNow());
-            }
             return Results.StatusCode(StatusCodes.Status403Forbidden);
         }
         var (device, deviceToken) = _host.Devices.Add(request.Name);

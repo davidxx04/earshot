@@ -41,12 +41,14 @@
   }
 
   onMount(() => {
-    const asked = readFragment();
-    if (pages.includes(asked as Page)) {
-      page = asked as Page;
-    }
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    void readFragment().then((asked) => {
+      if (pages.includes(asked as Page)) {
+        page = asked as Page;
+      }
+      void refresh();
+      timer = setInterval(() => void refresh(), REFRESH_MS);
+    });
     return () => clearInterval(timer);
   });
 </script>

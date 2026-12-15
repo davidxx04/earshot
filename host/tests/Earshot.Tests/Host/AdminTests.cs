@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Earshot.Host.Infrastructure;
 using Earshot.Host.Setup;
@@ -48,6 +49,7 @@ public sealed class AdminTests : IAsyncLifetime
     [InlineData("POST", "/api/setup/undo")]
     [InlineData("POST", "/api/streaming/pause")]
     [InlineData("POST", "/api/media/next")]
+    [InlineData("POST", "/api/launch/new")]
     public async Task Without_the_token_there_is_no_entry(string method, string path)
     {
         using var stranger = new HttpClient { BaseAddress = new Uri(_host.AdminUrl) };
@@ -106,6 +108,37 @@ public sealed class AdminTests : IAsyncLifetime
 
         changed["graceSeconds"] = 1;
         Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync("/api/config", changed)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(@"\\server\share\ffmpeg.exe")]
+    [InlineData("//server/share/ffmpeg.exe")]
+    [InlineData("ffmpeg.exe")]
+    [InlineData(@"C:\Tools\ffmpeg.bat")]
+    public async Task FFmpeg_is_a_program_on_this_PC(string path)
+    {
+        var changed = JsonSerializer.Deserialize<Dictionary<string, object?>>(await GetAsync("/api/config"))!;
+        changed["ffmpegPath"] = path;
+        Assert.Equal(HttpStatusCode.BadRequest, (await _admin.PutAsJsonAsync("/api/config", changed)).StatusCode);
+        changed["ffmpegPath"] = @"C:\Tools\ffmpeg.exe";
+        Assert.Equal(HttpStatusCode.OK, (await _admin.PutAsJsonAsync("/api/config", changed)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_address_of_the_panel_opens_it_once()
+    {
+        var code = new Uri(_host.App.NewPanelUrl()).Fragment[1..];
+        Assert.DoesNotContain(_host.App.AdminToken, _host.App.NewPanelUrl());
+        using var browser = new HttpClient { BaseAddress = new Uri(_host.AdminUrl) };
+        var first = await browser.PostAsJsonAsync("/api/launch", new { code });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(_host.App.AdminToken, (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsJsonAsync("/api/launch", new { code })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await browser.PostAsJsonAsync("/api/launch", new { code = "made-up" })).StatusCode);
+
+        // A second Earshot.exe asks the running one for a code.
+        var answer = await (await _admin.PostAsync("/api/launch/new", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(HttpStatusCode.OK, (await browser.PostAsJsonAsync("/api/launch", new { code = answer.GetProperty("code").GetString() })).StatusCode);
     }
 
     [Fact]
@@ -354,11 +387,23 @@ public sealed class AdminTests : IAsyncLifetime
     public void Checks_signatures_before_running_anything()
     {
         // Signed by Microsoft, and not by who we ask for.
+        var author = new Authenticode.Signer("423 734 177", "FR");
         var signed = Path.Combine(Environment.SystemDirectory, "taskmgr.exe");
-        Assert.False(Authenticode.IsSignedBy(signed, "BUREL VINCENT"));
+        Assert.False(Authenticode.IsSignedBy(signed, author));
         // Our own test assembly is not signed at all.
-        Assert.False(Authenticode.IsSignedBy(typeof(AdminTests).Assembly.Location, "Earshot"));
-        Assert.False(Authenticode.IsSignedBy("does-not-exist.exe", "Earshot"));
+        Assert.False(Authenticode.IsSignedBy(typeof(AdminTests).Assembly.Location, author));
+        Assert.False(Authenticode.IsSignedBy("does-not-exist.exe", author));
+    }
+
+    [Fact]
+    public void The_signer_is_known_by_its_registration_number_and_not_by_its_name()
+    {
+        var author = new Authenticode.Signer("423 734 177", "FR");
+        Assert.True(Authenticode.Names(new X500DistinguishedName("CN=Some Name, SERIALNUMBER=423 734 177, C=FR"), author));
+        Assert.False(Authenticode.Names(new X500DistinguishedName("CN=Some Name, SERIALNUMBER=423 734 178, C=FR"), author));
+        Assert.False(Authenticode.Names(new X500DistinguishedName("CN=Some Name, SERIALNUMBER=423 734 177, C=US"), author));
+        // The number inside another field is only text.
+        Assert.False(Authenticode.Names(new X500DistinguishedName("CN=\"SERIALNUMBER=423 734 177\", O=VB-AUDIO, C=FR"), author));
     }
 
     /// <summary>A signed-in Tailscale, with a route or without.</summary>

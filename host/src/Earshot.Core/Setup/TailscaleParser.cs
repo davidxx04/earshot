@@ -91,6 +91,31 @@ public static partial class TailscaleParser
         return routes;
     }
 
+    /// <summary>
+    /// The HTTPS ports that Tailscale Funnel opens to the whole internet, from the same output as <see cref="ParseServe"/>
+    /// ("AllowFunnel": {"pc.tailnet.ts.net:443": true}).
+    /// </summary>
+    public static IReadOnlySet<int> ParseFunnel(string json)
+    {
+        var ports = new HashSet<int>();
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.TryGetProperty("AllowFunnel", out var funnel) && funnel.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var site in funnel.EnumerateObject().Where(site => site.Value.ValueKind == JsonValueKind.True))
+                {
+                    ports.Add(int.TryParse(site.Name.Split(':')[^1], out var number) ? number : 443);
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Nothing is open.
+        }
+        return ports;
+    }
+
     /// <summary>The port whose route already points at Earshot, or null.</summary>
     public static int? FindRoute(IReadOnlyDictionary<int, string> routes, int localPort) => routes
         .Where(r => IsLocal(r.Value, localPort))

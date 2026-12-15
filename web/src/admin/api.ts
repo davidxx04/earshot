@@ -19,6 +19,8 @@ export interface Status {
     dnsName: string | null;
     httpsEnabled: boolean;
     route: number | null;
+    /** Tailscale Funnel opens the route to the whole internet. */
+    funnel: boolean;
     account: string | null;
     phones: { name: string; online: boolean }[];
   };
@@ -84,12 +86,23 @@ export interface PairingLink extends Qr {
 
 const TOKEN_KEY = 'earshot.admin';
 
-/** The tray opens the panel with "#token" or "#token&page". The token is kept for this tab only and taken out of the address. */
-export function readFragment(): string {
-  const [token, page] = location.hash.slice(1).split('&');
-  if (token) {
-    sessionStorage.setItem(TOKEN_KEY, token);
+/**
+ * The tray opens the panel with "#code" or "#code&page": a code that works once, which is taken out of the address and traded
+ * for the token. The token is kept for this tab only, so the history of the browser never holds anything that opens the panel.
+ */
+export async function readFragment(): Promise<string> {
+  const [code, page] = location.hash.slice(1).split('&');
+  if (code) {
     history.replaceState(null, '', location.pathname);
+    const response = await fetch('/api/launch', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (response.ok) {
+      sessionStorage.setItem(TOKEN_KEY, ((await response.json()) as { token: string }).token);
+    }
   }
   return page ?? '';
 }

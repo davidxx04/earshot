@@ -33,6 +33,7 @@ const en = {
   tsSignedOut: 'Not signed in',
   tsNoRoute: 'Signed in, without remote access',
   tsReady: 'Remote access ready',
+  tsFunnel: 'Tailscale Funnel opens it to the whole internet. Earshot refuses what comes that way, but turn it off: tailscale funnel --https={0} off',
   restartPending: 'Windows is waiting to restart for an update. Do it before you leave: Earshot only starts when you sign in.',
 
   todoSetup: 'This PC is not ready yet.',

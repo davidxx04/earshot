@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Earshot.Core.Config;
 using Earshot.Core.Setup;
 using Earshot.Host.Infrastructure;
@@ -122,14 +124,27 @@ internal static class Program
         }
     }
 
-    /// <summary>Opening Earshot again shows the panel of the one that is running.</summary>
+    /// <summary>Opening Earshot again shows the panel of the one that is running, with a launch code that it asks it for.</summary>
     private static void OpenPanel(HostOptions options)
     {
         var paths = new AppPaths(options.DataDirectory);
-        if (File.Exists(paths.AdminToken))
+        if (!File.Exists(paths.AdminToken))
         {
-            var port = options.AdminPort ?? new ConfigStore(paths.Config).Read(c => c.Ports.Admin);
-            new CommandRunner().Open($"http://127.0.0.1:{port}/#{File.ReadAllText(paths.AdminToken).Trim()}");
+            return;
+        }
+        var port = options.AdminPort ?? new ConfigStore(paths.Config).Read(c => c.Ports.Admin);
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(5) };
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", File.ReadAllText(paths.AdminToken).Trim());
+            using var response = http.PostAsync("/api/launch/new", null).GetAwaiter().GetResult();
+            response.EnsureSuccessStatusCode();
+            using var answer = JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            new CommandRunner().OpenWindow($"http://127.0.0.1:{port}/#{answer.RootElement.GetProperty("code").GetString()}");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
+        {
+            // The other one is still starting or closing: nothing to show.
         }
     }
 

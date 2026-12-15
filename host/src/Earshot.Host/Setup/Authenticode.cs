@@ -8,9 +8,17 @@ namespace Earshot.Host.Setup;
 internal static partial class Authenticode
 {
     private static readonly Guid GenericVerify = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+    private const string SerialNumberOid = "2.5.4.5";
+    private const string CountryOid = "2.5.4.6";
 
-    /// <summary>True if Windows trusts the signature and the signer contains one of the names.</summary>
-    public static bool IsSignedBy(string path, params string[] signers)
+    /// <summary>
+    /// Who signs a program, by the registration number of the company and its country, as its certificate states them. A name
+    /// can be taken by another company that gets a certificate; a registration number cannot.
+    /// </summary>
+    public sealed record Signer(string Registration, string Country);
+
+    /// <summary>True if Windows trusts the signature and the certificate belongs to <paramref name="signer"/>.</summary>
+    public static bool IsSignedBy(string path, Signer signer)
     {
         if (!File.Exists(path) || !IsTrusted(path))
         {
@@ -19,14 +27,22 @@ internal static partial class Authenticode
         try
         {
 #pragma warning disable SYSLIB0057 // The replacement does not read the signer of a program.
-            using var certificate = X509Certificate.CreateFromSignedFile(path);
+            using var certificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(path));
 #pragma warning restore SYSLIB0057
-            return signers.Any(s => certificate.Subject.Contains(s, StringComparison.OrdinalIgnoreCase));
+            return Names(certificate.SubjectName, signer);
         }
         catch (CryptographicException)
         {
             return false;
         }
+    }
+
+    /// <summary>True if the subject of a certificate states the registration number and country of <paramref name="signer"/>.</summary>
+    internal static bool Names(X500DistinguishedName subject, Signer signer)
+    {
+        var parts = subject.EnumerateRelativeDistinguishedNames().Where(part => !part.HasMultipleElements).ToList();
+        string? Field(string oid) => parts.Where(part => part.GetSingleElementType().Value == oid).Select(part => part.GetSingleElementValue()).FirstOrDefault();
+        return Field(SerialNumberOid) == signer.Registration && Field(CountryOid) == signer.Country;
     }
 
     private static bool IsTrusted(string path)

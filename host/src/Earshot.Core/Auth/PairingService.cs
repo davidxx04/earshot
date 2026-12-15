@@ -48,7 +48,7 @@ public sealed class PairingService(TimeProvider clock)
             {
                 return false;
             }
-            _link = null;
+            Clear();
             return true;
         }
     }
@@ -63,7 +63,7 @@ public sealed class PairingService(TimeProvider clock)
             }
             if (Matches(_code, code))
             {
-                _code = null;
+                Clear();
                 return true;
             }
             // Six digits can be brute-forced, so a handful of mistakes kills the code.
@@ -73,6 +73,13 @@ public sealed class PairingService(TimeProvider clock)
             }
             return false;
         }
+    }
+
+    /// <summary>Once a phone is paired, the other secret on the screen stops working too: somebody may have seen it.</summary>
+    private void Clear()
+    {
+        _link = null;
+        _code = null;
     }
 
     private bool Matches(Secret? secret, string value) =>

@@ -55,7 +55,7 @@ internal sealed unsafe class InputInjector(TargetWindow window, ILogger logger)
 
     public bool Text(string text)
     {
-        if (!window.BringToFront())
+        if (!window.BringToFront() || IsMenuOpen())
         {
             return false;
         }
@@ -77,13 +77,25 @@ internal sealed unsafe class InputInjector(TargetWindow window, ILogger logger)
 
     public bool Key(string name)
     {
-        if (!Keys.TryGetValue(name, out var key) || !window.BringToFront())
+        // Escape closes a menu; anything else in a menu could choose one of its items.
+        if (!Keys.TryGetValue(name, out var key) || !window.BringToFront() || (name != "Escape" && IsMenuOpen()))
         {
             return false;
         }
         var inputs = new List<Native.Input>();
         AddKey(inputs, key);
         return Send(inputs);
+    }
+
+    /// <summary>
+    /// A menu of the window is open (a long press opens one). Menus are windows of their own, so the phone does not see them,
+    /// and a letter typed there picks an item: "p" would paste what the PC has copied, a password say, where the phone sees it.
+    /// </summary>
+    private bool IsMenuOpen()
+    {
+        var info = new Native.GuiThreadInfo { Size = (uint)sizeof(Native.GuiThreadInfo) };
+        var thread = Native.GetWindowThreadProcessId(window.Handle, out _);
+        return thread != 0 && Native.GetGUIThreadInfo(thread, ref info) && (info.Flags & Native.GuiMenuModes) != 0;
     }
 
     private bool AtPoint(double x, double y, params uint[] buttons)

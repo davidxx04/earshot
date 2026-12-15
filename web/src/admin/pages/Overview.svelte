@@ -35,8 +35,10 @@
             ? t('tsSignedOut')
             : tailscale.route === null
               ? t('tsNoRoute')
-              : `${t('tsReady')}: ${tailscale.dnsName}`,
-        tone: tailscale.route === null ? 'warn' : 'good',
+              : tailscale.funnel
+                ? t('tsFunnel', tailscale.route)
+                : `${t('tsReady')}: ${tailscale.dnsName}`,
+        tone: tailscale.funnel ? 'bad' : tailscale.route === null ? 'warn' : 'good',
       },
     ];
   });

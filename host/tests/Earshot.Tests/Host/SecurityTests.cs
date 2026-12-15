@@ -48,6 +48,29 @@ public sealed class PublicPortTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(wrong, method, path)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("same-origin", HttpStatusCode.OK)]
+    [InlineData("same-site", HttpStatusCode.Forbidden)] // another device of the tailnet
+    [InlineData("cross-site", HttpStatusCode.Forbidden)]
+    [InlineData("none", HttpStatusCode.Forbidden)]
+    public async Task Only_the_app_itself_reaches_the_api(string fetchSite, HttpStatusCode expected)
+    {
+        using var phone = _host.CreatePhone();
+        phone.DefaultRequestHeaders.Add("Sec-Fetch-Site", fetchSite);
+        Assert.Equal(expected, (await phone.GetAsync("/api/state")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("100.64.0.2", HttpStatusCode.OK)]
+    [InlineData("203.0.113.9", HttpStatusCode.Forbidden)] // the internet, through Funnel
+    public async Task Nothing_from_the_internet_comes_in(string forwardedFor, HttpStatusCode expected)
+    {
+        using var phone = _host.CreatePhone();
+        phone.DefaultRequestHeaders.Add("X-Forwarded-For", forwardedFor);
+        Assert.Equal(expected, (await phone.GetAsync("/api/state")).StatusCode);
+        Assert.Equal(expected, (await phone.GetAsync("/")).StatusCode);
+    }
+
     [Fact]
     public async Task Coming_from_localhost_proves_nothing()
     {
@@ -362,16 +385,28 @@ public sealed class PairingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Too_many_failures_have_to_wait()
+    public async Task Too_many_wrong_codes_have_to_wait()
     {
         for (var i = 0; i < 10; i++)
         {
+            Assert.Equal(HttpStatusCode.Forbidden, (await PairAsync(new { code = "000000" })).StatusCode);
+        }
+        var code = _host.App.Pairing.CreateCode().Code;
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await PairAsync(new { code })).StatusCode);
+        _clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.Equal(HttpStatusCode.OK, (await PairAsync(new { code })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Wrong_links_do_not_block_pairing()
+    {
+        // Any page can open /pair with junk, and the app then sends it.
+        for (var i = 0; i < 20; i++)
+        {
             Assert.Equal(HttpStatusCode.Forbidden, (await PairAsync(new { token = "nope" })).StatusCode);
         }
-        var token = _host.App.Pairing.CreateLink().Token;
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await PairAsync(new { token })).StatusCode);
-        _clock.Advance(TimeSpan.FromSeconds(61));
-        Assert.Equal(HttpStatusCode.OK, (await PairAsync(new { token })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PairAsync(new { token = _host.App.Pairing.CreateLink().Token })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PairAsync(new { code = _host.App.Pairing.CreateCode().Code })).StatusCode);
     }
 
     [Theory]

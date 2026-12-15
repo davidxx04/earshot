@@ -12,7 +12,7 @@ public sealed class FfmpegLocator(ConfigStore config, AppPaths paths)
         [
             Environment.GetEnvironmentVariable("EARSHOT_FFMPEG"),
             config.Read(c => c.Audio.FfmpegPath),
-            Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"),
+            // Not the folder of this program: on the first run that is Downloads, where any page can leave an ffmpeg.exe.
             paths.Ffmpeg,
             .. SearchPath(EnvironmentVariableTarget.Process),
             // Right after an installation, the new PATH is only visible in the registry.

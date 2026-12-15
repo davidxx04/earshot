@@ -47,9 +47,13 @@ internal static class SetupSteps
         new ServeRouteStep(setup),
     ];
 
-    /// <summary>winget with the options that avoid questions.</summary>
+    /// <summary>
+    /// winget with the options that avoid questions. By its full path: a bare name is looked for first in the folder of this
+    /// program, which on the first run is Downloads, where a page may have left a file with that name.
+    /// </summary>
     public static Task<CommandResult> WingetInstallAsync(ICommandRunner commands, string id) => commands.RunAsync(
-        "winget", ["install", "--id", id, "-e", "--accept-package-agreements", "--accept-source-agreements"], TimeSpan.FromMinutes(15));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "winget.exe"),
+        ["install", "--id", id, "-e", "--accept-package-agreements", "--accept-source-agreements"], TimeSpan.FromMinutes(15));
 }
 
 internal sealed class ProgramStep(SetupContext setup) : ISetupStep
@@ -178,6 +182,9 @@ internal sealed class StartupStep(SetupContext setup) : ISetupStep
 /// </summary>
 internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
 {
+    /// <summary>The author of the cable, as the certificate of its installer names him (his company number in France).</summary>
+    private static readonly Authenticode.Signer CableAuthor = new("423 734 177", "FR");
+
     private const string Page = "https://vb-audio.com/Cable/";
     private const long MaxDownloadBytes = 50 * 1024 * 1024;
 
@@ -218,7 +225,7 @@ internal sealed partial class AudioCableStep(SetupContext setup) : ISetupStep
         await ZipFile.ExtractToDirectoryAsync(zip, folder, cancel);
 
         var installer = Path.Combine(folder, "VBCABLE_Setup_x64.exe");
-        if (!Authenticode.IsSignedBy(installer, "BUREL VINCENT", "VB-AUDIO"))
+        if (!Authenticode.IsSignedBy(installer, CableAuthor))
         {
             return SetupOutcome.NeedsUser("The downloaded installer is not signed by its author, so it was not run. Install it by hand.", Page);
         }
@@ -330,9 +337,14 @@ internal sealed class ServeRouteStep(SetupContext setup) : ISetupStep
         {
             return SetupOutcome.Missing("Needs a Tailscale session");
         }
-        return await setup.Tailscale.FindRouteAsync(setup.PublicPort()) is { } port
-            ? SetupOutcome.Done(setup.Tailscale.PublicUrl(port) ?? "Ready")
-            : SetupOutcome.Missing("Route not created");
+        if (await setup.Tailscale.FindRouteAsync(setup.PublicPort()) is not { } port)
+        {
+            return SetupOutcome.Missing("Route not created");
+        }
+        // Earshot refuses what comes through Funnel, but the page and the pairing would still be on the internet.
+        return await setup.Tailscale.IsFunnelOpenAsync(port)
+            ? SetupOutcome.Failed($"Tailscale Funnel opens this route to the whole internet. Turn it off with \"tailscale funnel --https={port} off\".")
+            : SetupOutcome.Done(setup.Tailscale.PublicUrl(port) ?? "Ready");
     }
 
     /// <summary>Time to enable Serve in the page of Tailscale, which opens by itself.</summary>

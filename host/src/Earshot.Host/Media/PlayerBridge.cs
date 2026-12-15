@@ -24,6 +24,7 @@ namespace Earshot.Host.Media;
 public sealed class PlayerBridge : IMediaController, IAsyncDisposable
 {
     private const int MaxPlayers = 16;
+    private const int MaxErrorsLogged = 10;
     private static readonly TimeSpan RetryBind = TimeSpan.FromSeconds(30);
 
     /// <summary>A search can take a few seconds in the player.</summary>
@@ -310,7 +311,11 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
             }
             if (message.StartsWith("ERROR", StringComparison.Ordinal))
             {
-                _logger.LogInformation("The player reports: {Message}", message.Length > 500 ? message[..500] : message);
+                // Any page on this PC can connect, so the log takes a few of these, on one line each.
+                if (++connection.ErrorsLogged <= MaxErrorsLogged)
+                {
+                    _logger.LogInformation("The player reports: {Message}", OneLine(message, 300));
+                }
                 continue;
             }
             if (OnLibraryMessage(connection, message))
@@ -322,7 +327,7 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
                 connection.IsIdentified = true;
                 if (message.StartsWith("COVER ", StringComparison.Ordinal))
                 {
-                    DownloadCover(connection.Player.CoverUrl);
+                    DownloadCover(connection, connection.Player.CoverUrl);
                 }
                 Changed?.Invoke();
             }
@@ -355,19 +360,48 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
         }
     }
 
-    private void DownloadCover(string? url)
+    /// <summary>
+    /// One download at a time for each player, and only the newest cover waits: a page that sends thousands of addresses gets
+    /// one download, not thousands.
+    /// </summary>
+    private void DownloadCover(Connection connection, string? url)
     {
         if (url is null || _covers.KeyOf(url) is not null)
         {
             return;
         }
+        lock (connection)
+        {
+            if (connection.CoverDownloading)
+            {
+                connection.NextCover = url;
+                return;
+            }
+            connection.CoverDownloading = true;
+        }
         Task.Run(async () =>
         {
-            if (await _covers.DownloadAsync(url) is not null)
+            var next = url;
+            while (next is not null)
             {
-                Changed?.Invoke();
+                if (await _covers.DownloadAsync(next) is not null)
+                {
+                    Changed?.Invoke();
+                }
+                lock (connection)
+                {
+                    next = connection.NextCover;
+                    connection.NextCover = null;
+                    connection.CoverDownloading = next is not null;
+                }
             }
         });
+    }
+
+    private static string OneLine(string text, int max)
+    {
+        var line = new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+        return line.Length > max ? line[..max] : line;
     }
 
     private int Count()
@@ -391,6 +425,12 @@ public sealed class PlayerBridge : IMediaController, IAsyncDisposable
 
         /// <summary>It said that it understands <see cref="LibraryProtocol"/>.</summary>
         public bool HasLibrary { get; set; }
+
+        /// <summary>A cover is being downloaded for it, and the newest one it asked for meanwhile. Both under a lock of it.</summary>
+        public bool CoverDownloading { get; set; }
+        public string? NextCover { get; set; }
+
+        public int ErrorsLogged { get; set; }
 
         /// <summary>Requests about the library waiting for their answer, by id.</summary>
         public ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> Pending { get; } = new();

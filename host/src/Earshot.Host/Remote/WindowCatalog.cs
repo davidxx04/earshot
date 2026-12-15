@@ -1,3 +1,4 @@
+using Earshot.Core.Remote;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -115,7 +116,8 @@ public sealed unsafe class WindowCatalog(string? onlyProcess)
         {
             name = hosted; // store apps live inside a frame of the system
         }
-        if (name is null || (onlyProcess is not null && !string.Equals(name, onlyProcess, StringComparison.OrdinalIgnoreCase)))
+        if (name is null || (onlyProcess is not null && !string.Equals(name, onlyProcess, StringComparison.OrdinalIgnoreCase))
+            || !RemoteWindowPolicy.IsAllowed(name, title))
         {
             return null;
         }

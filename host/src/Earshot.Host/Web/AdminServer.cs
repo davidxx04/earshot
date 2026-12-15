@@ -24,12 +24,14 @@ public sealed class AdminServer : IAsyncDisposable
     private readonly ILogger<AdminServer> _logger;
     private readonly WebApplication _app;
     private readonly EmbeddedWeb _web = new("admin");
+    private readonly LaunchCodes _launches;
 
     public AdminServer(HostApp host, int port)
     {
         _host = host;
         _logger = host.Loggers.CreateLogger<AdminServer>();
         Token = LoadToken();
+        _launches = new LaunchCodes(host.Clock);
         _app = WebServer.Create(IPAddress.Loopback, port, host.Loggers);
         _app.Use(GuardAsync);
         _app.UseRouting();
@@ -38,7 +40,12 @@ public sealed class AdminServer : IAsyncDisposable
         _app.MapFallback("{*path}", ServePanelAsync);
     }
 
+    private const string LaunchPath = "/api/launch";
+
     public string Token { get; }
+
+    /// <summary>What the address of the panel carries instead of the token: it opens the panel once, for two minutes.</summary>
+    public string CreateLaunchCode() => _launches.Create();
 
     public int Port => WebServer.PortOf(_app);
 
@@ -69,7 +76,7 @@ public sealed class AdminServer : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
-        if (request.Path.StartsWithSegments("/api"))
+        if (request.Path.StartsWithSegments("/api") && request.Path != LaunchPath)
         {
             // A header, and not a cookie, so no other page can make the browser send it.
             var header = request.Headers.Authorization.ToString();
@@ -85,6 +92,13 @@ public sealed class AdminServer : IAsyncDisposable
 
     private void MapEndpoints()
     {
+        // The page trades the code of its address for the token. The token itself is also taken, for the tests and by hand.
+        _app.MapPost(LaunchPath, (LaunchRequest request) =>
+            _launches.Redeem(request.Code) || (request.Code is { } code && Tokens.AreEqual(code, Token))
+                ? Results.Json(new { token = Token })
+                : Results.StatusCode(StatusCodes.Status403Forbidden));
+        // For a second Earshot.exe, which opens the panel of the one that is running.
+        _app.MapPost("/api/launch/new", () => Results.Json(new { code = _launches.Create() }));
         _app.MapGet("/api/status", StatusAsync);
         _app.MapGet("/api/config", () => Results.Json(ReadConfig()));
         _app.MapPut("/api/config", SaveConfig);
@@ -133,6 +147,7 @@ public sealed class AdminServer : IAsyncDisposable
     {
         var tailscale = await _host.Tailscale.ReadStatusAsync();
         var route = tailscale.SignedIn ? await _host.Tailscale.FindRouteAsync(_host.PublicPort) : null;
+        var funnel = route is { } open && await _host.Tailscale.IsFunnelOpenAsync(open);
         return Results.Json(new
         {
             version = typeof(AdminServer).Assembly.GetName().Version?.ToString(3),
@@ -154,6 +169,7 @@ public sealed class AdminServer : IAsyncDisposable
                 tailscale.DnsName,
                 tailscale.HttpsEnabled,
                 route,
+                funnel,
                 tailscale.Account,
                 phones = tailscale.Peers.Where(p => p.IsPhone).Select(p => new { p.Name, p.Online }),
             },
@@ -171,7 +187,7 @@ public sealed class AdminServer : IAsyncDisposable
 
     private IResult SaveConfig(PanelConfig panel)
     {
-        if (panel.GraceSeconds is < 5 or > 600 || panel.ResumeWindowHours is < 0 or > 48)
+        if (panel.GraceSeconds is < 5 or > 600 || panel.ResumeWindowHours is < 0 or > 48 || !IsLocalProgram(panel.FfmpegPath))
         {
             return Results.BadRequest();
         }
@@ -194,6 +210,12 @@ public sealed class AdminServer : IAsyncDisposable
         }
         return Results.Json(ReadConfig());
     }
+
+    /// <summary>Empty, or a program on a disk of this PC: Earshot runs it, so never one from a shared folder of the network.</summary>
+    private static bool IsLocalProgram(string? path) =>
+        string.IsNullOrWhiteSpace(path)
+        || (Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) && !path.StartsWith("//", StringComparison.Ordinal)
+            && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The QR of the link a phone has to open.</summary>
     private async Task<IResult> CreateLinkAsync()
@@ -253,7 +275,8 @@ public sealed class AdminServer : IAsyncDisposable
             return Results.Conflict();
         }
         _logger.LogInformation("Restarting Windows, asked from the panel");
-        var result = await _host.System.Commands.RunAsync("shutdown", ["/r", "/t", "0"], TimeSpan.FromSeconds(10));
+        // By its full path, as every program Earshot starts: see SetupSteps.WingetInstallAsync.
+        var result = await _host.System.Commands.RunAsync(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), ["/r", "/t", "0"], TimeSpan.FromSeconds(10));
         return result.Ok ? Results.NoContent() : Results.Problem(result.Output);
     }
 
@@ -307,6 +330,8 @@ public sealed class AdminServer : IAsyncDisposable
     private sealed record RunSetupRequest(string? Step);
 
     private sealed record SelectRequest(string? Id);
+
+    private sealed record LaunchRequest(string? Code);
 
     private sealed record CommandRequest(double? Value);
 }

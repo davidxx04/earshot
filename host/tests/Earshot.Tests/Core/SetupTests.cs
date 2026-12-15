@@ -81,6 +81,18 @@ public class TailscaleParserTests
         Assert.Equal(10000, TailscaleParser.FirstFreePort(routes));
     }
 
+    [Fact]
+    public void Reads_which_ports_are_open_to_the_internet()
+    {
+        const string output = """
+            {"Web":{"laptop.ts.net:443":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:47821"}}}},
+             "AllowFunnel":{"laptop.ts.net:443":true,"laptop.ts.net:8443":false}}
+            """;
+        Assert.Equal([443], TailscaleParser.ParseFunnel(output));
+        Assert.Empty(TailscaleParser.ParseFunnel("""{"Web":{}}"""));
+        Assert.Empty(TailscaleParser.ParseFunnel("No serve config"));
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("")]

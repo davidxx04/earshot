@@ -238,9 +238,14 @@ public sealed class Updater : IAsyncDisposable
             }
             Set(UpdateState.Downloading);
             _logger.LogInformation("Downloading version {Version}", latest);
+            // Into a file of its own, which becomes the new version only once it is checked: a download cut halfway must never
+            // be taken for the version that was checked before.
+            _downloaded = null;
             var signature = await _http.GetStringAsync(Asset(release, SignatureAsset));
-            await DownloadAsync(Asset(release, ExeAsset), NewExe);
-            Verify(NewExe, signature, latest);
+            var part = NewExe + ".part";
+            await DownloadAsync(Asset(release, ExeAsset), part);
+            Verify(part, signature, latest);
+            File.Move(part, NewExe, overwrite: true);
             _downloaded = latest;
             Set(UpdateState.Ready);
             _logger.LogInformation("Version {Version} is ready. It is installed when nobody is listening", latest);

@@ -25,6 +25,8 @@ function Find-DotnetSdk10 {
 
 # Runs a native command and stops the script when it fails.
 function Invoke-Checked([string]$exe, [string[]]$arguments) {
+    # Windows PowerShell 5.1 stops at any line a tool writes to stderr when the output is redirected: the exit code decides.
+    $ErrorActionPreference = 'Continue'
     & $exe @arguments
     if ($LASTEXITCODE -ne 0) { throw "$exe $($arguments -join ' ') failed with exit code $LASTEXITCODE" }
 }

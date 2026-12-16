@@ -30,8 +30,12 @@ if (-not $DryRun) {
     git -C $RepoRoot fetch --quiet origin main
     $commit = (git -C $RepoRoot rev-parse HEAD).Trim()
     if ($commit -ne (git -C $RepoRoot rev-parse origin/main).Trim()) { throw 'Push main first: GitHub must have this same commit.' }
-    & $gh release view $tag 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) { throw "$tag already exists. Raise <Version> in host/Directory.Build.props." }
+    # gh writes "release not found" to stderr, which Windows PowerShell 5.1 turns into an error that stops the script.
+    $ErrorActionPreference = 'Continue'
+    & $gh release view $tag --repo davidxx04/earshot 2>&1 | Out-Null
+    $exists = $LASTEXITCODE -eq 0
+    $ErrorActionPreference = 'Stop'
+    if ($exists) { throw "$tag already exists. Raise <Version> in host/Directory.Build.props." }
 }
 
 & (Join-Path $PSScriptRoot 'publish.ps1')

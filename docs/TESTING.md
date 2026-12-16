@@ -68,8 +68,6 @@ These need a person, a phone, or changes on the system that the tests never make
       the screens without a cover.
 - [ ] The tray opens the panel in a window of its own, without tabs or address bar, with the default browser if it is built
       on Chromium and with another one that is if not.
-- [ ] The remote view does not list File Explorer, a console, an editor or the panel, and a long press then a letter types
-      nothing while the menu is open.
 - [ ] Opening the panel from the tray twice works, and its old address from the history of the browser does not open it.
 - [ ] The landing page served over http (`python -m http.server` in `site`; from disk the browser refuses the fonts): the
       opening plays once and ends with a wheel, a touch or a key; with reduced motion it does not play; the download button,

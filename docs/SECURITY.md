@@ -14,7 +14,7 @@ protect against.
 | A web page that points its own domain at 127.0.0.1 (DNS rebinding) | `Host` must be loopback or the MagicDNS name of this PC |
 | Somebody who sees the QR or the code | Both work once and expire (10 and 5 minutes), and pairing with one ends the other. Five mistakes kill a code, and after ten wrong codes in a minute codes wait a while. A wrong link counts for nothing: it cannot be guessed, so nobody can block pairing with them |
 | Somebody who reads `config.json` | It only has SHA-256 hashes of 256-bit random tokens |
-| Somebody who finds your unlocked phone | They can use Earshot, and the remote view of the windows it allows (see below). Remove the phone in the panel: it is disconnected at once |
+| Somebody who finds your unlocked phone | **Not protected.** They can use Earshot, the remote view of any window included, as they could use anything else on the phone. Remove the phone in the panel: it is disconnected at once |
 | Another Windows account on this PC | **Partly.** Loopback ports are shared by every account. One that takes the ports of Earshot while Earshot is not running gets what a phone or the MCP server sends there. Do not share the PC with accounts you do not trust |
 | A program running as your Windows user | **Not protected.** It can already do everything Earshot can |
 
@@ -38,15 +38,12 @@ and the settings panel is on a different port, which no route points at.
 ## The remote view
 
 - Off until a paired phone opens it. The tray icon turns red while it is open. One phone at a time.
-- The phone can choose any window except those that run anything with clicks and typing: File Explorer and the desktop,
-  consoles, editors with a console inside, system tools, remote desktops, and the panel of Earshot itself, which makes pairing codes.
 - It only sends the content of the chosen window.
 - Input is limited to that window: points outside of its client area are ignored, as are points covered by another window, and the keyboard
   only works if the window is in the foreground.
 - It cannot control programs that run as administrator: Windows does not allow it.
-- Menus are windows of their own, so the phone does not see them. While a menu is open, typing is refused, because a letter would
-  pick one of its items (paste, for example).
-- What you *can* do inside the chosen window has no limit. A web browser, for one, shows everything you are signed in to.
+- The phone can choose any window of the PC, File Explorer and consoles included: that is what it is for. What you *can* do
+  inside the chosen window has no limit.
 - Input is ignored while the PC is locked. With *Keep the PC awake* on (the default, so the phone finds the PC from away),
   Windows never sleeps and so never locks by itself: lock it (Windows key + L) when you leave it.
 
@@ -104,8 +101,7 @@ so that is not enough:
 
 ## Release tooling
 
-- The private key of the releases is in `local/`, which git ignores, as it does every `.pem` and `.pfx`. That folder is inside the
-  OneDrive folder of the author, so OneDrive must not sync it.
+- The private key of the releases is in `local/`, which git ignores, as it does every `.pem` and `.pfx`.
 - The workflow that publishes the landing page uses actions fixed by their commit, not by a tag that could move.
 
 ## Reporting a problem

@@ -149,7 +149,7 @@ h1,
 .drift {
   opacity: 0.42;
   animation: turn 140s linear infinite;
-  transition: opacity 1800ms ease;
+  transition: opacity 1200ms ease;
 }
 
 /* While the card opens, the metal shines at full; then it steps back behind the words. */
@@ -295,14 +295,14 @@ h1 {
   overflow: hidden;
   translate: 0 -50%;
   transition:
-    left 900ms var(--travel),
-    top 900ms var(--travel);
+    left 650ms var(--travel),
+    top 650ms var(--travel);
 }
 
 .word > span {
   display: block;
   transform: translateY(105%);
-  transition: transform 1000ms var(--expo);
+  transition: transform 700ms var(--expo);
 }
 
 .word.on > span {
@@ -333,8 +333,8 @@ h1 {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity 400ms ease,
-    visibility 0s 400ms;
+    opacity 300ms ease,
+    visibility 0s 300ms;
 }
 
 /* The first screen waits for the opening, then comes in. */
@@ -351,17 +351,17 @@ h1 {
   opacity: 1;
   transform: none;
   transition:
-    opacity 1000ms ease var(--d, 0ms),
-    transform 1300ms var(--expo) var(--d, 0ms);
+    opacity 700ms ease calc(var(--d, 0ms) * 0.6),
+    transform 950ms var(--expo) calc(var(--d, 0ms) * 0.6);
 }
 
 .motion.shown .hero .line > span {
   transform: none;
-  transition: transform 1300ms var(--expo) calc(var(--i, 0) * 110ms);
+  transition: transform 950ms var(--expo) calc(var(--i, 0) * 80ms);
 }
 
 .motion.shown .phone {
-  transition-duration: 1200ms, 1600ms;
+  transition-duration: 900ms, 1200ms;
 }
 
 .intro:not(.shown) {

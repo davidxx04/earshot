@@ -92,7 +92,7 @@
       setTimeout(() => {
         animations.forEach((animation) => animation.cancel());
         root.classList.remove('intro');
-      }, 1600);
+      }, 1200);
     }
 
     // Any wish to move on ends it at once.
@@ -110,25 +110,25 @@
     }
 
     const travel = 'cubic-bezier(0.76, 0, 0.24, 1)';
-    words.forEach((word, i) => at(i * 55, () => word.classList.add('on')));
+    words.forEach((word, i) => at(i * 35, () => word.classList.add('on')));
     // The words move once; as they land, the card opens and grows until it is the first screen.
-    at(1000, () => place(1));
-    at(1800, () => {
-      open('line', 'card', 1000, 'cubic-bezier(0.16, 1, 0.3, 1)');
+    at(500, () => place(1));
+    at(1000, () => {
+      open('line', 'card', 750, 'cubic-bezier(0.16, 1, 0.3, 1)');
       animations.push(
         swoosh.animate(
           [
             { transform: 'scale(1.25) rotate(-16deg)', easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-            { transform: 'scale(1) rotate(0deg)', offset: 0.61, easing: travel },
+            { transform: 'scale(1) rotate(0deg)', offset: 0.6, easing: travel },
             { transform: 'scale(1.75) rotate(0deg)' },
           ],
-          { duration: 2800, fill: 'forwards' },
+          { duration: 1900, fill: 'forwards' },
         ),
       );
     });
-    at(2700, () => open('card', 'square', 800, travel));
-    at(3500, () => open('square', 'full', 1050, travel));
-    at(4600, () => end(false));
+    at(1600, () => open('card', 'square', 550, travel));
+    at(2140, () => open('square', 'full', 750, travel));
+    at(2900, () => end(false));
   }
 
   function watchWhatComesIntoView() {

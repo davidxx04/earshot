@@ -506,10 +506,11 @@ version of the release inside. Details in `SECURITY.md`.
   the window: one bar on top with the name, the three steps and the PC, the page, and the bar with *Next* below. The tray opens it with `--app` (no tabs, no address bar), which browsers built on Chromium understand: the default
   browser if it is one of them, otherwise another one of the PC, otherwise a tab as before. The menu item is *Open Earshot*.
 - **A landing page** (`site/`): what Earshot does in three lines, two real pictures (the phone and the panel, taken from the
-  tests with made-up data) and one button that downloads the latest `Earshot.exe`; the program installs the rest. It opens
+  tests with made-up data; the phone plays *Für Elise*, so the song is known at a glance, with the portrait of Beethoven by
+  Joseph Karl Stieler as its cover: both are in the public domain, and only the title and the painting show, no recording) and one button that downloads the latest `Earshot.exe`; the program installs the rest. It opens
   the way the reference the author chose does: on the light page, the words of the title move once to new places, and then a
   dark card with the metal of the logo opens in the middle, grows, and becomes the first screen, where the title rises line by
-  line. On a phone the words keep above and below the card.
+  line. On a phone the words keep above and below the card. The whole opening takes about three seconds.
   Any wheel, touch or key ends the opening at once; with reduced motion, or without scripts, the page is shown as it ends.
   Further down, lines rise from masks, the lines of the page draw themselves and the picture of the panel opens. Plain HTML
   and CSS in the look of the panel, published with GitHub Pages, which is free for public repositories: the workflow is
@@ -517,11 +518,6 @@ version of the release inside. Details in `SECURITY.md`.
 - **A security review before going public.** Four reviews of the code, one per area (the network and its tokens, the remote
   view and the media, installing and updating, the pages). Nothing was open to the internet or to other devices without a
   token; what they found needed a paired phone, another Windows account, a page open on the PC or a broken download. Fixed:
-  - The phone chose any window, so whoever held it could type a command in the address bar of File Explorer. Now the shell,
-    consoles, editors with a console, system tools, remote desktops and the panel are never offered. A list of what is
-    forbidden, not of what is allowed: the media app can be any program, a browser included, and asking the owner to allow
-    each one first would be one more step for everybody.
-  - Typing while a menu of the window is open is refused: the phone does not see menus, and a letter picks an item.
   - The panel opened with the admin token in its address, so the history of the browser kept it forever. Now the address
     carries a code that works once, for two minutes, and the page trades it for the token.
   - Through Tailscale only the tailnet comes in: a request from the internet (through a Funnel somebody opened) is refused,
@@ -536,7 +532,9 @@ version of the release inside. Details in `SECURITY.md`.
   - A fake player downloads one cover at a time and writes at most ten lines to the log; the log of a day stops at 20 MB.
   - The MCP server cuts titles and tells the assistant that they are data.
   - The workflow of the landing page uses actions fixed by their commit.
-- **Kept, on purpose:** *Keep the PC awake* stays on all the time, because the phone has to find the PC from away; the
+- **Kept, on purpose:** the remote view offers every window, File Explorer and consoles included, because the author wants
+  to use them from the phone. Somebody holding the unlocked phone could do that, but could also do worse with the phone
+  itself, so that case is left to the lock of the phone. *Keep the PC awake* stays on all the time, because the phone has to find the PC from away; the
   remote view does nothing on a locked PC, so SECURITY.md asks to lock it by hand. Any page on the PC can still talk to the
   player bridge (the protocol has no keys, and the origin of the real players varies); `bridge.allowedOrigins` closes it for
   those who want. Another Windows account on the same PC can take the ports while Earshot is not running; that is written

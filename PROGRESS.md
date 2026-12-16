@@ -276,14 +276,14 @@ No brown left: neutral by default, near-white buttons and light blue for what is
 The panel of the PC is an installer window with three tabs on top and *Next* at the bottom; the overview holds the phones and
 opens the settings, and the log page is gone. The tray opens the panel in a window of its own, which it fills. A landing
 page in `site/` says what Earshot does, with an opening animation, and links the download. A security review closed what it
-found (the remote view never offers the shell, consoles or the panel; the panel opens with a one-time code; nothing from the
-internet comes through Tailscale; safer updates, pairing and installers). Details in DECISIONS.md and SECURITY.md.
+found (the panel opens with a one-time code; nothing from the internet comes through Tailscale; safer updates, pairing and
+installers). Details in DECISIONS.md and SECURITY.md.
 
 | Command | Result |
 |---|---|
 | `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
 | `npm test --prefix web` | 81 passed |
-| `dotnet test host/Earshot.sln` | 574 passed |
+| `dotnet test host/Earshot.sln` | 562 passed |
 | e2e one suite at a time | admin 12, onboarding 13, media 14, library 12: all passed. The remote suite was not run: it moves the mouse |
 | `scripts/check-forbidden-words.ps1` | passed |
 

@@ -43,18 +43,6 @@ internal static unsafe partial class Native
         public int X, Y;
     }
 
-    /// <summary>GUI_INMENUMODE, GUI_SYSTEMMENUMODE and GUI_POPUPMENUMODE.</summary>
-    public const uint GuiMenuModes = 0x04 | 0x08 | 0x10;
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct GuiThreadInfo
-    {
-        public uint Size;
-        public uint Flags;
-        public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret;
-        public Rect CaretRect;
-    }
-
     [StructLayout(LayoutKind.Sequential)]
     public struct MonitorInfo
     {
@@ -137,10 +125,6 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(nint window, out uint processId);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool GetGUIThreadInfo(uint thread, ref GuiThreadInfo info);
 
     [LibraryImport("user32.dll")]
     public static partial int GetClientRect(nint window, out Rect rect);

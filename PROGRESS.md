@@ -287,10 +287,8 @@ installers). Details in DECISIONS.md and SECURITY.md.
 | e2e one suite at a time | admin 12, onboarding 13, media 14, library 12: all passed. The remote suite was not run: it moves the mouse |
 | `scripts/check-forbidden-words.ps1` | passed |
 
-## Before going public
+## Next
 
 - A video of about 30 seconds (the PC and the phone side by side) for the README, the landing page and LinkedIn.
 - Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
-- Make the repository public and publish the first release with `scripts/release.ps1` (the one-line installer and the automatic
-  updates need it).
 - The manual checks in [docs/TESTING.md](docs/TESTING.md).

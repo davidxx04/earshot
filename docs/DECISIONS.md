@@ -515,6 +515,10 @@ version of the release inside. Details in `SECURITY.md`.
   Further down, lines rise from masks, the lines of the page draw themselves and the picture of the panel opens. Plain HTML
   and CSS in the look of the panel, published with GitHub Pages, which is free for public repositories: the workflow is
   skipped while the repository is private.
+- **GitHub Pages, not Cloudflare Pages, for the landing page.** Both are free and fast enough for one page. Pages keeps the
+  code, the releases and the page in one place, with no other account, token or secret; Cloudflare would only help with a
+  domain of its own, which Earshot does not have. The link to the repository at the top is the mark of GitHub in a round
+  button, as GitHub allows its logo to be used: to link to GitHub.
 - **A security review before going public.** Four reviews of the code, one per area (the network and its tokens, the remote
   view and the media, installing and updating, the pages). Nothing was open to the internet or to other devices without a
   token; what they found needed a paired phone, another Windows account, a page open on the PC or a broken download. Fixed:

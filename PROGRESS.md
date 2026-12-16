@@ -289,9 +289,7 @@ installers). Details in DECISIONS.md and SECURITY.md.
 
 ## Before going public
 
-- Turn on GitHub Pages (source: GitHub Actions) once the repository is public, so `site/` goes live, and link it from the top
-  of the README.
-- Screenshots for the README (four images in `docs/images`).
+- A video of about 30 seconds (the PC and the phone side by side) for the README, the landing page and LinkedIn.
 - Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
 - Make the repository public and publish the first release with `scripts/release.ps1` (the one-line installer and the automatic
   updates need it).

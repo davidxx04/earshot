@@ -8,10 +8,11 @@ lets you control the player (play, skip, like, queue...), and opens a remote vie
 It works with any app, because it captures the audio of the PC. No accounts, no servers of ours, no ads: your phone talks
 directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
-<!-- Screenshots: docs/images/now-playing.png, docs/images/quality.png, docs/images/remote-view.png, docs/images/settings.png -->
-| Now playing | Audio quality | Remote view | Settings panel |
-|---|---|---|---|
-| *(screenshot)* | *(screenshot)* | *(screenshot)* | *(screenshot)* |
+**[Website](https://davidxx04.github.io/earshot/) · [Download for Windows](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe)**
+
+| The app on the phone | The panel on the PC |
+|---|---|
+| <img src="site/images/phone.webp" alt="The app on the phone, playing Für Elise from the PC" width="260"> | <img src="site/images/panel.webp" alt="The panel of Earshot on the PC, with one phone connected" width="560"> |
 
 ## Features
 
@@ -33,8 +34,8 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
 ## Quick start
 
-1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Continue**.
-2. Do what the box of the panel says: accept the Windows prompts, sign in to Tailscale, and enable Serve in the page that opens.
+1. Download [Earshot.exe](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe), open it and press **Next**.
+2. Do what the panel says: accept the Windows prompts, sign in to Tailscale, and enable Serve in the page that opens.
 3. Restart if the audio driver asks for it (Earshot continues where it was).
 4. Scan the first code with the phone: it installs Tailscale. Sign in with the **same account**, and the second code appears.
 5. Scan the second code: the phone is connected. Press **Install**.

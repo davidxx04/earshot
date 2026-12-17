@@ -65,6 +65,8 @@ class EarshotApp {
   songMenu = $state<SongMenu | null>(null);
   /** A short message at the bottom of the screen. */
   toast = $state<string | null>(null);
+  /** Counts the messages, so a new one replaces the one on the screen and comes in again, even with the same text. */
+  toastCount = $state(0);
   /** The help that explains how to turn Tailscale on is open. */
   helpOpen = $state(false);
   /** The PC has not answered for a while, which is most often Tailscale being off. */
@@ -322,6 +324,7 @@ class EarshotApp {
 
   showToast(text: string): void {
     this.toast = text;
+    this.toastCount++;
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.toast = null), TOAST_MS);
   }

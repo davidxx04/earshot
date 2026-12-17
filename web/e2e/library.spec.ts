@@ -64,6 +64,14 @@ test('each song can be liked and queued', async ({ page }) => {
   await first.getByTestId('track-queue').click();
   await expect(page.getByTestId('toast')).toHaveText('Added to the queue');
   expect(player.queued).toEqual(['track:1']);
+
+  // A second song queued at once replaces the message with a new one, which comes in again: each tap shows.
+  await page.getByTestId('toast').evaluate((toast) => toast.setAttribute('data-old', ''));
+  await page.getByTestId('track').nth(1).getByTestId('track-queue').click();
+  await expect.poll(() => player.queued).toEqual(['track:1', 'track:2']);
+  const fresh = page.locator('[data-testid="toast"]:not([data-old])');
+  await expect(fresh).toHaveText('Added to the queue', { timeout: 1500 });
+  await expect(page.getByTestId('toast')).toHaveCount(1);
 });
 
 test('search finds songs and plays one alone', async ({ page }) => {

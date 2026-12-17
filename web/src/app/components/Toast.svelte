@@ -6,7 +6,9 @@
 </script>
 
 {#if app.toast}
-  <p class="toast" class:raised role="status" data-testid="toast">{app.toast}</p>
+  {#key app.toastCount}
+    <p class="toast" class:raised role="status" data-testid="toast">{app.toast}</p>
+  {/key}
 {/if}
 
 <style>

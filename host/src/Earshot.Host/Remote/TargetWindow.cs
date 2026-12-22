@@ -18,8 +18,21 @@ internal sealed unsafe class TargetWindow(nint handle)
 
     public bool IsForeground => Native.GetAncestor(Native.GetForegroundWindow(), Native.GaRoot) == handle;
 
-    /// <summary>The content of the window, without title bar and borders, in pixels of the desktop.</summary>
-    public PixelRect ClientArea
+    /// <summary>The content of the window, without title bar and borders, in pixels of the desktop: what the phone shows.</summary>
+    public PixelRect ClientArea => WindowArea.Visible(WholeClientArea, FrameBounds);
+
+    /// <summary>The whole window as it is drawn, without its shadow. This is what Windows captures.</summary>
+    public PixelRect FrameBounds
+    {
+        get
+        {
+            Native.Rect rect;
+            return Native.DwmGetWindowAttribute(handle, Native.DwmaExtendedFrameBounds, &rect, sizeof(Native.Rect)) == 0 ? rect.ToPixelRect() : WholeClientArea;
+        }
+    }
+
+    /// <summary>The client area as Windows gives it, which can go a little past the frame.</summary>
+    private PixelRect WholeClientArea
     {
         get
         {
@@ -29,16 +42,6 @@ internal sealed unsafe class TargetWindow(nint handle)
                 return default;
             }
             return new PixelRect(origin.X, origin.Y, rect.Right, rect.Bottom);
-        }
-    }
-
-    /// <summary>The whole window as it is drawn, without its shadow. This is what Windows captures.</summary>
-    public PixelRect FrameBounds
-    {
-        get
-        {
-            Native.Rect rect;
-            return Native.DwmGetWindowAttribute(handle, Native.DwmaExtendedFrameBounds, &rect, sizeof(Native.Rect)) == 0 ? rect.ToPixelRect() : ClientArea;
         }
     }
 

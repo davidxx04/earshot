@@ -3,6 +3,28 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Earshot.Tests.Core;
 
+public class WindowAreaTests
+{
+    [Fact]
+    public void A_maximized_window_that_draws_past_its_frame_shows_only_the_frame()
+    {
+        // Measured on a real player: content from (-1,-1), 1922x1022, inside a frame of 1920x1021.
+        var area = WindowArea.Visible(new PixelRect(-1, -1, 1922, 1022), new PixelRect(0, 0, 1920, 1021));
+        Assert.Equal(new PixelRect(0, 0, 1920, 1021), area);
+    }
+
+    [Fact]
+    public void A_normal_window_keeps_its_client_area()
+    {
+        var client = new PixelRect(120, 79, 1480, 760);
+        Assert.Equal(client, WindowArea.Visible(client, new PixelRect(113, 48, 1494, 798)));
+    }
+
+    [Fact]
+    public void Without_a_frame_in_common_the_client_area_is_kept() =>
+        Assert.Equal(new PixelRect(10, 10, 100, 100), WindowArea.Visible(new PixelRect(10, 10, 100, 100), new PixelRect(500, 500, 50, 50)));
+}
+
 public class CoordinateMapperTests
 {
     private static readonly PixelRect Area = new(100, 50, 800, 600);

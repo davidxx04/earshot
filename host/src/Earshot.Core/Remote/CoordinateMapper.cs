@@ -16,6 +16,20 @@ public readonly record struct PixelRect(int Left, int Top, int Width, int Height
     }
 }
 
+/// <summary>Where the content of a window is on the screen.</summary>
+public static class WindowArea
+{
+    /// <summary>
+    /// The part of the client area inside the frame of the window. Some windows that draw their own title bar put their
+    /// content a pixel past the visible edges once maximized; that pixel is never captured, so it is not shown or tapped.
+    /// </summary>
+    public static PixelRect Visible(PixelRect client, PixelRect frame)
+    {
+        var visible = client.Intersect(frame);
+        return visible.IsEmpty ? client : visible;
+    }
+}
+
 /// <summary>
 /// Turns the normalized coordinates the phone sends (0 to 1 over the client area of the window) into pixels.
 /// The process is per-monitor DPI aware, so window rectangles are already physical pixels and no scale

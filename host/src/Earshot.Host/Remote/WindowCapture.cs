@@ -88,16 +88,35 @@ internal sealed class WindowCapture : IDisposable
         {
             return null;
         }
-        using (frame)
+        var image = Read(frame);
+        if (frame.ContentSize != _poolSize && frame.ContentSize is { Width: > 0, Height: > 0 })
         {
-            var image = Read(frame);
-            if (frame.ContentSize != _poolSize && frame.ContentSize is { Width: > 0, Height: > 0 })
+            // The window was resized: from now on, frames of the new size.
+            _poolSize = frame.ContentSize;
+            _pool.Recreate(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, Buffers, _poolSize);
+        }
+        else if (image is null && KeepForLater(frame))
+        {
+            return null;
+        }
+        frame.Dispose();
+        return image;
+    }
+
+    /// <summary>
+    /// A frame that did not have the whole window is read again on the next call, unless a newer one arrived. A window that
+    /// does not change sends no other frame, and after <see cref="MaxMismatch"/> this one is shown as it is.
+    /// </summary>
+    private bool KeepForLater(Direct3D11CaptureFrame frame)
+    {
+        lock (_lock)
+        {
+            if (_disposed || _pending is not null)
             {
-                // The window was resized: from now on, frames of the new size.
-                _poolSize = frame.ContentSize;
-                _pool.Recreate(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, Buffers, _poolSize);
+                return false;
             }
-            return image;
+            _pending = frame;
+            return true;
         }
     }
 

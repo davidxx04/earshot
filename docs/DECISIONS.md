@@ -120,7 +120,9 @@ only removes a route that Earshot created.
 
 ### Only the client area is sent
 Windows captures the whole window. The host crops it to the client area, so 0–1 coordinates map directly, and the buttons of the
-title bar cannot be pressed by mistake.
+title bar cannot be pressed by mistake. Some windows that draw their own title bar put their content a pixel past the visible frame
+once maximized (a player measured 1922×1022 from (-1,-1) inside a frame of 1920×1021). Only the part inside the frame is used, for
+the picture and for the taps: before v0.3.2 such a window never showed while nothing in it moved.
 
 ### Who sets the pace
 The phone acknowledges each picture and at most four are on their way, so on a slow network the frame rate drops instead of the delay growing.
@@ -186,7 +188,8 @@ read by hand: provoking them in a test would need more machinery than the fix.
 
 ### Frames that do not match
 While a window is restored or resized, frames of the old size still arrive. They are skipped (for a second at most), because 0–1 coordinates only make
-sense over the whole client area.
+sense over the whole client area. A skipped frame is kept and read again until a newer one comes: a window that does not change
+sends no other, and after that second it is shown as it is.
 
 ## M8. Installing without friction
 

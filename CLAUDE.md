@@ -3,6 +3,9 @@
 Hear your PC from your phone: a Windows host (C# / .NET 10) that streams the PC audio, controls the media player and opens
 a remote view of one window, plus a PWA (Svelte 5 + TypeScript) served by the host.
 
+New session or new PC: read [CLAUDE-CONTEXT.md](CLAUDE-CONTEXT.md) (the whole project, private files, how to work with
+the owner), then [CLAUDE-NEXT.md](CLAUDE-NEXT.md) (exactly what to do next).
+
 ## Commands
 
 | What | How |

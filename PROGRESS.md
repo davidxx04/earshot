@@ -287,8 +287,13 @@ installers). Details in DECISIONS.md and SECURITY.md.
 | e2e one suite at a time | admin 12, onboarding 13, media 14, library 12: all passed. The remote suite was not run: it moves the mouse |
 | `scripts/check-forbidden-words.ps1` | passed |
 
+## After M19
+
+- v0.3.0 (2026-12-16): the repository went public, with the landing page on GitHub Pages.
+- v0.3.1 (2026-12-17): queueing songs quickly shows a message for each one.
+- v0.3.2 (on `main`, not published yet): the remote view shows maximized windows that draw past their frame, and still
+  windows whose first frame was skipped (new tests: `WindowAreaTests`).
+
 ## Next
 
-- A video of about 30 seconds (the PC and the phone side by side) for the README, the landing page and LinkedIn.
-- Decide whether to sign `Earshot.exe` with a certificate; until then Windows warns the first time.
-- The manual checks in [docs/TESTING.md](docs/TESTING.md).
+See [CLAUDE-NEXT.md](CLAUDE-NEXT.md).

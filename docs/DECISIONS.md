@@ -514,6 +514,13 @@ version of the release inside. Details in `SECURITY.md`.
   this (`System.AppUserModel`: id, name, icon and command, those of `Earshot.exe`). The taskbar then draws the icon of the
   exe, and pinning the button opens Earshot, not the browser. Setting only the icon of the window (`WM_SETICON`) did not
   change the taskbar. Only a window that was not there before is marked, so another panel or page stays as it was.
+- **Two codes that never look the same.** The page to connect a phone showed the code for Tailscale and then the one of Earshot
+  in the same place, with the same size and almost the same words, and it goes on by itself while the user looks at the
+  phone: it was easy to believe that the second code was the one already scanned. Now both have a card from the start, *Code
+  1 of 2* and *Code 2 of 2*. The second one is locked until the phone has Tailscale; then the first one becomes a check without
+  a picture, and the code of Earshot opens on the other side, on a light card with the logo in the middle of the code. That
+  code is made with the highest error correction, so it is read with the logo over it (checked with a reader: small, blurred
+  and tilted). A page in between that says "now scan another one" was rejected: it is one more press with the phone in hand.
 - **A landing page** (`site/`): what Earshot does in three lines, two real pictures (the phone and the panel, taken from the
   tests with made-up data; the phone plays *Für Elise*, so the song is known at a glance, with the portrait of Beethoven by
   Joseph Karl Stieler as its cover: both are in the public domain, and only the title and the painting show, no recording) and one button that downloads the latest `Earshot.exe`; the program installs the rest. It opens

@@ -167,9 +167,16 @@ test.describe('the panel guides to connect a phone', () => {
     await expect(page.getByTestId('tailscale-qr')).toContainText('sign in with someone@example.com');
     await expect(page.getByTestId('tailscale-qr').getByAltText('QR')).toBeVisible();
     await expect(page.getByTestId('qr')).toHaveCount(0);
+    // The second code is announced from the start, and closed.
+    await expect(page.getByTestId('earshot-qr')).toHaveAttribute('data-state', 'locked');
+    await expect(page.getByTestId('earshot-qr')).toContainText('Code 2 of 2');
 
     situation.phones = [{ name: 'pixel', online: true }];
     await expect(step).toHaveAttribute('data-step', 'pair');
+    // The first one is done and its picture is gone, so only one code can be scanned at a time.
+    await expect(page.getByTestId('tailscale-qr')).toHaveAttribute('data-state', 'done');
+    await expect(page.getByAltText('QR')).toHaveCount(1);
+    await expect(page.getByTestId('earshot-qr')).toContainText('This is a new code');
     const code = await page.getByTestId('qr').getAttribute('data-url');
 
     // If the phone goes away for a moment, the code it is about to scan stays.

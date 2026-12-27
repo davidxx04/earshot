@@ -226,13 +226,14 @@ public sealed class AdminServer : IAsyncDisposable
         var (token, expires) = _host.Pairing.CreateLink();
         // Without a route, the link only works on this PC, which is still useful to try the app.
         var url = $"{baseUrl ?? $"http://localhost:{_host.PublicPort}"}/pair#{token}";
-        return Results.Json(new { url, svg = Qr(url), expires, remote = baseUrl is not null });
+        return Results.Json(new { url, svg = Qr(url, QRCodeGenerator.ECCLevel.H), expires, remote = baseUrl is not null });
     }
 
-    private static string Qr(string text)
+    /// <param name="level">How much of the picture can be missing. The panel draws the logo over the code of Earshot, so that one needs the most.</param>
+    private static string Qr(string text, QRCodeGenerator.ECCLevel level = QRCodeGenerator.ECCLevel.M)
     {
         using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        using var data = generator.CreateQrCode(text, level);
         return new SvgQRCode(data).GetGraphic(8, "#0b0d0f", "#ffffff", true, SvgQRCode.SizingMode.ViewBoxAttribute);
     }
 

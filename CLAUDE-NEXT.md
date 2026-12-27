@@ -1,9 +1,9 @@
 # Next steps
 
-State on 2026-12-27: `main` = `dev`, every test passed, the repo is public, the landing page is live and v0.3.2 is out. Read
+State on 2026-12-28: `main` = `dev`, the repo is public, the landing page is live and v0.3.3 is out. Read
 [CLAUDE-CONTEXT.md](CLAUDE-CONTEXT.md) first. Do these in order; ask the owner before any step that publishes or changes the owner's PC.
 
-## 1. Check v0.3.2 on the phone
+## 1. Check the remote view on the phone
 
 v0.3.2 (published 2026-12-27) fixes the remote view: a maximized window that draws one pixel past its frame (the owner's
 player) never showed a picture, and a still window whose first frame was skipped stayed black. Installed copies update to it
@@ -40,6 +40,12 @@ there, then the desktop player, so the window opening on the PC shows. When it c
 3. Add the segments after the window picker in `build.py` (caption 5, "Remote view"), blur private titles, rebuild with
    `python montaje/build.py` (FFmpeg from `EARSHOT_FFMPEG`, Earshot's own copy or PATH), check frames from the result.
 4. If the captions change, edit `layout.json` and run `node art.mjs "<layout.json contents>"` with `EARSHOT_REPO` set to the clone.
+
+### Then, on the landing page
+
+The owner wants the final video on the landing page too, for example right below the main card (asked on 2026-12-27). Before
+adding it, settle with the owner the logos and the music: the rule above keeps the owner's apps out of the site, so it needs
+a cut without them (blurred or recorded with a neutral player) and music that can be published, or the owner's OK to change the rule.
 
 ## 3. LinkedIn post
 

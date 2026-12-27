@@ -508,6 +508,12 @@ version of the release inside. Details in `SECURITY.md`.
   the PC. In its own window, a light page around a dark window looked like a window inside a window, so the panel now fills
   the window: one bar on top with the name, the three steps and the PC, the page, and the bar with *Next* below. The tray opens it with `--app` (no tabs, no address bar), which browsers built on Chromium understand: the default
   browser if it is one of them, otherwise another one of the PC, otherwise a tab as before. The menu item is *Open Earshot*.
+- **The window of the panel is Earshot in the taskbar.** Its icon looked blurred there: browsers give a window of `--app` the
+  16 pixel icon of the page and Windows stretches it, and a page that offers bigger icons changes nothing (tried with an SVG
+  and with a PNG of 192). So after opening it, the host writes on that window the taskbar properties that Windows has for
+  this (`System.AppUserModel`: id, name, icon and command, those of `Earshot.exe`). The taskbar then draws the icon of the
+  exe, and pinning the button opens Earshot, not the browser. Setting only the icon of the window (`WM_SETICON`) did not
+  change the taskbar. Only a window that was not there before is marked, so another panel or page stays as it was.
 - **A landing page** (`site/`): what Earshot does in three lines, two real pictures (the phone and the panel, taken from the
   tests with made-up data; the phone plays *Für Elise*, so the song is known at a glance, with the portrait of Beethoven by
   Joseph Karl Stieler as its cover: both are in the public domain, and only the title and the painting show, no recording) and one button that downloads the latest `Earshot.exe`; the program installs the rest. It opens

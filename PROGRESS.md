@@ -293,6 +293,8 @@ installers). Details in DECISIONS.md and SECURITY.md.
 - v0.3.1 (2026-12-17): queueing songs quickly shows a message for each one.
 - v0.3.2 (2026-12-27): the remote view shows maximized windows that draw past their frame, and still
   windows whose first frame was skipped (new tests: `WindowAreaTests`).
+- On `main`, not published yet: the window of the panel has the sharp icon of Earshot in the taskbar (new tests:
+  `PanelTaskbarTests`).
 
 ## Next
 

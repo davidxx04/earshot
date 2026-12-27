@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using Earshot.Core.Setup;
+using Earshot.Host.Remote;
 
 namespace Earshot.Host.Infrastructure;
 
@@ -111,7 +112,10 @@ public sealed class CommandRunner : ICommandRunner
         }
     }
 
-    /// <summary>Opens a page of Earshot in a window of its own, or in a tab when no browser of the PC can do that.</summary>
+    /// <summary>
+    /// Opens a page of Earshot in a window of its own, or in a tab when no browser of the PC can do that. Waits until the window
+    /// is there to give it the icon of Earshot, so it does not go on the thread of the tray.
+    /// </summary>
     public void OpenWindow(string url)
     {
         if (PanelWindow.Pick(Browsers.Default(), Browsers.Installed()) is not { } browser)
@@ -119,6 +123,7 @@ public sealed class CommandRunner : ICommandRunner
             Open(url);
             return;
         }
+        var before = WindowCatalog.TopLevelWindows();
         try
         {
             Process.Start(new ProcessStartInfo(browser, PanelWindow.Arguments(url)) { UseShellExecute = false })?.Dispose();
@@ -126,7 +131,9 @@ public sealed class CommandRunner : ICommandRunner
         catch (Win32Exception)
         {
             Open(url);
+            return;
         }
+        PanelTaskbar.MarkNewWindow(before);
     }
 
     public void Open(string target)

@@ -33,4 +33,16 @@ public class PanelWindowTests
     {
         Assert.Equal(["--app=http://127.0.0.1:47822/#token&phone", "--window-size=1200,860"], PanelWindow.Arguments("http://127.0.0.1:47822/#token&phone"));
     }
+
+    [Theory]
+    [InlineData("Earshot", "Chrome.127.0.0.1_/", true)]
+    [InlineData("Earshot", "MSEdge.127.0.0.1_/.UserData.Profile1", true)]
+    [InlineData("127.0.0.1_/", "Chrome.127.0.0.1_/", false)] // still loading
+    [InlineData("Earshot", PanelWindow.AppId, false)] // already marked
+    [InlineData("Earshot", "Chrome", false)]
+    [InlineData("Earshot", null, false)]
+    public void Only_a_panel_not_marked_yet_gets_the_icon(string title, string? appId, bool expected)
+    {
+        Assert.Equal(expected, PanelWindow.IsUnmarked(title, appId));
+    }
 }

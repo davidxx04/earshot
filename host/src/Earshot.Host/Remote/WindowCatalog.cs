@@ -67,7 +67,7 @@ public sealed unsafe class WindowCatalog(string? onlyProcess)
         return process?.MainModule?.FileName is { } file ? Icon.ExtractAssociatedIcon(file) : null;
     }
 
-    private static List<nint> TopLevelWindows()
+    internal static List<nint> TopLevelWindows()
     {
         var windows = new List<nint>();
         var handle = GCHandle.Alloc(windows);
@@ -158,7 +158,7 @@ public sealed unsafe class WindowCatalog(string? onlyProcess)
         return (long)(rect.Right - rect.Left) * (rect.Bottom - rect.Top);
     }
 
-    private static string Title(nint window)
+    internal static string Title(nint window)
     {
         var buffer = stackalloc char[300];
         return new string(buffer, 0, Native.GetWindowText(window, buffer, 300));

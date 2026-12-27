@@ -1,18 +1,16 @@
 # Next steps
 
-State on 2026-12-26: `main` = `dev`, every test passed, the repo is public and the landing page is live. Read
+State on 2026-12-27: `main` = `dev`, every test passed, the repo is public, the landing page is live and v0.3.2 is out. Read
 [CLAUDE-CONTEXT.md](CLAUDE-CONTEXT.md) first. Do these in order; ask the owner before any step that publishes or changes the owner's PC.
 
-## 1. Publish v0.3.2 and install it
+## 1. Check v0.3.2 on the phone
 
-v0.3.2 fixes the remote view: a maximized window that draws one pixel past its frame (the owner's player) never showed a
-picture, and a still window whose first frame was skipped stayed black. Code, tests and DECISIONS.md are done (commit
-`d70d10a`); the release was not made because it needs the owner's OK.
+v0.3.2 (published 2026-12-27) fixes the remote view: a maximized window that draws one pixel past its frame (the owner's
+player) never showed a picture, and a still window whose first frame was skipped stayed black. Installed copies update to it
+by themselves within a few hours, when nobody is listening; on a new PC the one-line installer gets it.
 
-1. Check that `local/release-key.pem` is there and `gh auth status` works.
-2. `git checkout main`, `git pull`, `scripts/release.ps1`, then `git checkout dev`.
-3. Install it on the PC that runs Earshot (status check first, see CLAUDE-CONTEXT.md), or let the auto-update do it.
-4. **[TÚ]** On the phone, open the remote view of the maximized player: the picture must show. If it does not, read the log in
+1. Check the installed version in the PC panel (or the `version` of `/api/status`).
+2. **[TÚ]** On the phone, open the remote view of the maximized player: the picture must show. If it does not, read the log in
    `%LOCALAPPDATA%\Earshot\logs` ("No picture from the window yet" means the capture still waits for a frame).
 
 ## 2. Finish the LinkedIn video

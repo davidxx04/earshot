@@ -93,7 +93,7 @@ On a new PC the owner copies these into the root of the clone. Check with
 - `dev` = work in progress; `main` = finished work and releases. Work on `dev`, run the tests, merge into `main`, push both.
 - The version is `<Version>` in `host/Directory.Build.props`. `scripts/release.ps1` (on a pushed `main`, needs `gh` signed
   in and the private key) builds, signs and publishes `vX.Y.Z`; `-DryRun` builds and checks without publishing.
-- Published: v0.3.0 (2026-12-16, the repo went public), v0.3.1 (2026-12-17). v0.3.2 is on `main` but not published.
+- Published: v0.3.0 (2026-12-16, the repo went public), v0.3.1 (2026-12-17), v0.3.2 (2026-12-27).
 
 ## Gotchas
 

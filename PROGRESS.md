@@ -291,7 +291,7 @@ installers). Details in DECISIONS.md and SECURITY.md.
 
 - v0.3.0 (2026-12-16): the repository went public, with the landing page on GitHub Pages.
 - v0.3.1 (2026-12-17): queueing songs quickly shows a message for each one.
-- v0.3.2 (on `main`, not published yet): the remote view shows maximized windows that draw past their frame, and still
+- v0.3.2 (2026-12-27): the remote view shows maximized windows that draw past their frame, and still
   windows whose first frame was skipped (new tests: `WindowAreaTests`).
 
 ## Next

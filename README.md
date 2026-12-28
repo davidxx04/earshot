@@ -8,6 +8,10 @@ lets you control the player (play, skip, like, queue...), and opens a remote vie
 It works with any app, because it captures the audio of the PC. No accounts, no servers of ours, no ads: your phone talks
 directly to your PC through your own [Tailscale](https://tailscale.com) network.
 
+Tailscale is there because Earshot is still young: it gives a private, encrypted connection without running any server. If
+enough people use Earshot and ask for it, it can be replaced with a connection of its own that needs no extra app (that needs a
+relay server, which only pays off with enough users).
+
 **[Website](https://davidxx04.github.io/earshot/) · [Download for Windows](https://github.com/davidxx04/earshot/releases/latest/download/Earshot.exe)**
 
 | The app on the phone | The panel on the PC |

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { EXTENSION_PAGE } from '../../lib/extension';
   import { call, type Status } from '../api';
   import { t } from '../texts';
   import Phones from './Phones.svelte';
@@ -13,6 +14,27 @@
   const todo = $derived(status.tailscale.route === null ? 'setup' : status.devices === 0 ? 'phone' : null);
 
   type Tone = 'good' | 'warn' | 'bad' | 'none';
+
+  /** Only where Spicetify is installed, or where its extension already talks to Earshot. */
+  const extension = $derived.by((): { value: string; tone: Tone } | null => {
+    const { available, installed, connected, state, error } = status.extension;
+    if (connected) return { value: t('extensionConnected'), tone: 'good' };
+    if (!available) return null;
+    if (state === 'installing') return { value: t('extensionInstalling'), tone: 'none' };
+    if (installed) return { value: t('extensionInstalled'), tone: 'good' };
+    if (state === 'failed') return { value: t('extensionFailed', error ?? ''), tone: 'bad' };
+    return { value: t('extensionMissing'), tone: 'warn' };
+  });
+
+  /** The offer to install it: Spicetify is there, the extension is not, and nothing is being installed. */
+  const offer = $derived(
+    status.extension.available && !status.extension.installed && !status.extension.connected && status.extension.state !== 'installing',
+  );
+
+  async function installExtension() {
+    await call('POST', '/extension/install');
+    await refresh();
+  }
 
   const rows = $derived.by((): { name: string; value: string; tone: Tone }[] => {
     const { audio, bridge, tailscale, ports } = status;
@@ -40,6 +62,7 @@
                 : `${t('tsReady')}: ${tailscale.dnsName}`,
         tone: tailscale.funnel ? 'bad' : tailscale.route === null ? 'warn' : 'good',
       },
+      ...(extension ? [{ name: t('extension'), ...extension }] : []),
     ];
   });
 
@@ -66,6 +89,18 @@
     </section>
   {/if}
 
+  {#if offer && !todo}
+    <section class="todo" data-testid="extension-offer">
+      <p>
+        {t('extensionOffer')}
+        <a href={EXTENSION_PAGE} target="_blank" rel="noreferrer">{t('extensionHow')}</a>
+      </p>
+      <button class="primary" data-testid="extension-install" onclick={installExtension}>
+        {status.extension.state === 'failed' ? t('extensionRetry') : t('extensionInstall')}
+      </button>
+    </section>
+  {/if}
+
   <dl>
     {#each rows as row (row.name)}
       <div>
@@ -84,6 +119,11 @@
 </div>
 
 <style>
+  .todo a {
+    color: inherit;
+    text-underline-offset: 0.15em;
+  }
+
   .todo {
     display: flex;
     flex-wrap: wrap;

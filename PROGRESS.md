@@ -295,6 +295,23 @@ installers). Details in DECISIONS.md and SECURITY.md.
   windows whose first frame was skipped (new tests: `WindowAreaTests`).
 - v0.3.3 (2026-12-28): the window of the panel has the sharp icon of Earshot in the taskbar (new tests:
   `PanelTaskbarTests`), and the two codes to connect a phone look different and are both in view.
+- v0.4.0 (2026-12-29): the Spicetify extension (M20).
+
+## M20. The Spicetify extension, installed from the panel: DONE
+
+The extension that gives the phone likes, playlists and search is public in its own repository,
+[davidxx04/earshot-spicetify](https://github.com/davidxx04/earshot-spicetify) (release 1.0.0, signed with Earshot's key, with
+the topic of the Spicetify Marketplace). When Spicetify is on the PC, the overview of the panel installs it with one button.
+The phone suggests it, with a link, until it is installed. Spicetify may now be named. Details in DECISIONS.md.
+
+| Command | Result |
+|---|---|
+| `dotnet test host/Earshot.sln` | 582 passed, 0 failed |
+| The installer against the real release 1.0.0 (a temporary test, with fake commands and a temporary folder) | downloaded, signature accepted, written; then `config` and `apply` asked for |
+| `npm run build --prefix web` | 455 files checked, 0 errors, 0 warnings |
+| `npm test --prefix web` | 81 passed |
+| e2e one suite at a time | admin 14, library 12, onboarding 13, audio 9: all passed. media 14 passed twice; in a third run one test failed and passed again on its own run. Remote not run (it moves the mouse) |
+| `scripts/check-forbidden-words.ps1` | passed (6 words) |
 
 ## Next
 

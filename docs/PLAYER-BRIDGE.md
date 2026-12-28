@@ -4,6 +4,8 @@ Earshot runs a small WebSocket server that speaks the classic **WebNowPlaying** 
 player that already has a WebNowPlaying integration can connect to it, and Earshot then gets things the Windows media
 controls do not offer: likes, volume, and the position of the track.
 
+The [Earshot extension for Spicetify](https://github.com/davidxx04/earshot-spicetify) speaks all of it, the library included.
+
 This document describes the exact strings used. It was written from the source of a real integration. Where that
 integration behaves in an unexpected way, the note says what Earshot does about it.
 

@@ -29,6 +29,9 @@ public sealed record PhoneState(
 
     /// <summary>Media apps that have played on the PC, which the phone offers to open when none is open.</summary>
     public IReadOnlyList<PlayerAppInfo> Players { get; init; } = [];
+
+    /// <summary>The Earshot extension for Spicetify is installed or connected, so the phone stops suggesting it.</summary>
+    public bool PlayerExtension { get; init; }
 }
 
 /// <param name="Loopback">There is no virtual cable, so the speakers of the PC sound too.</param>
@@ -88,6 +91,8 @@ public sealed class StateHub : IDisposable
 
     public Func<IReadOnlyList<PlayerAppInfo>> Players { get; set; } = () => [];
 
+    public Func<bool> HasPlayerExtension { get; set; } = () => false;
+
     public bool HasClients => !_clients.IsEmpty;
 
     public PhoneState Current => new(
@@ -104,6 +109,7 @@ public sealed class StateHub : IDisposable
         // Only needed when nothing is open.
         Players = _media.IsAvailable ? [] : Players(),
         Version = typeof(StateHub).Assembly.GetName().Version?.ToString(3) ?? "",
+        PlayerExtension = HasPlayerExtension(),
     };
 
     /// <summary>Sends the new state soon.</summary>

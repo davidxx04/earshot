@@ -50,12 +50,24 @@ public sealed class AdminTests : IAsyncLifetime
     [InlineData("POST", "/api/streaming/pause")]
     [InlineData("POST", "/api/media/next")]
     [InlineData("POST", "/api/launch/new")]
+    [InlineData("POST", "/api/extension/install")]
     public async Task Without_the_token_there_is_no_entry(string method, string path)
     {
         using var stranger = new HttpClient { BaseAddress = new Uri(_host.AdminUrl) };
         Assert.Equal(HttpStatusCode.Unauthorized, (await PublicPortTests.SendAsync(stranger, method, path)).StatusCode);
         stranger.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "nope");
         Assert.Equal(HttpStatusCode.Unauthorized, (await PublicPortTests.SendAsync(stranger, method, path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Without_spicetify_the_extension_is_not_offered_and_never_installed()
+    {
+        var status = await (await _admin.GetAsync("/api/status")).Content.ReadFromJsonAsync<JsonElement>();
+        var extension = status.GetProperty("extension");
+        Assert.False(extension.GetProperty("available").GetBoolean());
+        Assert.False(extension.GetProperty("installed").GetBoolean());
+        Assert.Equal("idle", extension.GetProperty("state").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await _admin.PostAsync("/api/extension/install", null)).StatusCode);
     }
 
     [Fact]

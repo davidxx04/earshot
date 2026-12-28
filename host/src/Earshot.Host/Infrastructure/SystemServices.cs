@@ -30,6 +30,12 @@ public sealed class SystemServices
     /// <summary>Finds tailscale.exe. Null means "look in the usual places".</summary>
     public Func<string?>? FindTailscale { get; init; }
 
+    /// <summary>Finds spicetify.exe, which installs the player extension. Only the real set looks for it.</summary>
+    public Func<string?> FindSpicetify { get; init; } = () => null;
+
+    /// <summary>The config and extensions folder of Spicetify. Null: never looked at.</summary>
+    public string? SpicetifyData { get; init; }
+
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
     public static SystemServices Create(HostOptions options, ILoggerFactory loggers)
@@ -52,6 +58,8 @@ public sealed class SystemServices
             Program = program,
             IsSessionLocked = WindowsSession.IsLocked,
             IsRestartPending = WindowsSession.IsRestartPending,
+            FindSpicetify = ExtensionSetup.FindInUsualPlaces,
+            SpicetifyData = ExtensionSetup.DefaultDataFolder,
         };
     }
 

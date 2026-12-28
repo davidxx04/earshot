@@ -92,6 +92,13 @@ public sealed class HostApp : IAsyncDisposable
         RemoteView.ActiveChanged += State.Notify;
 
         Tailscale = new Tailscale(System.Commands, Config, Loggers.CreateLogger<Tailscale>(), System.FindTailscale);
+        Extension = new PlayerExtensionInstaller(
+            new ExtensionSetup(System.FindSpicetify, System.SpicetifyData, UpdaterSetup.GitHubApi, Earshot.Core.Update.ReleaseKeys.Trusted,
+                () => _bridge?.HasLibrary ?? false),
+            System.Commands,
+            Loggers.CreateLogger<PlayerExtensionInstaller>());
+        Extension.Changed += State.Notify;
+        State.HasPlayerExtension = () => Extension.IsInstalledOrConnected;
         Setup = new SetupRunner(SetupSteps.Create(new SetupContext(Config, Paths, Ffmpeg, Tailscale, Output, System, () => PublicPort, options.Safe)));
         _public = new PublicServer(this, options.PublicPort ?? ports.Public);
         _admin = new AdminServer(this, options.AdminPort ?? ports.Admin);
@@ -138,6 +145,7 @@ public sealed class HostApp : IAsyncDisposable
     public Tailscale Tailscale { get; }
     public ConnectionWatch Connections { get; } = new();
     public SetupRunner Setup { get; }
+    public PlayerExtensionInstaller Extension { get; }
     public Updater Updates { get; }
 
     public int PublicPort => _public.Port;
@@ -180,6 +188,7 @@ public sealed class HostApp : IAsyncDisposable
         // Every piece is closed even if another one fails: the PC must never be left on the silent cable.
         await CloseAsync(_refresh.DisposeAsync);
         await CloseAsync(Updates.DisposeAsync);
+        await CloseAsync(Extension.Dispose);
         await CloseAsync(RemoteView.Dispose);
         await CloseAsync(_public.DisposeAsync);
         await CloseAsync(_admin.DisposeAsync);

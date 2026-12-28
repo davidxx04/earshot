@@ -188,3 +188,44 @@ test('a copy that is not the installed one says it does not update itself', asyn
   await expect(page.getByTestId('update-status')).toHaveText(/^Version \d+\.\d+\.\d+\. This copy does not update itself/);
   await expect(page.getByTestId('check-updates')).toBeHidden();
 });
+
+test('where Spicetify is installed, the panel offers the extension and installs it with one button', async ({ page, host }) => {
+  // Safe mode never looks for Spicetify, so the panel is told it is there.
+  let installs = 0;
+  let state = 'idle';
+  await page.route('**/api/status', async (route) => {
+    const status = (await (await route.fetch()).json()) as object;
+    await route.fulfill({ json: { ...status, extension: { available: true, installed: false, connected: false, state, error: null } } });
+  });
+  await page.route('**/api/extension/install', async (route) => {
+    installs++;
+    state = 'installing';
+    await route.fulfill({ status: 202 });
+  });
+  await openPanel(page, host);
+  await expect(page.getByText('Spicetify extension')).toBeVisible();
+  await expect(page.getByTestId('extension-offer')).toBeHidden(); // the setup of this PC comes first
+
+  await page.route('**/api/status', async (route) => {
+    const status = (await (await route.fetch()).json()) as { tailscale: object };
+    await route.fulfill({
+      json: {
+        ...status,
+        tailscale: { ...status.tailscale, signedIn: true, route: 443 },
+        devices: 1,
+        extension: { available: true, installed: false, connected: false, state, error: null },
+      },
+    });
+  });
+  await openPanel(page, host);
+  await page.getByTestId('extension-install').click();
+  expect(installs).toBe(1);
+  await expect(page.getByText('Installing. The player restarts…')).toBeVisible();
+  await expect(page.getByTestId('extension-offer')).toBeHidden();
+});
+
+test('without Spicetify the panel says nothing about the extension', async ({ page, host }) => {
+  await openPanel(page, host);
+  await expect(page.getByRole('heading', { name: 'Night Train Home' })).toBeVisible();
+  await expect(page.getByText('Spicetify extension')).toHaveCount(0);
+});

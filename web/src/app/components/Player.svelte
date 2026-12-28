@@ -1,6 +1,7 @@
 <script lang="ts">
   import { openPlayer } from '../../lib/api';
   import { credits as join } from '../../lib/credits';
+  import { EXTENSION_PAGE } from '../../lib/extension';
   import Icon from '../../lib/Icon.svelte';
   import Logo from '../../lib/Logo.svelte';
   import { t } from '../../lib/i18n';
@@ -194,8 +195,11 @@
       </button>
     </div>
 
-    {#if media && !can?.like}
-      <p class="hint" data-testid="like-hint">{t('likeHint')}</p>
+    {#if media && !can?.library && !app.state?.playerExtension}
+      <p class="hint" data-testid="extension-hint">
+        {t('extensionHint')}
+        <a href={EXTENSION_PAGE} target="_blank" rel="noreferrer">{t('extensionHow')}</a>
+      </p>
     {/if}
   </section>
 </div>
@@ -488,6 +492,13 @@
   .hint {
     color: var(--muted);
     font-size: 0.82rem;
+  }
+
+  .hint a {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    white-space: nowrap;
   }
 
   /* On its side, the cover goes to the left and the controls to the right. */

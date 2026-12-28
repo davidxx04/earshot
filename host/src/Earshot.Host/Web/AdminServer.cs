@@ -4,6 +4,7 @@ using Earshot.Core.Config;
 using Earshot.Core.Media;
 using Earshot.Core.Setup;
 using Earshot.Host.Infrastructure;
+using Earshot.Host.Setup;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -126,6 +127,7 @@ public sealed class AdminServer : IAsyncDisposable
         _app.MapPost("/api/streaming/{state}", SetStreaming);
         _app.MapGet("/api/updates", () => Results.Json(_host.Updates.Status, WebServer.Json));
         _app.MapPost("/api/updates/check", async () => Results.Json(await _host.Updates.CheckNowAsync(), WebServer.Json));
+        _app.MapPost("/api/extension/install", InstallExtension);
         _app.MapGet("/api/media/sessions", () => Results.Json(_host.MediaSessions?.Sessions ?? [], WebServer.Json));
         _app.MapPost("/api/media/select", (SelectRequest request) =>
         {
@@ -162,6 +164,7 @@ public sealed class AdminServer : IAsyncDisposable
             ffmpeg = _host.Ffmpeg.Find(),
             encoder = _host.RemoteView.EncoderName,
             bridge = new { error = _host.BridgeError, connected = _host.BridgeHasPlayer },
+            extension = _host.Extension.Status,
             tailscale = new
             {
                 tailscale.Installed,
@@ -279,6 +282,31 @@ public sealed class AdminServer : IAsyncDisposable
         // By its full path, as every program Earshot starts: see SetupSteps.WingetInstallAsync.
         var result = await _host.System.Commands.RunAsync(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), ["/r", "/t", "0"], TimeSpan.FromSeconds(10));
         return result.Ok ? Results.NoContent() : Results.Problem(result.Output);
+    }
+
+    /// <summary>Only from the button of the panel: it changes another program and restarts it. Never in safe mode.</summary>
+    private IResult InstallExtension()
+    {
+        if (_host.Options.Safe || !_host.Extension.Status.Available)
+        {
+            return Results.Conflict();
+        }
+        if (_host.Extension.Status.State == ExtensionState.Installing)
+        {
+            return Results.Accepted();
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _host.Extension.InstallAsync();
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Installing the player extension failed");
+            }
+        });
+        return Results.Accepted();
     }
 
     private async Task<IResult> UndoAsync()

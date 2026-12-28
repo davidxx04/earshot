@@ -58,6 +58,8 @@ export interface PhoneState {
   version: string;
   /** Media apps that have played on the PC, most recent first. Only sent while none is open. */
   players?: PlayerApp[];
+  /** The Earshot extension for Spicetify is installed or connected, so the phone stops suggesting it. */
+  playerExtension?: boolean;
 }
 
 export interface PlayerApp {

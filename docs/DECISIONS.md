@@ -559,3 +559,30 @@ version of the release inside. Details in `SECURITY.md`.
   player bridge (the protocol has no keys, and the origin of the real players varies); `bridge.allowedOrigins` closes it for
   those who want. Another Windows account on the same PC can take the ports while Earshot is not running; that is written
   down as a limit, not solved.
+
+## M20. The Spicetify extension, installed from the panel
+
+- **Spicetify is named; the music services are still not.** Playlists and search need the Earshot extension, and a user
+  cannot find it if nothing says where it plugs in. Spicetify is an open source tool, so naming it says what the extension
+  is for without naming a service. The panel and the phone only name it as text, with no logo; the README says Earshot is not
+  affiliated. `.forbidden-words` no longer lists it.
+- **One extension, not two.** The extension speaks everything the stock WebNowPlaying extension does (state, controls, like)
+  plus the library, and fixes what that one does wrong (a like state that is only refreshed on a track change, an empty
+  title after starting, reconnecting without a pause). Both at once would fight for the port of the bridge, so installing ours
+  turns the stock one off.
+- **Its own repository**, `davidxx04/earshot-spicetify`, MIT. It names the tool it is for and calls the internal APIs of the
+  player, which change with its versions; Earshot stays generic and is not broken by them. The Spicetify Marketplace lists it
+  because the repository is public, has the topic `spicetify-extensions` and a `manifest.json`.
+- **One button in the panel.** When Spicetify is on the PC (`spicetify.exe` on the PATH or in its own folder) and the
+  extension is not on, the overview offers it, after the setup of the PC and the first phone. The button downloads the
+  latest release of the extension, checks that it is signed with the same key as Earshot (a script that runs inside the
+  player must not come from whoever got into the account), writes it to the extensions folder of Spicetify, runs
+  `spicetify config extensions` to turn the stock one off and this one on, and `spicetify apply`, which restarts the player.
+  If Spicetify fails, the panel shows its last line. Never in safe mode, and the tests use a fake GitHub and fake commands.
+- **The phone suggests it until it is there.** The old line ("Connect your player via WebNowPlaying to enable likes") is
+  gone. Now the phone says "Using Spicetify? Add the Earshot extension…" with a link to how to install it, whenever no player
+  with the library is connected and the config of Spicetify does not turn the extension on. A player with only the stock
+  extension still gets the line: it has likes but no playlists or search. The link goes to the README of the extension and not
+  to the panel, because the phone may be far from the PC.
+- **Installed twice** (from the Marketplace and from the panel), only the first copy connects: the second one sees the
+  first and stops.

@@ -349,7 +349,7 @@ public sealed class Updater : IAsyncDisposable
         }
     }
 
-    private static Uri Asset(JsonElement release, string name)
+    internal static Uri Asset(JsonElement release, string name)
     {
         if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {

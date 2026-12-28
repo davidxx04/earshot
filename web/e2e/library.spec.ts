@@ -16,6 +16,8 @@ test.afterEach(() => player.close());
 const lastAsk = () => player.asks.at(-1)!;
 
 test('a list shows its songs and plays all of them', async ({ page }) => {
+  // The extension is there, so the phone does not suggest it.
+  await expect(page.getByTestId('extension-hint')).toBeHidden();
   await page.getByTestId('open-lists').click();
   await expect(page.getByTestId('list')).toHaveText([/Liked songs/, /Road Trip\s*3 songs/, /Long one/]);
 
@@ -124,6 +126,7 @@ test('without the extension there are no buttons', async ({ page, host }) => {
     await expect(page.getByTestId('title')).toHaveText('Paper Lanterns');
     await expect(page.getByTestId('open-lists')).toBeHidden();
     await expect(page.getByTestId('open-search')).toBeHidden();
+    await expect(page.getByTestId('extension-hint')).toBeVisible();
   } finally {
     plain.close();
   }

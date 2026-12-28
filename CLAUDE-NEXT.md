@@ -1,17 +1,22 @@
 # Next steps
 
-State on 2026-12-28: `main` = `dev`, the repo is public, the landing page is live and v0.3.3 is out. Read
-[CLAUDE-CONTEXT.md](CLAUDE-CONTEXT.md) first. Do these in order; ask the owner before any step that publishes or changes the owner's PC.
+State on 2026-12-29: `main` = `dev`, every test passed, the repo is public, the landing page is live, v0.4.0 is out and the
+Spicetify extension is public. Read [CLAUDE-CONTEXT.md](CLAUDE-CONTEXT.md) first. Do these in order; ask the owner before any step that publishes or changes the owner's PC.
 
-## 1. Check the remote view on the phone
+## 1. Check v0.4.0 on the PC and the phone
 
-v0.3.2 (published 2026-12-27) fixes the remote view: a maximized window that draws one pixel past its frame (the owner's
-player) never showed a picture, and a still window whose first frame was skipped stayed black. Installed copies update to it
-by themselves within a few hours, when nobody is listening; on a new PC the one-line installer gets it.
+v0.4.0 (published 2026-12-29) adds the Spicetify extension: its own repository, the **Install** button in the overview of the
+panel, and the line on the phone that suggests it. It also carries the remote view fix of v0.3.2 (a maximized window that draws
+one pixel past its frame, the owner's player, never showed a picture). Installed copies update by themselves within a few hours
+when nobody is listening; on a new PC the one-line installer gets it.
 
 1. Check the installed version in the PC panel (or the `version` of `/api/status`).
-2. **[TÚ]** On the phone, open the remote view of the maximized player: the picture must show. If it does not, read the log in
+2. **[TÚ]** In the panel, *Spicetify extension* must say *Installed* or *Connected* (the owner already had an older copy on);
+   pressing **Install** anyway replaces it with release 1.0.0 and restarts the player.
+3. **[TÚ]** On the phone: Playlists and Search are there, and the line "Using Spicetify?…" is not.
+4. **[TÚ]** Open the remote view of the maximized player: the picture must show. If it does not, read the log in
    `%LOCALAPPDATA%\Earshot\logs` ("No picture from the window yet" means the capture still waits for a frame).
+5. Check that the Spicetify Marketplace lists **Earshot** (it finds public repositories by their topic; it may take a while).
 
 ## 2. Finish the LinkedIn video
 
@@ -50,7 +55,7 @@ a cut without them (blurred or recorded with a neutral player) and music that ca
 ## 3. LinkedIn post
 
 Write it with the owner once the video is final: what Earshot does, why the owner built it, the stack (.NET 10, Svelte 5, Tailscale,
-WebCodecs, H.264, WebNowPlaying), the website and the repository link. Ask the owner the language and the tone.
+WebCodecs, H.264, WebNowPlaying, the Spicetify extension), the website and the repository link. Ask the owner the language and the tone.
 
 ## 4. Open decisions (ask the owner)
 

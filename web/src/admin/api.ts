@@ -13,6 +13,14 @@ export interface Status {
   ffmpeg: string | null;
   encoder: string | null;
   bridge: { error: string | null; connected: boolean };
+  /** The Earshot extension for Spicetify. `available`: Spicetify is on this PC, so the panel can install it. */
+  extension: {
+    available: boolean;
+    installed: boolean;
+    connected: boolean;
+    state: 'idle' | 'installing' | 'installed' | 'failed';
+    error: string | null;
+  };
   tailscale: {
     installed: boolean;
     signedIn: boolean;

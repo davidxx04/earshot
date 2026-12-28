@@ -99,6 +99,14 @@ so that is not enough:
 - Losing the private key means that installed copies stop updating (the new key would need a manual install). Leaking it means
   publishing a version with a new key and asking everybody to install it by hand.
 
+## The Spicetify extension
+
+The panel can install the Earshot extension in Spicetify, which then runs inside the player with its access to the account of
+the music service. So the script is held to the same rule as an update: the panel downloads it from the latest release of its
+repository (only https, at most 2 MB) and writes it only if it is signed with the same key as `Earshot.exe`. It happens only when
+the user presses the button, never in safe mode, and the only commands run are `spicetify config extensions …` and
+`spicetify apply`, by the full path of `spicetify.exe`. The extension itself only talks to `ws://127.0.0.1:8974`.
+
 ## Release tooling
 
 - The private key of the releases is in `local/`, which git ignores, as it does every `.pem` and `.pfx`.

@@ -27,7 +27,7 @@ If `dotnet` on PATH has no .NET 10 SDK, the scripts look for it in `%ProgramFile
 
 - **Never mention brands of music services or players** anywhere: code, comments, docs, test data, file names, commit
   messages. Say "media app", "player", "source app". `scripts/check-forbidden-words.ps1` enforces it (install the hooks
-  with `-InstallHooks`).
+  with `-InstallHooks`). Spicetify, the open source tool the Earshot extension plugs into, may be named (since 0.4.0).
 - Everything in English: code, comments, docs and UI texts (`web/src/lib/i18n.ts`, `web/src/admin/texts.ts`).
 - Simple, readable code. Pure logic goes in `Earshot.Core` (no Windows APIs) with tests.
 - Tests never touch the real system: no default audio device changes, no `Run` key, no Tailscale routes, no commands to

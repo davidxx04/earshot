@@ -85,6 +85,10 @@ These need a person, a phone, or changes on the system that the tests never make
 - [ ] Some integrations only refresh the like on a track change: like a track **on the PC** and see when the phone notices.
 - [ ] With another WebNowPlaying program open, the panel says that the port is taken, and the rest works.
 - [ ] Without the integration, the fallback works (no heart).
+- [ ] With Spicetify and without the extension, the phone says "Using Spicetify? Add the Earshot extension…" and its link opens
+      the page of the extension. The overview of the panel offers it: **Install** restarts the player, and *Spicetify extension*
+      turns green with Playlists and Search on the phone.
+- [ ] With the stock WebNowPlaying extension on, **Install** turns it off, and the phone still suggests the extension until then.
 
 ### Remote view
 - [ ] Choose the media app: it comes to the front, sharp with zoom.

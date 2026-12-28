@@ -53,7 +53,8 @@ fills: the player would stop. It was measured; see DECISIONS.md.
 `IMediaController` is the interface of "something that knows what is playing and can control it". There are two real ones:
 
 - **Player bridge** (`PlayerBridge`): a small WebSocket server that speaks WebNowPlaying, a public protocol many players already
-  have an integration for. It is the only one that offers likes.
+  have an integration for. It is the only one that offers likes. The [Earshot extension for Spicetify](https://github.com/davidxx04/earshot-spicetify)
+  also speaks its library part (playlists, search), and `PlayerExtensionInstaller` installs it from the panel.
 - **Windows media controls** (`SystemMediaController`): what any app publishes in Windows. It is the fallback.
 
 **Opening the player.** `SystemMediaController` remembers the last three apps that played (`PlayerApps`, saved in the config), each

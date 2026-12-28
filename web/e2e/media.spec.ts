@@ -28,7 +28,12 @@ test('shows what the player says', async ({ page }) => {
   await expect(page.getByTestId('credits')).toHaveText('Ida Solberg – Small Fires');
   await expect(page.getByTestId('progress')).toContainText('3:20');
   await expect(page.getByTestId('like')).toBeVisible();
-  await expect(page.getByTestId('like-hint')).toBeHidden();
+  // Likes work, but without the Earshot extension there are no playlists or search: the phone suggests it.
+  await expect(page.getByTestId('extension-hint')).toHaveText('Using Spicetify? Add the Earshot extension for likes, playlists and search. How to install');
+  await expect(page.getByTestId('extension-hint').getByRole('link')).toHaveAttribute(
+    'href',
+    'https://github.com/davidxx04/earshot-spicetify#install',
+  );
 
   player.set('TITLE', 'Another title');
   await expect(page.getByTestId('title')).toHaveText('Another title');
@@ -193,7 +198,7 @@ test('without a player on the bridge there is no like', async ({ page }) => {
   player.close();
   await expect(page.getByTestId('title')).toHaveText('Night Train Home');
   await expect(page.getByTestId('like')).toBeHidden();
-  await expect(page.getByTestId('like-hint')).toHaveText('Connect your player via WebNowPlaying to enable likes');
+  await expect(page.getByTestId('extension-hint')).toHaveText('Using Spicetify? Add the Earshot extension for likes, playlists and search. How to install');
 
   // And now there are several sessions to choose from.
   await page.getByTestId('status').click();

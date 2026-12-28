@@ -25,6 +25,8 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 - **Silent speakers**: while you listen, the sound goes to a virtual audio cable. When you stop, your output comes back.
 - **Your playlists and search on the phone**, if your player has an extension that speaks the library part of the bridge: open a
   list, play it all or one song, like or queue any song, and a long press on a song adds it to a playlist.
+- **Works best with [Spicetify](https://spicetify.app)**: the [Earshot extension](https://github.com/davidxx04/earshot-spicetify)
+  gives the phone likes, playlists and search. The panel installs it with one button when it finds Spicetify on the PC.
 - **Updates by themselves**: the installed copy downloads new versions, checks that they are signed by the author and installs
   them when nobody is listening.
 - **Remote view on demand**: see one window of the PC and use it with taps, double taps, long press, scroll, pinch zoom and the
@@ -39,11 +41,13 @@ directly to your PC through your own [Tailscale](https://tailscale.com) network.
 3. Restart if the audio driver asks for it (Earshot continues where it was).
 4. Scan the first code with the phone: it installs Tailscale. Sign in with the **same account**, and the second code appears.
 5. Scan the second code: the phone is connected. Press **Install**.
-6. For likes: enable the WebNowPlaying integration of your player.
+6. Using Spicetify? The panel offers the Earshot extension: press **Install** for likes, playlists and search.
 
 The program is not signed yet, so Windows may say that it does not know it: **More info → Run anyway**. From PowerShell, with the SHA-256
 checked for you: `irm https://raw.githubusercontent.com/davidxx04/earshot/main/install.ps1 | iex`. After that it updates by itself (it can be turned
 off in *Settings*).
+
+Earshot is not affiliated with Spicetify or with any music service.
 
 ## If the phone cannot find your PC
 

@@ -395,13 +395,132 @@ h1 {
   overflow: hidden;
 }
 
+/* ---- The video ---- */
+
+/* A box of the page: this is all there is without motion. */
+.film {
+  position: relative;
+}
+
+.pin {
+  position: relative;
+  padding-top: 6rem;
+}
+
+.screen {
+  width: min(75rem, 100% - 5rem, (100svh - 5rem) * 16 / 9);
+  margin: 0 auto;
+  border-radius: 1.5rem;
+  background: var(--dark);
+  overflow: hidden;
+}
+
+.tall .screen {
+  width: min(100% - 2.8rem, (100svh - 5rem) * 9 / 16);
+}
+
+.screen video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* With motion the window stays on the video while it plays. film.js moves .screen, a clip of a dark layer as big as the window. */
+.pinned .track {
+  background: var(--dark);
+}
+
+.pinned .pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pinned .screen {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  border-radius: 0;
+  will-change: clip-path;
+}
+
+.pinned video {
+  height: 100%;
+  object-fit: contain;
+  will-change: transform;
+}
+
+/* On a wide window the video makes room for the texts, on the light page. */
+.settles .track {
+  background: none;
+}
+
+.settles .features {
+  position: absolute;
+  inset: auto 0 1.8rem;
+  margin: 0 auto;
+}
+
+.pinned.settles .features > div {
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(1.4rem);
+  transition:
+    opacity 500ms ease var(--d, 0ms),
+    transform 900ms var(--expo) var(--d, 0ms);
+}
+
+.pinned.settles .features > .ready {
+  opacity: 1;
+  transform: none;
+}
+
+/* The line over each text fills while the video shows it. */
+.pinned.settles .features > div::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--ink);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+
+/* The phone of the first screen, on its way to its place in the video. */
+.traveller {
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  max-width: none;
+  opacity: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  transition: opacity 350ms ease;
+}
+
+/* The metal fades before the end of the first screen: the dark of the video follows it. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 60% 0 0;
+  background: linear-gradient(transparent, var(--dark));
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.motion.shown .stage::after {
+  opacity: 1;
+}
+
 /* ---- The rest of the page ---- */
 
 .features {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 2.5rem;
-  margin-top: 7rem;
+  margin-top: 3rem;
 }
 
 .features > div {
@@ -555,7 +674,16 @@ h2 {
 
   .features {
     grid-template-columns: 1fr;
-    margin-top: 4.5rem;
+  }
+
+  .settles .features {
+    gap: 0.9rem;
+    bottom: 1.2rem;
+  }
+
+  .settles .features > div {
+    gap: 0.1rem;
+    padding-top: 0.8rem;
   }
 
   .setup {

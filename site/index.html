@@ -15,6 +15,7 @@
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion', 'intro');
     </script>
     <script src="site.js" defer></script>
+    <script src="film.js" defer></script>
   </head>
   <body>
     <section class="hero">
@@ -63,22 +64,32 @@
       </div>
     </section>
 
-    <main>
-      <section class="wrap features">
+    <!-- Earshot at work, and what it is for. film.js moves the video, and puts the texts under it or after it. -->
+    <section class="film" aria-label="Earshot at work">
+      <div class="track">
+        <div class="pin">
+          <div class="screen">
+            <video src="video/earshot.mp4" poster="video/poster.webp" width="1920" height="1080" muted loop playsinline controls preload="none" aria-label="A PC and a phone: each tap on the phone changes the player or the windows of the PC"></video>
+          </div>
+        </div>
+      </div>
+      <div class="wrap features">
         <div data-reveal style="--d: 0ms">
-          <h2>Listen anywhere</h2>
-          <p>The sound of the PC plays on the phone, through a private network that only your devices can reach.</p>
+          <h2>PC audio on your phone</h2>
+          <p>Everything the PC plays, live, at home or away.</p>
         </div>
         <div data-reveal style="--d: 120ms">
-          <h2>Run the player</h2>
-          <p>Play, pause and skip from the phone, with any app that plays on the PC.</p>
+          <h2>Player controls</h2>
+          <p>All the features of a commercial music player.</p>
         </div>
         <div data-reveal style="--d: 240ms">
-          <h2>See the PC</h2>
-          <p>Open one window of the PC on the phone and use it with your fingers.</p>
+          <h2>Remote view</h2>
+          <p>Open any window of the PC and use it by touch.</p>
         </div>
-      </section>
+      </div>
+    </section>
 
+    <main>
       <section class="wrap setup">
         <div>
           <h2 class="display" data-reveal>
@@ -98,7 +109,7 @@
 
     <footer class="wrap">
       <div class="bottom" data-reveal>
-        <p>Earshot is open source, under the MIT license. The sound goes from your PC to your phone, and nowhere else.</p>
+        <p>Earshot is open source, under the MIT license. The sound goes from your PC to your phone, and nowhere else. Not affiliated with any music service.</p>
         <a class="link" href="https://github.com/davidxx04/earshot">Source code</a>
       </div>
     </footer>

@@ -531,6 +531,18 @@ version of the release inside. Details in `SECURITY.md`.
   Further down, lines rise from masks, the lines of the page draw themselves and the picture of the panel opens. Plain HTML
   and CSS in the look of the panel, published with GitHub Pages, which is free for public repositories: the workflow is
   skipped while the repository is private.
+- **The video on the landing page** (`site/film.js`, `site/video/`): the real app with the real PC, 31 s in a loop and without
+  sound, between the first screen and the page. The phone of the first screen does not leave: it travels to its place in the
+  video while the PC comes up beside it, so the page says what Earshot is before any text does. Then the window stays on the
+  video, which makes room for three short texts; the line over each one fills while the video shows it, and a click on a text
+  goes there. A card that grows, a plain box and a video that moves with the scroll were tried too. The last one needed a
+  file ten times bigger and a very long scroll, and the taps looked odd out of time.
+  - A phone gets its own cut, with the PC over the phone, and the texts come after it: beside each other they were too small.
+  - A big screen that can play it gets 4K (AV1, 8 MB); the others, 1080p (H.264, 3 MB). With reduced motion, or without
+    scripts, the video is a box with its controls.
+  - The video shows music apps as they are. It is the one exception to the rule about brands, agreed with the author on
+    2026-12-30: a demonstration with the real programs, never named in a text, and the page says that Earshot is not
+    affiliated with any music service. The name of the author, the tabs and the lists of the browser are blurred.
 - **GitHub Pages, not Cloudflare Pages, for the landing page.** Both are free and fast enough for one page. Pages keeps the
   code, the releases and the page in one place, with no other account, token or secret; Cloudflare would only help with a
   domain of its own, which Earshot does not have. The link to the repository at the top is the mark of GitHub in a round
